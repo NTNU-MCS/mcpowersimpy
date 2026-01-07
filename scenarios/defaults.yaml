@@ -1,0 +1,8 @@
+meta:
+  name: defaults
+  description: Minimal scaffold scenario (runtime only)
+
+runtime:
+  dt: 0.1
+  steps: 20
+  seed: 123
