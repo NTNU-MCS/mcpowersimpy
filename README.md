@@ -7,4 +7,4 @@ python -m venv .venv
 source .venv/bin/activate   # (Windows: .venv\Scripts\activate)
 pip install -e ".[dev]"
 pytest -q
-mcpowersimpy-run scenarios/energy_house.yaml --out outputs/run1
+mcpowersimpy-run scenarios/defaults.yaml --out outputs/run1

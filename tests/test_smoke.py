@@ -1,4 +1,5 @@
 from pathlib import Path
+import csv
 import json
 import subprocess
 import sys
@@ -13,4 +14,16 @@ def test_cli_smoke(tmp_path: Path):
     )
 
     summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
-    assert summary["run"]["scenario_name"] == "defaults"
+    assert summary["summary"]["scenario"] == "defaults"
+
+    ts_path = out_dir / "timeseries.csv"
+    assert ts_path.exists()
+
+    with ts_path.open("r", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert len(rows) > 0
+
+    # residual should be ~0 because source == load in scenario
+    first = rows[0]
+    assert abs(float(first["bus.LVDC.p_residual_w"])) < 1e-9
+    

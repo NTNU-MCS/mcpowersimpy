@@ -1,8 +1,28 @@
 meta:
   name: defaults
-  description: Minimal scaffold scenario (runtime only)
+  description: Step 2 demo (balanced DC bus)
 
 runtime:
   dt: 0.1
-  steps: 20
+  steps: 10
   seed: 123
+
+buses:
+  - name: LVDC
+    kind: DC
+    nominal_v: 750.0
+
+modules:
+  - name: shore_source
+    type: ConstantPowerSource
+    category: power_generators
+    bus: LVDC
+    params:
+      p_w: 5000
+
+  - name: hotel_load
+    type: ConstantPowerLoad
+    category: power_consumers
+    bus: LVDC
+    params:
+      p_w: 5000
