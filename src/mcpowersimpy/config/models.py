@@ -15,9 +15,14 @@ class Runtime(BaseModel):
 
 class BusSpec(BaseModel):
     name: str
-    kind: str = "DC"          # Step 2 supports only "DC"
+    kind: str = "DC"          # Step 3 still supports only "DC"
+
+    # SI (for export / sanity)
     nominal_v: float = 750.0
 
+    # Per-unit bases (core uses these)
+    s_base_va: float = 1_000_000.0   # 1 MVA default
+    v_base_v: float = 750.0
 
 class ModuleSpec(BaseModel):
     name: str

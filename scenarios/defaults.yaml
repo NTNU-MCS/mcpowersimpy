@@ -1,6 +1,6 @@
 meta:
   name: defaults
-  description: Step 2 demo (balanced DC bus)
+  description: Step 4 demo (load-driven dispatch)
 
 runtime:
   dt: 0.1
@@ -11,18 +11,20 @@ buses:
   - name: LVDC
     kind: DC
     nominal_v: 750.0
+    v_base_v: 750.0
+    s_base_va: 1000000.0
 
 modules:
-  - name: shore_source
-    type: ConstantPowerSource
-    category: power_generators
-    bus: LVDC
-    params:
-      p_w: 5000
-
   - name: hotel_load
     type: ConstantPowerLoad
     category: power_consumers
     bus: LVDC
     params:
       p_w: 5000
+
+  - name: gen1
+    type: DispatchablePowerSource
+    category: power_generators
+    bus: LVDC
+    params:
+      p_max_pu: 0.2   # 0.2 pu * 1 MVA = 200 kW

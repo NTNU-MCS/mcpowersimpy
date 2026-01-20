@@ -25,5 +25,6 @@ def test_cli_smoke(tmp_path: Path):
 
     # residual should be ~0 because source == load in scenario
     first = rows[0]
-    assert abs(float(first["bus.LVDC.p_residual_w"])) < 1e-9
-    
+    assert "setpoint.gen1.p_pu" in first
+    #assert abs(float(first["bus.LVDC.p_residual_w"])) < 1e-9
+    assert abs(float(first["bus.LVDC.p_residual_pu"])) < 1e-12
