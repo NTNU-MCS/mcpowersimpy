@@ -1,5 +1,5 @@
 from __future__ import annotations
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Dict, Any
 
 from mcpowersimpy.core.context import SimulationContext
@@ -19,6 +19,7 @@ class BusInjection:
 @dataclass
 class StepResult:
     injections: list[BusInjection]
+    metrics: Dict[str, float] = field(default_factory=dict)
 
 
 class Unit:

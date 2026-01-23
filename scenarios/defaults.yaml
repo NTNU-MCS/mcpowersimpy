@@ -1,6 +1,6 @@
 meta:
   name: defaults
-  description: Step 4 demo (load-driven dispatch)
+  description: Step 5 demo (MVDC -> LVDC via converter, load-driven dispatch)
 
 runtime:
   dt: 0.1
@@ -8,6 +8,12 @@ runtime:
   seed: 123
 
 buses:
+  - name: MVDC
+    kind: DC
+    nominal_v: 1500.0
+    v_base_v: 1500.0
+    s_base_va: 2000000.0
+
   - name: LVDC
     kind: DC
     nominal_v: 750.0
@@ -22,9 +28,18 @@ modules:
     params:
       p_w: 5000
 
-  - name: gen1
+  - name: sst_mvdc_lvdc
+    type: DCLinkConverter
+    category: power_converters
+    in_bus: MVDC
+    out_bus: LVDC
+    params:
+      p_max_pu: 0.5
+      eta: 0.98
+
+  - name: gen_mvdc
     type: DispatchablePowerSource
     category: power_generators
-    bus: LVDC
+    bus: MVDC
     params:
-      p_max_pu: 0.2   # 0.2 pu * 1 MVA = 200 kW
+      p_max_pu: 0.5

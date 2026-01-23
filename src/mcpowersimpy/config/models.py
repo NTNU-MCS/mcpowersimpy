@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 
 class Meta(BaseModel):
@@ -26,11 +26,12 @@ class BusSpec(BaseModel):
 
 class ModuleSpec(BaseModel):
     name: str
-    type: str                 # e.g., ConstantPowerLoad
-    category: str = ""        # power_consumers / power_converters / power_generators (informational for now)
-    bus: str
+    type: str                   # e.g., ConstantPowerLoad
+    category: str = ""        # power_consumers / power_converters / power_generators
+    bus: str = ""             # for single-bus units (loads/gens)
+    in_bus: Optional[str] = None   # for converters
+    out_bus: Optional[str] = None  # for converters
     params: Dict[str, Any] = {}
-
 
 class Scenario(BaseModel):
     meta: Meta = Meta()
