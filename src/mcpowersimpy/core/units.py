@@ -39,3 +39,8 @@ class Unit:
 
     def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
         return StepResult(injections=[])
+    
+    def initialize(self, ctx: SimulationContext) -> None:
+        """Called once before simulation (load curves, init state)."""
+        return
+

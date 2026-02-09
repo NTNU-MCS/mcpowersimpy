@@ -89,9 +89,6 @@ def dispatch_load_driven_network(
                 in_bus = str(c.params["in_bus"])
                 base_in = ctx.buses[in_bus].base
 
-                eta = float(c.params.get("eta", 0.98))
-                eta = max(1e-6, min(eta, 1.0))
-
                 pmax_pu = float(c.params.get("p_max_pu", 1.0))
                 pmax_out_w = max(0.0, pmax_pu) * base_out.s_base_va
 
@@ -101,6 +98,14 @@ def dispatch_load_driven_network(
                 p_out_w = min(dem_w, pmax_out_w)
                 p_out_pu = p_out_w / base_out.s_base_va
                 setpoints[c.name] = p_out_pu
+
+                # use converter's efficiency model if available (PWL/CSV etc.)
+                if hasattr(c, "eta_at"):
+                    eta = float(c.eta_at(p_out_pu))
+                else:
+                    # fallback
+                    eta = float(c.params.get("eta", 0.98))
+                    eta = max(1e-6, min(eta, 1.0))
 
                 # reduce downstream remaining
                 dem_w -= p_out_w

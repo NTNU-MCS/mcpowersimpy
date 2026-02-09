@@ -1,7 +1,7 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from typing import Dict
-
+from typing import Dict, Any, List
+from pathlib import Path
 from mcpowersimpy.core.buses import DCBus
 
 
@@ -12,6 +12,9 @@ class SimulationContext:
     # generator setpoints in per-unit (keyed by unit name)
     setpoints_pu: Dict[str, float] = field(default_factory=dict)
 
+    base_dir: Path = field(default_factory=lambda: Path("."))
+    provenance: List[Dict[str, Any]] = field(default_factory=list)
+    
     # optional: step time (filled by runtime)
     t_s: float = 0.0
     dt_s: float = 0.0

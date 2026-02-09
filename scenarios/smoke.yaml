@@ -1,6 +1,6 @@
 meta:
   name: smoke
-  description: Stable CI scenario (MVDC->LVDC converter + generator)
+  description: Stable scenario (MVDC->LVDC converter + generator)
 
 runtime:
   dt: 0.1
@@ -36,9 +36,11 @@ modules:
     params:
       p_max_pu: 0.5
       efficiency:
-        type: constant
-        eta: 0.98
-
+        #type: constant
+        #eta: 0.98
+        type: pwl_csv_1d
+        file: data/generic/efficiency/pwl_example.csv
+  
   - name: gen_mvdc
     type: DispatchablePowerSource
     category: power_generators

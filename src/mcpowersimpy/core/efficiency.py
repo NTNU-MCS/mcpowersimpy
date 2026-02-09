@@ -4,6 +4,9 @@ from typing import Dict, Any, List, Tuple
 
 import numpy as np
 
+from pathlib import Path
+import csv
+from mcpowersimpy.core.resources import resolve_data_path, register_provenance
 
 class EfficiencyModel:
     """Interface for efficiency models."""
@@ -47,7 +50,7 @@ class PiecewiseLinearEfficiency(EfficiencyModel):
         return {"type": "pwl_1d", "points": list(self.points)}
 
 
-def build_efficiency_model(cfg: Dict[str, Any]) -> EfficiencyModel:
+def build_efficiency_model(cfg: Dict[str, Any], base_dir: Path | None = None, provenance_list=None) -> EfficiencyModel:
     """
     cfg examples:
       {"type": "constant", "eta": 0.98}
@@ -65,9 +68,31 @@ def build_efficiency_model(cfg: Dict[str, Any]) -> EfficiencyModel:
         pts = cfg.get("points", None)
         if not pts or len(pts) < 2:
             raise ValueError("pwl_1d efficiency requires >=2 points")
-        points = tuple((float(a), float(b)) for a, b in pts)
-        # ensure sorted by load
-        points = tuple(sorted(points, key=lambda p: p[0]))
+        points = tuple(sorted(((float(a), float(b)) for a, b in pts), key=lambda p: p[0]))
         return PiecewiseLinearEfficiency(points=points)
 
+    if t in ("pwl_csv_1d", "csv_1d"):
+        if base_dir is None or provenance_list is None:
+            raise ValueError("pwl_csv_1d requires base_dir and provenance_list")
+        file_path = cfg.get("file")
+        if not file_path:
+            raise ValueError("pwl_csv_1d requires 'file'")
+        return load_pwl_csv(str(file_path), base_dir, provenance_list)
+
     raise ValueError(f"Unknown efficiency model type: {cfg.get('type')}")
+
+
+def load_pwl_csv(file_path: str, base_dir: Path, provenance_list) -> "PiecewiseLinearEfficiency":
+    p = resolve_data_path(file_path, base_dir)
+    register_provenance(provenance_list, p, kind="efficiency_curve")
+
+    xs, ys = [], []
+    with p.open("r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            xs.append(float(row["load_pu"]))
+            ys.append(float(row["eta"]))
+
+    points = tuple(sorted(zip(xs, ys), key=lambda t: t[0]))
+    return PiecewiseLinearEfficiency(points=points)
+

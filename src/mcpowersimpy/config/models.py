@@ -1,5 +1,8 @@
 from pydantic import BaseModel, Field
 from typing import Dict, Any, List, Optional
+from pathlib import Path
+from pydantic import PrivateAttr
+
 
 
 class Meta(BaseModel):
@@ -38,3 +41,8 @@ class Scenario(BaseModel):
     runtime: Runtime = Runtime()
     buses: List[BusSpec] = []
     modules: List[ModuleSpec] = []
+    _base_dir: Path = PrivateAttr(default=Path("."))
+
+    @property
+    def base_dir(self) -> Path:
+        return self._base_dir

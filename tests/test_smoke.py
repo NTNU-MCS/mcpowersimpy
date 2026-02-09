@@ -7,14 +7,14 @@ import sys
 
 def test_cli_smoke(tmp_path: Path):
     out_dir = tmp_path / "run"
-    scenario = Path("scenarios/defaults.yaml")
+    scenario = Path("scenarios/smoke.yaml")
 
     subprocess.check_call(
         [sys.executable, "-m", "mcpowersimpy", str(scenario), "--out", str(out_dir)]
     )
 
     summary = json.loads((out_dir / "summary.json").read_text(encoding="utf-8"))
-    assert summary["summary"]["scenario"] == "defaults"
+    assert summary["summary"]["scenario"] == "smoke"
 
     ts_path = out_dir / "timeseries.csv"
     assert ts_path.exists()

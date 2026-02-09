@@ -70,6 +70,14 @@ def run_scenario(scenario) -> RunOutputs:
                 raise ValueError(f"Module '{m.name}' refers to unknown bus '{m.bus}'")
             units.append(cls(name=m.name, bus=m.bus, category=m.category, params=m.params))
 
+     
+            
+    #write provenance into summary.json
+    provenance: List[Dict[str, Any]] = []
+    init_ctx = SimulationContext(buses=buses, base_dir=scenario.base_dir, provenance=provenance)
+
+    for u in units:
+        u.initialize(init_ctx)
 
 
     # 3) Run loop
@@ -80,15 +88,14 @@ def run_scenario(scenario) -> RunOutputs:
 
     for k in range(steps):
         #t = k * dt
-        t = round(k * dt, 6)
-
-        row: Dict[str, Any] = {"t_s": t}  # <-- define row early
+        t = round(k * dt, 9)  # avoid floating point issues in logging
+        row: Dict[str, Any] = {"k": k, "t_s": t}
 
         # reset bus accumulators (do this once)
         for bus in buses.values():
             bus.reset_accumulators()
 
-        ctx = SimulationContext(buses=buses, setpoints_pu={}, t_s=t, dt_s=dt)
+        ctx = SimulationContext(buses=buses, setpoints_pu={}, base_dir=scenario.base_dir, provenance=provenance, t_s=t, dt_s=dt)
 
         unit_p: Dict[str, float] = {}
 
@@ -168,6 +175,7 @@ def run_scenario(scenario) -> RunOutputs:
         "seed": int(scenario.runtime.seed),
         "buses": list(buses.keys()),
         "units": [u.name for u in units],
-        "note": "Step 5",
+        "note": "Step 7",
+        "provenance": provenance,
     }
     return RunOutputs(summary=summary, timeseries=ts_rows)
