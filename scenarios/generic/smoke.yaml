@@ -1,10 +1,10 @@
 meta:
-  name: defaults
-  description: Step 5 demo (MVDC -> LVDC via converter, load-driven dispatch)
+  name: smoke
+  description: Stable scenario (MVDC->LVDC converter + generator)
 
 runtime:
   dt: 0.1
-  steps: 10
+  steps: 3
   seed: 123
 
 buses:
@@ -35,11 +35,15 @@ modules:
     out_bus: LVDC
     params:
       p_max_pu: 0.5
-      eta: 0.98
-
+      efficiency:
+        #type: constant
+        #eta: 0.98
+        type: pwl_csv_1d
+        file: data/generic/efficiency/pwl_example.csv
+  
   - name: gen_mvdc
     type: DispatchablePowerSource
-    category: power_generators
+    category: power_producers
     bus: MVDC
     params:
       p_max_pu: 0.5

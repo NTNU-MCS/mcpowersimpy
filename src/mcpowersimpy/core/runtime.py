@@ -132,9 +132,9 @@ def run_scenario(scenario) -> RunOutputs:
         for uname, sp in ctx.setpoints_pu.items():
             row[f"setpoint.{uname}.p_pu"] = sp
 
-        # ---- (3) Evaluate generators + converters ----
+        # ---- (3) Evaluate producers + converters ----
         for u in units:
-            if u.category not in ("power_generators", "power_converters"):
+            if u.category not in ("power_producers", "power_converters", "power_cs_producers"):
                 continue
 
             res = u.step(t_s=t, dt_s=dt, ctx=ctx)
@@ -175,7 +175,7 @@ def run_scenario(scenario) -> RunOutputs:
         "seed": int(scenario.runtime.seed),
         "buses": list(buses.keys()),
         "units": [u.name for u in units],
-        "note": "Step 7",
+        "note": "Step 9 BESS + Non isolated converter demo",
         "provenance": provenance,
     }
     return RunOutputs(summary=summary, timeseries=ts_rows)

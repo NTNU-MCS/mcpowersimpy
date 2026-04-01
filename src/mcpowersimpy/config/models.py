@@ -30,7 +30,7 @@ class BusSpec(BaseModel):
 class ModuleSpec(BaseModel):
     name: str
     type: str                   # e.g., ConstantPowerLoad
-    category: str = ""        # power_consumers / power_converters / power_generators
+    category: str = ""        # power_consumers / power_converters / power_producers
     bus: str = ""             # for single-bus units (loads/gens)
     in_bus: Optional[str] = None   # for converters
     out_bus: Optional[str] = None  # for converters
