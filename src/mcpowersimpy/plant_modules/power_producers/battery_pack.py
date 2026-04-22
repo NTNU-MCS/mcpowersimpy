@@ -144,6 +144,23 @@ class BatteryPack(Unit):
         pmin = max(pmin, p_ch_w / base.s_base_va)
         return (pmin, pmax)
     
+    def available_discharge_bus_w(self, ctx: SimulationContext) -> float:
+        """
+        Maximum discharge power currently available on the battery bus, in W.
+        """
+        base = ctx.buses[self.bus].base
+        _, pmax_pu = self.available_p_range_pu(ctx)
+        return max(0.0, pmax_pu) * base.s_base_va
+
+    def available_charge_bus_w(self, ctx: SimulationContext) -> float:
+        """
+        Maximum charge-accepting power currently available on the battery bus, in W.
+        Positive magnitude.
+        """
+        base = ctx.buses[self.bus].base
+        pmin_pu, _ = self.available_p_range_pu(ctx)
+        return max(0.0, -pmin_pu) * base.s_base_va
+
     def _effective_current_limits(self) -> tuple[float, float, float]:
         """
         Returns (i_dis_max_a, i_chg_max_a, q_max_ah).

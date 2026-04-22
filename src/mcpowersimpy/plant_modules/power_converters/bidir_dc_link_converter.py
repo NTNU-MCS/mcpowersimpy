@@ -14,7 +14,7 @@ class BidirDCLinkConverter(ConverterBase):
       - p_out_pu > 0: power flows in_bus -> out_bus
       - p_out_pu < 0: power flows out_bus -> in_bus
     """
-
+    
     def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
         in_bus = str(self.params["in_bus"])
         out_bus = str(self.params["out_bus"])
@@ -26,11 +26,9 @@ class BidirDCLinkConverter(ConverterBase):
         p_set_out_pu = float(ctx.setpoints_pu.get(self.name, 0.0))
         p_set_out_pu = max(-p_max_pu, min(p_set_out_pu, p_max_pu))
 
-        # Use magnitude for efficiency lookup
-        eff = self._eff if getattr(self, "_eff", None) is not None else ConstantEfficiency(0.98)
-        eta = float(eff.eta(abs(p_set_out_pu)))
-
         p_out_w = base_out.p_from_pu(p_set_out_pu)
+        op = self._output_operating_point(ctx, p_out_w)
+        eta = self.eta_at(ctx, p_set_out_pu)
 
         if p_out_w >= 0.0:
             # in -> out
@@ -46,8 +44,8 @@ class BidirDCLinkConverter(ConverterBase):
             p_to_in_w = eta * p_from_out_w
             p_loss_w = p_from_out_w - p_to_in_w
             injections = [
-                BusInjection(bus=out_bus, p_w=p_out_w),      # negative injection on out bus (draw)
-                BusInjection(bus=in_bus, p_w=+p_to_in_w),    # supply in bus
+                BusInjection(bus=out_bus, p_w=p_out_w),   # negative injection on out bus (draw)
+                BusInjection(bus=in_bus, p_w=+p_to_in_w),
             ]
             p_in_w = p_to_in_w
 
@@ -58,5 +56,7 @@ class BidirDCLinkConverter(ConverterBase):
             "eta": eta,
             "p_out_pu": p_set_out_pu,
             "p_in_pu": base_in.p_to_pu(p_in_w),
+            "output_current_a": op["output_current_a"],
+            "output_voltage_v": op["output_voltage_v"],
         }
         return StepResult(injections=injections, metrics=metrics)

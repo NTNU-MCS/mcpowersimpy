@@ -5,11 +5,49 @@ from mcpowersimpy.core.units import Unit
 from mcpowersimpy.core.context import SimulationContext
 
 
+def _cs_discharge_headroom_w(
+    u: Unit,
+    ctx: SimulationContext,
+    setpoints: Dict[str, float],
+) -> float:
+    """
+    Remaining discharge headroom of a controllable storage producer on its bus, in W.
+    """
+    base = ctx.buses[u.bus].base
+
+    if hasattr(u, "available_discharge_bus_w"):
+        cap_w = float(u.available_discharge_bus_w(ctx))
+    elif hasattr(u, "available_p_range_pu"):
+        _, pmax_pu = u.available_p_range_pu(ctx)
+        cap_w = max(0.0, pmax_pu) * base.s_base_va
+    else:
+        cap_w = max(0.0, float(u.params.get("p_max_pu", 0.0))) * base.s_base_va
+
+    existing_w = float(setpoints.get(u.name, 0.0)) * base.s_base_va
+
+    # Only positive existing dispatch uses discharge headroom.
+    return max(0.0, cap_w - max(existing_w, 0.0))
+
+
+def _bus_cs_discharge_headroom_w(
+    bus: str,
+    cs_by_bus: Dict[str, List[Unit]],
+    ctx: SimulationContext,
+    setpoints: Dict[str, float],
+) -> float:
+    """
+    Total remaining discharge headroom from power_cs_producers on a bus, in W.
+    """
+    return sum(
+        _cs_discharge_headroom_w(u, ctx, setpoints)
+        for u in cs_by_bus.get(bus, [])
+    )
+
 def dispatch_load_driven_network(
     ctx: SimulationContext,
     units: List[Unit],
     base_demand_w_by_bus: Dict[str, float],
-    max_iter: int = 5,
+    max_iter: int = 1,
 ) -> Dict[str, float]:
     """
     Load-driven network dispatch (simple, rule-based):
@@ -100,7 +138,7 @@ def dispatch_load_driven_network(
         for _ in range(2):
             load_pu_mag = abs(draw_w) / base_out.s_base_va
             if hasattr(conv, "eta_at"):
-                eta = float(conv.eta_at(load_pu_mag))  # use magnitude
+                eta = float(conv.eta_at(ctx, load_pu_mag))  # use SI-aware lookup internally
             else:
                 eta = float(conv.params.get("eta", 0.98))
                 eta = max(1e-6, min(eta, 1.0))
@@ -119,6 +157,11 @@ def dispatch_load_driven_network(
 
         # Charging creates additional demand on out_bus (LVDC): draw_w
         remaining[out_bus] = remaining.get(out_bus, 0.0) + draw_w
+    
+    cs_by_bus: Dict[str, List[Unit]] = {}
+    for u in units:
+        if u.category == "power_cs_producers":
+            cs_by_bus.setdefault(u.bus, []).append(u)
 
     # ---- Stage A: propagate demand upstream (converters) + local storage supply ----
     for _ in range(max_iter):
@@ -149,34 +192,56 @@ def dispatch_load_driven_network(
                 pmax_out_w = max(0.0, pmax_pu) * base_out.s_base_va
                 if dem_w <= 0:
                     break
+                
+                p_out_req_w = min(dem_w, pmax_out_w)
+                if p_out_req_w <= 0.0:
+                    continue
 
-                p_out_w = min(dem_w, pmax_out_w)
+                # Initial eta at requested operating point
+                p_out_w = p_out_req_w
                 p_out_pu = p_out_w / base_out.s_base_va
-                setpoints[c.name] = p_out_pu
-
-                # efficiency (use model)
                 if hasattr(c, "eta_at"):
-                    eta = float(c.eta_at(p_out_pu))
+                    eta = float(c.eta_at(ctx, p_out_pu))
                 else:
                     eta = float(c.params.get("eta", 0.98))
                     eta = max(1e-6, min(eta, 1.0))
+
+                # If the converter input bus is supplied by controllable storage
+                # (e.g. ESS_DC -> LVDC), cap the converter by upstream storage headroom.
+                upstream_cs_units = cs_by_bus.get(in_bus, [])
+                if upstream_cs_units:
+                    p_in_cap_w = _bus_cs_discharge_headroom_w(
+                        in_bus, cs_by_bus, ctx, setpoints
+                    )
+
+                    # Fixed-point refinement because eta depends on output power/current
+                    p_out_w = min(p_out_req_w, p_in_cap_w * eta)
+                    for _ in range(2):
+                        p_out_pu = p_out_w / base_out.s_base_va
+                        if hasattr(c, "eta_at"):
+                            eta = float(c.eta_at(ctx, p_out_pu))
+                        else:
+                            eta = float(c.params.get("eta", 0.98))
+                            eta = max(1e-6, min(eta, 1.0))
+                        p_out_w = min(p_out_req_w, p_in_cap_w * eta)
+
+                if p_out_w <= 0.0:
+                    continue
+
+                p_out_pu = p_out_w / base_out.s_base_va
+                setpoints[c.name] = p_out_pu
 
                 # reduce downstream demand
                 dem_w -= p_out_w
                 remaining[out_bus] = dem_w
 
-                # add upstream demand
-                p_in_w = p_out_w / eta
+                # add upstream demand only for what the converter is actually allowed to draw
+                p_in_w = p_out_w / max(eta, 1e-6)
                 remaining[in_bus] = remaining.get(in_bus, 0.0) + p_in_w
 
                 changed = True
 
-        # (A2) power_cs_producers (BESS) supply remaining locally (discharge-only for now)
-        cs_by_bus: Dict[str, List[Unit]] = {}
-        for u in units:
-            if u.category == "power_cs_producers":
-                cs_by_bus.setdefault(u.bus, []).append(u)
-
+        # (A2) power_cs_producers (BESS) supply remaining locally
         for bus, dem_w in list(remaining.items()):
             if dem_w <= 0:
                 continue

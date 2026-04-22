@@ -11,3 +11,7 @@ dist/
 outputs/
 .DS_Store
 .vscode/settings.json
+
+# Private files
+scenarios/STEESMAT
+data/STEESMAT

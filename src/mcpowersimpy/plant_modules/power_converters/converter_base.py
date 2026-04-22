@@ -28,17 +28,45 @@ class ConverterBase(Unit):
 
         if isinstance(eff_cfg, dict):
             self._eff = build_efficiency_model(
-                eff_cfg, base_dir=ctx.base_dir, provenance_list=ctx.provenance
+                eff_cfg,
+                base_dir=ctx.base_dir,
+                provenance_list=ctx.provenance,
             )
         elif "eta" in self.params:
             self._eff = ConstantEfficiency(float(self.params.get("eta", 0.98)))
         else:
             self._eff = ConstantEfficiency(0.98)
 
-    def eta_at(self, p_out_pu: float) -> float:
-        """Return efficiency at a given output load (pu on out_bus base)."""
+    def _output_operating_point(self, ctx: SimulationContext, p_out_w: float) -> dict:
+        """
+        Current simplified simulator uses bus nominal voltage as the converter output voltage.
+        This keeps supplier data in SI and performs the conversion internally.
+        """
+        out_bus = str(self.params["out_bus"])
+        v_out_v = float(ctx.buses[out_bus].nominal_v)
+        i_out_a = abs(float(p_out_w)) / max(abs(v_out_v), 1e-9)
+
+        return {
+            "output_power_w": abs(float(p_out_w)),
+            "output_voltage_v": v_out_v,
+            "output_current_a": i_out_a,
+        }
+
+    def eta_at(self, ctx: SimulationContext, p_out_pu: float) -> float:
+        """
+        Return efficiency at a given output load.
+        - p_out_pu is still the dispatch/setpoint variable used internally.
+        - SI operating quantities are computed inside the simulator and passed to the
+          efficiency model when needed.
+        """
         eff = self._eff if getattr(self, "_eff", None) is not None else ConstantEfficiency(0.98)
-        return float(eff.eta(float(p_out_pu)))
+
+        out_bus = str(self.params["out_bus"])
+        base_out = ctx.buses[out_bus].base
+        p_out_w = base_out.p_from_pu(abs(float(p_out_pu)))
+        op = self._output_operating_point(ctx, p_out_w)
+
+        return float(eff.eta(abs(float(p_out_pu)), **op))
 
     def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
         in_bus = str(self.params["in_bus"])
@@ -51,12 +79,10 @@ class ConverterBase(Unit):
         p_set_out_pu = float(ctx.setpoints_pu.get(self.name, 0.0))
         p_set_out_pu = max(0.0, min(p_set_out_pu, p_max_pu))
 
-        eta = self.eta_at(p_set_out_pu)  # <--- use the same helper
-
-        # Output power (SI) on out bus base
         p_out_w = base_out.p_from_pu(p_set_out_pu)
+        op = self._output_operating_point(ctx, p_out_w)
+        eta = self.eta_at(ctx, p_set_out_pu)
 
-        # Input power (SI) includes losses
         p_in_w = p_out_w / eta
         p_loss_w = p_in_w - p_out_w
 
@@ -70,9 +96,10 @@ class ConverterBase(Unit):
             "p_in_w": p_in_w,
             "p_loss_w": p_loss_w,
             "eta": eta,
-            "eff_model": 0.0,
             "p_out_pu": p_set_out_pu,
             "p_in_pu": base_in.p_to_pu(p_in_w),
+            "output_current_a": op["output_current_a"],
+            "output_voltage_v": op["output_voltage_v"],
         }
         return StepResult(injections=injections, metrics=metrics)
 
