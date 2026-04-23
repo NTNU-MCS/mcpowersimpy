@@ -38,8 +38,8 @@ def run_scenario(scenario) -> RunOutputs:
     # 1) Build buses (DC only for Step 2)
     buses: Dict[str, DCBus] = {}
     for b in scenario.buses:
-        if b.kind != "DC":
-            raise ValueError(f"Unsupported bus kind in Step 3: {b.kind}")
+        if b.kind not in ("DC", "AC"):
+            raise ValueError(f"Unsupported bus kind: {b.kind}")
         buses[b.name] = DCBus(
             name=b.name,
             nominal_v=b.nominal_v,
@@ -175,7 +175,7 @@ def run_scenario(scenario) -> RunOutputs:
         "seed": int(scenario.runtime.seed),
         "buses": list(buses.keys()),
         "units": [u.name for u in units],
-        "note": "Step 9 BESS + Non isolated converter demo",
+        "note": "Step 10 AFE demo",
         "provenance": provenance,
     }
     return RunOutputs(summary=summary, timeseries=ts_rows)

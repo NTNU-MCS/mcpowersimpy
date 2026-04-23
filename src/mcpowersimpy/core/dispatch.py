@@ -4,6 +4,17 @@ from typing import Dict, List
 from mcpowersimpy.core.units import Unit
 from mcpowersimpy.core.context import SimulationContext
 
+def _converter_output_cap_w(c: Unit, ctx: SimulationContext, base_out) -> float:
+    """
+    Return the converter output ceiling in W, including any dynamic unit hook.
+    """
+    pmax_out_w = max(0.0, float(c.params.get("p_max_pu", 1.0))) * base_out.s_base_va
+
+    if hasattr(c, "available_output_power_pu"):
+        p_dyn_pu = float(c.available_output_power_pu(ctx))
+        pmax_out_w = min(pmax_out_w, max(0.0, base_out.p_from_pu(p_dyn_pu)))
+
+    return pmax_out_w
 
 def _cs_discharge_headroom_w(
     u: Unit,
@@ -188,8 +199,8 @@ def dispatch_load_driven_network(
                     continue
 
                 in_bus = str(c.params["in_bus"])
-                pmax_pu = float(c.params.get("p_max_pu", 1.0))
-                pmax_out_w = max(0.0, pmax_pu) * base_out.s_base_va
+                pmax_out_w = _converter_output_cap_w(c, ctx, base_out)
+
                 if dem_w <= 0:
                     break
                 

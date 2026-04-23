@@ -3,6 +3,7 @@ from mcpowersimpy.plant_modules.power_producers.dispatchable_power_source import
 from mcpowersimpy.plant_modules.power_converters.dc_link_converter import DCLinkConverter
 from mcpowersimpy.plant_modules.power_producers.battery_pack import BatteryPack
 from mcpowersimpy.plant_modules.power_converters.bidir_dc_link_converter import BidirDCLinkConverter
+from mcpowersimpy.plant_modules.power_converters.afe_mvac_mvdc_converter import AFEMvacMvdcConverter
 
 UNIT_REGISTRY = {
     "ConstantPowerLoad": ConstantPowerLoad,
@@ -10,4 +11,5 @@ UNIT_REGISTRY = {
     "DCLinkConverter": DCLinkConverter,
     "BatteryPack": BatteryPack,
     "BidirDCLinkConverter": BidirDCLinkConverter,
+    "AFEMvacMvdcConverter": AFEMvacMvdcConverter,
 }

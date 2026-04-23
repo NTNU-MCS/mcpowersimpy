@@ -13,5 +13,5 @@ outputs/
 .vscode/settings.json
 
 # Private files
-scenarios/STEESMAT
-data/STEESMAT
+scenarios/STEESMAT/
+data/STEESMAT/
