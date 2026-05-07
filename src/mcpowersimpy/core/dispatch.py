@@ -81,6 +81,39 @@ def dispatch_load_driven_network(
     remaining = {b: float(p) for b, p in base_demand_w_by_bus.items()}
     setpoints: Dict[str, float] = {}
 
+    # Track converters with manual setpoints to exclude from dispatch logic (to test reverse flow).
+    manual_converters = set()
+
+    for c in convs:
+        if not bool(c.params.get("manual_setpoint", False)):
+            continue
+
+        in_bus = str(c.params["in_bus"])
+        out_bus = str(c.params["out_bus"])
+        base_out = ctx.buses[out_bus].base
+
+        p_sp_pu = float(c.params.get("p_ref_pu", 0.0))
+        setpoints[c.name] = p_sp_pu
+        manual_converters.add(c.name)
+
+        p_abs_pu = abs(p_sp_pu)
+        p_abs_w = base_out.p_from_pu(p_abs_pu)
+
+        if hasattr(c, "eta_at"):
+            eta = float(c.eta_at(ctx, p_abs_pu))
+        else:
+            eta = float(c.params.get("eta", 0.98))
+            eta = max(1e-6, min(eta, 1.0))
+
+        if p_sp_pu >= 0.0:
+            # forward: MVDC -> LVDC
+            remaining[out_bus] = remaining.get(out_bus, 0.0) - p_abs_w
+            remaining[in_bus] = remaining.get(in_bus, 0.0) + p_abs_w / max(eta, 1e-6)
+        else:
+            # reverse: LVDC -> MVDC
+            remaining[out_bus] = remaining.get(out_bus, 0.0) + p_abs_w
+            remaining[in_bus] = remaining.get(in_bus, 0.0) - eta * p_abs_w
+
     # --- Battery charging plan (optional) ---
     unit_by_name = {u.name: u for u in units}
     locked_converters = set()
@@ -195,7 +228,7 @@ def dispatch_load_driven_network(
 
             for c in clist:
                 # Skip if already locked by charging plan
-                if c.name in locked_converters:
+                if c.name in locked_converters or c.name in manual_converters:
                     continue
 
                 in_bus = str(c.params["in_bus"])

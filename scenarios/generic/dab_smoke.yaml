@@ -1,0 +1,79 @@
+meta:
+  name: dab_smoke
+  description: Generic MVDC-LVDC DAB smoke test
+
+runtime:
+  dt: 0.1
+  steps: 20
+  seed: 1
+
+buses:
+  - name: MVDC
+    kind: DC
+    nominal_v: 5000.0
+    v_base_v: 5000.0
+    s_base_va: 1000000.0
+
+  - name: LVDC
+    kind: DC
+    nominal_v: 800.0
+    v_base_v: 800.0
+    s_base_va: 1000000.0
+
+modules:
+  - name: lvdc_load
+    type: ConstantPowerLoad
+    category: power_consumers
+    bus: LVDC
+    params:
+      p_w: 400000
+
+  - name: mvdc_source
+    type: DispatchablePowerSource
+    category: power_producers
+    bus: MVDC
+    params:
+      p_max_pu: 1.0
+
+  - name: dab1
+    type: DABMvdcLvdcConverter
+    category: power_converters
+    in_bus: MVDC
+    out_bus: LVDC
+    params:
+      mode: power_control
+
+      p_min_pu: -0.5
+      p_max_pu: 0.8
+
+      # DAB power-law gain (placeholder for generic testing)
+      k_l: 1.30
+
+      # DAB internal phase-shift state limits
+      delta_max_rad: 1.2
+      ramp_delta_rad_per_s: 20.0
+
+      # Power-command ramp
+      ramp_p_pu_per_s: 10.0
+
+      # Voltage windows
+      v_mv_min_pu: 0.95
+      v_mv_max_pu: 1.05
+      v_lv_min_pu: 0.95
+      v_lv_max_pu: 1.05
+
+      # Current limits
+      i_mv_max_a: 120.0
+      i_lv_max_a: 650.0
+
+      # efficiency:
+        # type: constant
+        # eta: 0.98
+      efficiency:
+        type: power_csv_si
+        file: data/generic/dab/eff_vs_power_generic.csv
+        power_col: power_kw
+        eta_col: eta
+        power_scale_to_w: 1000.0
+        extrapolate_below_min: true
+        extrapolate_above_max: false

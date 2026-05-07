@@ -175,7 +175,7 @@ def run_scenario(scenario) -> RunOutputs:
         "seed": int(scenario.runtime.seed),
         "buses": list(buses.keys()),
         "units": [u.name for u in units],
-        "note": "Step 10 AFE demo",
+        "note": "Step 11 DAB demo",
         "provenance": provenance,
     }
     return RunOutputs(summary=summary, timeseries=ts_rows)
