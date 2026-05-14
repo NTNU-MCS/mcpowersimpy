@@ -1,0 +1,77 @@
+meta:
+  name: ac_transformer_smoke
+  description: Generic AC transformer smoke test, LVAC generator side to MVAC bus
+
+runtime:
+  dt: 0.1
+  steps: 20
+  seed: 1
+
+buses:
+  - name: GEN_AC
+    kind: AC
+    nominal_v: 440.0
+    v_base_v: 440.0
+    s_base_va: 1000000.0
+
+  - name: MVAC
+    kind: AC
+    nominal_v: 3300.0
+    v_base_v: 3300.0
+    s_base_va: 1000000.0
+
+modules:
+  - name: mvac_load
+    type: ConstantPowerLoad
+    category: power_consumers
+    bus: MVAC
+    params:
+      p_w: 500000
+
+  - name: gen_source
+    type: DispatchablePowerSource
+    category: power_producers
+    bus: GEN_AC
+    params:
+      p_max_pu: 1.2
+
+  - name: tr1
+    type: AcTransformer
+    category: power_converters
+    in_bus: GEN_AC
+    out_bus: MVAC
+    params:
+      mode: run
+
+      p_min_pu: 0.0
+      p_max_pu: 1.0
+
+      q_ref_pu: 0.0
+      q_min_pu: -0.5
+      q_max_pu: 0.5
+
+      ramp_p_pu_per_s: 10.0
+      ramp_q_pu_per_s: 10.0
+
+      s_rating_va: 1000000.0
+
+      # Transformer equivalent impedance on transformer MVA base.
+      # Placeholder values for generic testing.
+      r_pu: 0.01
+      x_pu: 0.06
+
+      # Optional no-load/core loss at nominal voltage.
+      # Placeholder value for generic testing.
+      core_loss_w: 3000.0
+      include_core_loss_when_idle: true
+
+      # Tap and vector-group bookkeeping only.
+      tap_index: 2
+      tap_step_pu: 0.0125
+      phase_shift_deg: 0.0
+
+      # Current limits based on approximately 1 MVA rating plus margin.
+      i_in_max_a: 1400.0
+      i_out_max_a: 200.0
+
+      winding_temp_c: 75.0
