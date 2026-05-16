@@ -1,0 +1,75 @@
+meta:
+  name: ac_genset_smoke
+  description: Generic AC generator set smoke test
+
+runtime:
+  dt: 0.1
+  steps: 20
+  seed: 1
+
+buses:
+  - name: GEN_AC
+    kind: AC
+    nominal_v: 440.0
+    v_base_v: 440.0
+    s_base_va: 1000000.0
+
+modules:
+  - name: gen_load
+    type: ConstantPowerLoad
+    category: power_consumers
+    bus: GEN_AC
+    params:
+      p_w: 800000
+
+  - name: genset1
+    type: ACGeneratorSet
+    category: power_producers
+    bus: GEN_AC
+    params:
+      mode: run
+      connected: true
+      running: true
+
+      p_min_pu: 0.0
+      p_max_pu: 1.0
+
+      q_ref_pu: 0.0
+      q_min_pu: -0.5
+      q_max_pu: 0.5
+
+      ramp_p_pu_per_s: 10.0
+      ramp_q_pu_per_s: 10.0
+
+      s_rating_va: 1000000.0
+      i_ac_max_a: 1400.0
+
+      # Placeholder generator stator resistance.
+      # Can be replaced with datasheet value when available.
+      rs_pu: 0.01
+
+      # Optional fixed electrical loss.
+      p_fixed_loss_w: 0.0
+
+      f_ref_hz: 50.0
+      f_no_load_hz: 50.0
+      speed_droop_percent: 4.0
+
+      v_ref_pu: 1.0
+      voltage_droop_percent: 2.5
+
+      # sfoc:
+      #   type: constant
+      #   value_g_per_kwh: 200.0
+
+      sfoc:
+        type: csv_load_pu
+        file: data/generic/genset/sfoc_curve_generic.csv
+        load_col: load_pu
+        sfoc_col: sfoc_g_per_kwh
+        unit: g/kWh
+        extrapolate_below_min: false
+        extrapolate_above_max: false
+
+      # Marine Diesel Oil (MDO) / Marine Gas Oil (MGO). Can be set to project-specific value later.
+      co2_kg_per_kg_fuel: 3.206

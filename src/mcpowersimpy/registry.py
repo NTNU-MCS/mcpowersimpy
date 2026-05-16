@@ -9,6 +9,7 @@ from mcpowersimpy.plant_modules.power_converters.dab_mvdc_lvdc_converter import 
 from mcpowersimpy.plant_modules.power_converters.lvdc_lvac_inverter import LvdcLvacInverter
 from mcpowersimpy.plant_modules.power_converters.ac_transformer import AcTransformer
 from mcpowersimpy.plant_modules.power_converters.fc_lvdc_conv import FcLvdcConv
+from mcpowersimpy.plant_modules.power_producers.ac_generator_set import ACGeneratorSet
 
 
 UNIT_REGISTRY = {
@@ -23,4 +24,5 @@ UNIT_REGISTRY = {
     "AcTransformer": AcTransformer,
     "FuelCell": FuelCell,
     "FcLvdcConv": FcLvdcConv,
+    "ACGeneratorSet": ACGeneratorSet,
 }
