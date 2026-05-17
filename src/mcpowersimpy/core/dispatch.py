@@ -16,6 +16,21 @@ def _converter_output_cap_w(c: Unit, ctx: SimulationContext, base_out) -> float:
 
     return pmax_out_w
 
+def _producer_output_cap_w(g: Unit, ctx: SimulationContext, base) -> float:
+    """
+    Return producer output ceiling in W, including any dynamic unit hook.
+    """
+    pmax_w = max(0.0, float(g.params.get("p_max_pu", 1.0))) * base.s_base_va
+
+    if hasattr(g, "available_output_power_pu"):
+        p_dyn_pu = float(g.available_output_power_pu(ctx))
+        pmax_w = min(pmax_w, max(0.0, base.p_from_pu(p_dyn_pu)))
+    elif hasattr(g, "available_p_range_pu"):
+        _, pmax_pu = g.available_p_range_pu(ctx)
+        pmax_w = min(pmax_w, max(0.0, float(pmax_pu)) * base.s_base_va)
+
+    return pmax_w
+
 def _cs_discharge_headroom_w(
     u: Unit,
     ctx: SimulationContext,
@@ -236,54 +251,67 @@ def dispatch_load_driven_network(
 
                 if dem_w <= 0:
                     break
-                
-                p_out_req_w = min(dem_w, pmax_out_w)
-                if p_out_req_w <= 0.0:
+
+                # Existing positive forward dispatch for this converter.
+                existing_out_w = max(0.0, float(setpoints.get(c.name, 0.0)) * base_out.s_base_va)
+
+                # Do not overwrite previous dispatch. Only add remaining headroom.
+                headroom_out_w = max(0.0, pmax_out_w - existing_out_w)
+                if headroom_out_w <= 0.0:
                     continue
 
-                # Initial eta at requested operating point
-                p_out_w = p_out_req_w
-                p_out_pu = p_out_w / base_out.s_base_va
-                if hasattr(c, "eta_at"):
-                    eta = float(c.eta_at(ctx, p_out_pu))
-                else:
-                    eta = float(c.params.get("eta", 0.98))
-                    eta = max(1e-6, min(eta, 1.0))
+                add_out_req_w = min(dem_w, headroom_out_w)
+                if add_out_req_w <= 0.0:
+                    continue
+
+                def _eta_at_output_w(output_w: float) -> float:
+                    output_pu = output_w / base_out.s_base_va
+                    if hasattr(c, "eta_at"):
+                        return float(c.eta_at(ctx, output_pu))
+                    eta_local = float(c.params.get("eta", 0.98))
+                    return max(1.0e-6, min(eta_local, 1.0))
+
+                # Existing upstream input already propagated in previous iterations.
+                eta_existing = _eta_at_output_w(existing_out_w) if existing_out_w > 0.0 else 1.0
+                existing_in_w = existing_out_w / max(eta_existing, 1.0e-6) if existing_out_w > 0.0 else 0.0
+
+                new_out_w = existing_out_w + add_out_req_w
+                eta_new = _eta_at_output_w(new_out_w)
 
                 # If the converter input bus is supplied by controllable storage
-                # (e.g. ESS_DC -> LVDC), cap the converter by upstream storage headroom.
+                # such as ESS_DC -> LVDC, cap only the additional input demand by
+                # remaining storage headroom.
                 upstream_cs_units = cs_by_bus.get(in_bus, [])
                 if upstream_cs_units:
-                    p_in_cap_w = _bus_cs_discharge_headroom_w(
+                    p_in_headroom_w = _bus_cs_discharge_headroom_w(
                         in_bus, cs_by_bus, ctx, setpoints
                     )
 
-                    # Fixed-point refinement because eta depends on output power/current
-                    p_out_w = min(p_out_req_w, p_in_cap_w * eta)
-                    for _ in range(2):
-                        p_out_pu = p_out_w / base_out.s_base_va
-                        if hasattr(c, "eta_at"):
-                            eta = float(c.eta_at(ctx, p_out_pu))
-                        else:
-                            eta = float(c.params.get("eta", 0.98))
-                            eta = max(1e-6, min(eta, 1.0))
-                        p_out_w = min(p_out_req_w, p_in_cap_w * eta)
+                    # Fixed-point refinement because eta may depend on total output power.
+                    for _ in range(3):
+                        max_new_in_w = existing_in_w + p_in_headroom_w
+                        new_out_w = min(existing_out_w + add_out_req_w, max_new_in_w * eta_new)
+                        eta_new = _eta_at_output_w(new_out_w)
 
-                if p_out_w <= 0.0:
+                if new_out_w <= existing_out_w + 1.0e-12:
                     continue
 
-                p_out_pu = p_out_w / base_out.s_base_va
-                setpoints[c.name] = p_out_pu
+                new_out_pu = new_out_w / base_out.s_base_va
+                setpoints[c.name] = new_out_pu
 
-                # reduce downstream demand
-                dem_w -= p_out_w
+                # Reduce downstream demand only by the additional output added now.
+                actual_add_out_w = new_out_w - existing_out_w
+                dem_w -= actual_add_out_w
                 remaining[out_bus] = dem_w
 
-                # add upstream demand only for what the converter is actually allowed to draw
-                p_in_w = p_out_w / max(eta, 1e-6)
-                remaining[in_bus] = remaining.get(in_bus, 0.0) + p_in_w
+                # Add upstream demand only for the incremental input not already propagated.
+                new_in_w = new_out_w / max(eta_new, 1.0e-6)
+                add_in_w = max(0.0, new_in_w - existing_in_w)
+
+                remaining[in_bus] = remaining.get(in_bus, 0.0) + add_in_w
 
                 changed = True
+
 
         # (A2) power_cs_producers (BESS) supply remaining locally
         for bus, dem_w in list(remaining.items()):
@@ -345,8 +373,7 @@ def dispatch_load_driven_network(
         base = ctx.buses[bus].base
         caps_w = []
         for g in glist:
-            pmax_pu = float(g.params.get("p_max_pu", 1.0))
-            caps_w.append(max(0.0, pmax_pu) * base.s_base_va)
+            caps_w.append(_producer_output_cap_w(g, ctx, base))
 
         cap_sum = sum(caps_w)
         if cap_sum <= 0:
@@ -356,8 +383,8 @@ def dispatch_load_driven_network(
 
         for g, cap_w in zip(glist, caps_w):
             share_w = supply_w * (cap_w / cap_sum)
-            sp_pu = share_w / base.s_base_va
-            setpoints[g.name] = min(sp_pu, float(g.params.get("p_max_pu", 1.0)))
+            share_w = min(share_w, cap_w)
+            setpoints[g.name] = share_w / base.s_base_va
 
         # remaining[bus] left as deficit if dem_w > cap_sum
 

@@ -126,6 +126,7 @@ def run_scenario(scenario) -> RunOutputs:
             ctx=ctx,
             units=units,
             base_demand_w_by_bus=base_demand_w_by_bus,
+            max_iter=int(getattr(scenario.runtime, "dispatch_max_iter", 8)),
         )
 
         # log setpoints

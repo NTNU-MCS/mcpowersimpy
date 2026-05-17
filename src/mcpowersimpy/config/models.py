@@ -14,6 +14,7 @@ class Runtime(BaseModel):
     dt: float = Field(0.1, gt=0)
     steps: int = Field(100, gt=0)
     seed: int = 1
+    dispatch_max_iter: int = Field(8, ge=1)
 
 
 class BusSpec(BaseModel):
