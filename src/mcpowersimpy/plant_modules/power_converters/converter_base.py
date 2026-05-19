@@ -36,19 +36,30 @@ class ConverterBase(Unit):
             self._eff = ConstantEfficiency(float(self.params.get("eta", 0.98)))
         else:
             self._eff = ConstantEfficiency(0.98)
+    
+    def _bus_voltage_pu(self, ctx: SimulationContext, bus_name: str) -> float:
+        """Return the current per-unit bus voltage."""
+        bus = ctx.buses[bus_name]
+        return float(getattr(bus, "v_pu", 1.0))
+
+    def _bus_voltage_v(self, ctx: SimulationContext, bus_name: str) -> float:
+        """
+        Return the actual bus voltage in SI.
+        """
+        bus = ctx.buses[bus_name]
+        return max(1.0e-9, float(bus.base.v_base_v) * self._bus_voltage_pu(ctx, bus_name))
 
     def _output_operating_point(self, ctx: SimulationContext, p_out_w: float) -> dict:
-        """
-        Current simplified simulator uses bus nominal voltage as the converter output voltage.
-        This keeps supplier data in SI and performs the conversion internally.
-        """
+        """Return SI operating point at the converter output port."""
         out_bus = str(self.params["out_bus"])
-        v_out_v = float(ctx.buses[out_bus].nominal_v)
-        i_out_a = abs(float(p_out_w)) / max(abs(v_out_v), 1e-9)
+
+        v_out_v = self._bus_voltage_v(ctx, out_bus)
+        i_out_a = abs(float(p_out_w)) / max(abs(v_out_v), 1.0e-9)
 
         return {
             "output_power_w": abs(float(p_out_w)),
             "output_voltage_v": v_out_v,
+            "output_voltage_pu": self._bus_voltage_pu(ctx, out_bus),
             "output_current_a": i_out_a,
         }
 
@@ -100,6 +111,7 @@ class ConverterBase(Unit):
             "p_in_pu": base_in.p_to_pu(p_in_w),
             "output_current_a": op["output_current_a"],
             "output_voltage_v": op["output_voltage_v"],
+            "output_voltage_pu": op["output_voltage_pu"],
         }
         return StepResult(injections=injections, metrics=metrics)
 

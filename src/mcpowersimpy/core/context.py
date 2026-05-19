@@ -14,6 +14,8 @@ class SimulationContext:
 
     base_dir: Path = field(default_factory=lambda: Path("."))
     provenance: List[Dict[str, Any]] = field(default_factory=list)
+
+    control_metrics: dict[str, float] = field(default_factory=dict)
     
     # optional: step time (filled by runtime)
     t_s: float = 0.0

@@ -208,10 +208,35 @@ class BatteryPack(Unit):
 
         # current limits + ramp
         i_dis_max_eff, i_chg_max_eff, q_max_ah = self._effective_current_limits()
-        i_raw = _clamp(i_raw, -i_chg_max_eff, i_dis_max_eff)
+
+        # Keep the unconstrained current for limit diagnostics
+        i_unlimited = i_raw
+
+        # Apply charge/discharge current limits
+        i_after_current_limit = _clamp(i_unlimited, -i_chg_max_eff, i_dis_max_eff)
+
+        # Current-limit flags
+        i_limit_tol_a = float(self.params.get("i_limit_hit_tol_a", 1.0e-6))
+
+        discharge_current_limit_hit = (
+            p_cmd_w > 0.0 and 
+            (i_unlimited > i_dis_max_eff + i_limit_tol_a or i_after_current_limit >= i_dis_max_eff - i_limit_tol_a))
+
+        charge_current_limit_hit = (
+            p_cmd_w < 0.0 and
+            (i_unlimited < -i_chg_max_eff - i_limit_tol_a or i_after_current_limit <= -i_chg_max_eff + i_limit_tol_a))
+
+        current_limit_hit = discharge_current_limit_hit or charge_current_limit_hit
+
+        # Apply current ramp limit
         di_allow = self.di_max * dt_s
-        i_b = self.i_prev + _clamp(i_raw - self.i_prev, -di_allow, +di_allow)
+        i_b = self.i_prev + _clamp(i_after_current_limit - self.i_prev, -di_allow, +di_allow)
+
+        ramp_current_limit_hit = abs(i_b - i_after_current_limit) > i_limit_tol_a
+
         self.i_prev = i_b
+
+
         # C-rate for metrics
         c_rate = i_b / max(q_max_ah, 1e-9)  # signed: + discharge, - charge
 
@@ -256,5 +281,11 @@ class BatteryPack(Unit):
             "q_max_ah": q_max_ah,
             "i_dis_max_eff_a": i_dis_max_eff,
             "i_chg_max_eff_a": i_chg_max_eff,
+            "i_unlimited_a": i_unlimited,
+            "i_after_current_limit_a": i_after_current_limit,
+            "current_limit_hit": 1.0 if current_limit_hit else 0.0,
+            "discharge_current_limit_hit": 1.0 if discharge_current_limit_hit else 0.0,
+            "charge_current_limit_hit": 1.0 if charge_current_limit_hit else 0.0,
+            "ramp_current_limit_hit": 1.0 if ramp_current_limit_hit else 0.0,
         }
         return StepResult(injections=injections, metrics=metrics)

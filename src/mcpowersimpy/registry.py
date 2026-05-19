@@ -10,6 +10,8 @@ from mcpowersimpy.plant_modules.power_converters.lvdc_lvac_inverter import LvdcL
 from mcpowersimpy.plant_modules.power_converters.ac_transformer import AcTransformer
 from mcpowersimpy.plant_modules.power_converters.fc_lvdc_conv import FcLvdcConv
 from mcpowersimpy.plant_modules.power_producers.ac_generator_set import ACGeneratorSet
+from mcpowersimpy.plant_modules.power_consumers.time_series_load import TimeSeriesLoad
+
 
 
 UNIT_REGISTRY = {
@@ -25,4 +27,5 @@ UNIT_REGISTRY = {
     "FuelCell": FuelCell,
     "FcLvdcConv": FcLvdcConv,
     "ACGeneratorSet": ACGeneratorSet,
+    "TimeSeriesLoad": TimeSeriesLoad,
 }

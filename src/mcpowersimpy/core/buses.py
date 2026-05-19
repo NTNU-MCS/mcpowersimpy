@@ -26,4 +26,4 @@ class DCBus:
     def finalize(self) -> None:
         self.p_residual_w = self._p_sum_w
         self.p_residual_pu = self.base.p_to_pu(self.p_residual_w)
-        self.v_pu = self.base.v_to_pu(self.nominal_v)
+        #self.v_pu = self.base.v_to_pu(self.nominal_v)

@@ -27,6 +27,12 @@ class BidirDCLinkConverter(ConverterBase):
         p_set_out_pu = max(-p_max_pu, min(p_set_out_pu, p_max_pu))
 
         p_out_w = base_out.p_from_pu(p_set_out_pu)
+
+        v_in_v = self._bus_voltage_v(ctx, in_bus)
+        v_out_v = self._bus_voltage_v(ctx, out_bus)
+        v_in_pu = self._bus_voltage_pu(ctx, in_bus)
+        v_out_pu = self._bus_voltage_pu(ctx, out_bus)
+
         op = self._output_operating_point(ctx, p_out_w)
         eta = self.eta_at(ctx, p_set_out_pu)
 
@@ -56,7 +62,11 @@ class BidirDCLinkConverter(ConverterBase):
             "eta": eta,
             "p_out_pu": p_set_out_pu,
             "p_in_pu": base_in.p_to_pu(p_in_w),
-            "output_current_a": op["output_current_a"],
-            "output_voltage_v": op["output_voltage_v"],
+            "input_voltage_v": v_in_v,
+            "input_voltage_pu": v_in_pu,
+            "output_voltage_v": v_out_v,
+            "output_voltage_pu": v_out_pu,
+            "input_current_a": abs(float(p_in_w)) / max(v_in_v, 1.0e-9),
+            "output_current_a": abs(float(p_out_w)) / max(v_out_v, 1.0e-9),
         }
         return StepResult(injections=injections, metrics=metrics)
