@@ -90,6 +90,11 @@ class Scenario(BaseModel):
     buses: List[BusSpec] = Field(default_factory=list)
     modules: List[ModuleSpec] = Field(default_factory=list)
     control: ControlConfig = Field(default_factory=ControlConfig)
+
+    # PMS/EEMS supervisory configuration.
+    # Kept flexible for V1: rule-based and future optimized controllers
+    supervisor: Dict[str, Any] = Field(default_factory=dict)
+
     _base_dir: Path = PrivateAttr(default=Path("."))
     
 

@@ -95,6 +95,42 @@ def _integrate_power_kwh(
     return float((s.sum() * float(dt_s)) / 3_600_000.0)
 
 
+def _integrate_conditional_power_kwh(
+    df: pd.DataFrame,
+    col: str,
+    dt_s: float,
+    mask: pd.Series,
+    mode: str = "positive",
+) -> float:
+    """
+    Integrate power over a condition mask.
+
+    mode:
+      positive -> integrate max(p, 0)
+      negative -> integrate max(-p, 0)
+      abs      -> integrate abs(p)
+      raw      -> integrate p
+    """
+    if col not in df.columns:
+        return 0.0
+
+    s = pd.to_numeric(df[col], errors="coerce").fillna(0.0)
+    s = s[mask]
+
+    if mode == "positive":
+        s = s.clip(lower=0.0)
+    elif mode == "negative":
+        s = -s.clip(upper=0.0)
+    elif mode == "abs":
+        s = s.abs()
+    elif mode == "raw":
+        pass
+    else:
+        raise ValueError(f"Unsupported integration mode: {mode}")
+
+    return float((s.sum() * dt_s) / 3_600_000.0)
+
+
 def _integrate_flow_kg(df: pd.DataFrame, col: str, dt_s: float) -> float:
     if col not in df.columns:
         return 0.0
@@ -387,6 +423,102 @@ def _bidirectional_two_port_row(
         "efficiency_percent": eta,
     }
 
+def _build_bess_dc_dc_power_flow_rows(df: pd.DataFrame, dt_s: float) -> list[dict[str, Any]]:
+    """
+    Build physically meaningful BESS DC/DC power-flow rows.
+
+    The BESS DC/DC converter can operate in two directions:
+      discharge: BESS -> LVDC
+      charge:    LVDC -> BESS
+
+    A single combined row can give misleading efficiency when both charge
+    and discharge occur in the same run. Therefore, report them separately.
+    """
+    p_out_col = "unit.lvdc_ess_conv.p_out_w"
+    p_in_col = "unit.lvdc_ess_conv.p_in_w"
+    p_loss_col = "unit.lvdc_ess_conv.p_loss_w"
+    batt_col = "unit.battery_pack.p_bus_w"
+
+    if p_out_col not in df.columns:
+        return []
+
+    p_out = pd.to_numeric(df[p_out_col], errors="coerce").fillna(0.0)
+
+    discharge_mask = p_out > 1.0
+    charge_mask = p_out < -1.0
+
+    rows: list[dict[str, Any]] = []
+
+    # Discharge: battery side input -> LVDC output
+    if discharge_mask.any():
+        e_in = _integrate_conditional_power_kwh(
+            df, p_in_col, dt_s, discharge_mask, mode="positive"
+        )
+        if e_in <= 1.0e-12 and batt_col in df.columns:
+            e_in = _integrate_conditional_power_kwh(
+                df, batt_col, dt_s, discharge_mask, mode="positive"
+            )
+
+        e_out = _integrate_conditional_power_kwh(
+            df, p_out_col, dt_s, discharge_mask, mode="positive"
+        )
+        e_loss = _integrate_conditional_power_kwh(
+            df, p_loss_col, dt_s, discharge_mask, mode="positive"
+        )
+
+        if e_loss <= 1.0e-12 and e_in > 0.0 and e_out > 0.0:
+            e_loss = max(0.0, e_in - e_out)
+
+        eta = 100.0 * e_out / e_in if e_in > 1.0e-12 else 0.0
+
+        rows.append({
+            "stage": "BESS DC/DC converter — discharge",
+            "p_in_col": p_in_col if p_in_col in df.columns else batt_col,
+            "p_out_col": p_out_col,
+            "p_loss_col": p_loss_col if p_loss_col in df.columns else "",
+            "energy_in_kwh": e_in,
+            "energy_out_kwh": e_out,
+            "loss_energy_kwh": e_loss,
+            "efficiency_percent": eta,
+        })
+
+    # Charge: LVDC input -> battery side output
+    if charge_mask.any():
+        e_in = _integrate_conditional_power_kwh(
+            df, p_out_col, dt_s, charge_mask, mode="negative"
+        )
+
+        if batt_col in df.columns:
+            e_out = _integrate_conditional_power_kwh(
+                df, batt_col, dt_s, charge_mask, mode="negative"
+            )
+        else:
+            e_out = _integrate_conditional_power_kwh(
+                df, p_in_col, dt_s, charge_mask, mode="negative"
+            )
+
+        e_loss = _integrate_conditional_power_kwh(
+            df, p_loss_col, dt_s, charge_mask, mode="positive"
+        )
+
+        if e_loss <= 1.0e-12 and e_in > 0.0 and e_out > 0.0:
+            e_loss = max(0.0, e_in - e_out)
+
+        eta = 100.0 * e_out / e_in if e_in > 1.0e-12 else 0.0
+
+        rows.append({
+            "stage": "BESS DC/DC converter — charge",
+            "p_in_col": f"{p_out_col} (negative; LVDC input)",
+            "p_out_col": f"{batt_col} (negative; battery charging)" if batt_col in df.columns else p_in_col,
+            "p_loss_col": p_loss_col if p_loss_col in df.columns else "",
+            "energy_in_kwh": e_in,
+            "energy_out_kwh": e_out,
+            "loss_energy_kwh": e_loss,
+            "efficiency_percent": eta,
+        })
+
+    return rows
+
 
 def _build_power_flow_report(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path) -> pd.DataFrame:
     dt_s = float(summary.get("dt", 0.0))
@@ -418,12 +550,6 @@ def _build_power_flow_report(df: pd.DataFrame, summary: dict[str, Any], report_d
             "p_out": ["unit.inv1.p_ac_out_w", "unit.inv1.p_out_w"],
             "p_loss": ["unit.inv1.p_loss_w"],
         },
-        {
-            "stage": "BESS DC/DC converter",
-            "p_in": ["unit.lvdc_ess_conv.p_in_w"],
-            "p_out": ["unit.lvdc_ess_conv.p_out_w"],
-            "p_loss": ["unit.lvdc_ess_conv.p_loss_w"],
-        },
     ]
 
     for s in stage_defs:
@@ -444,6 +570,7 @@ def _build_power_flow_report(df: pd.DataFrame, summary: dict[str, Any], report_d
                 p_loss_col=p_loss_col,
             )
         )
+    rows.extend(_build_bess_dc_dc_power_flow_rows(df, dt_s))
 
     # DAB special handling: current DAB outputs often use signed port powers.
     dab_loss_col = _first_existing_col(df, ["unit.dab1.p_loss_w"])

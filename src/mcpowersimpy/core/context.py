@@ -16,6 +16,7 @@ class SimulationContext:
     provenance: List[Dict[str, Any]] = field(default_factory=list)
 
     control_metrics: dict[str, float] = field(default_factory=dict)
+    supervisor_metrics: dict[str, float] = field(default_factory=dict)
     
     # optional: step time (filled by runtime)
     t_s: float = 0.0

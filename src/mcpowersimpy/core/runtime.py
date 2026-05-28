@@ -14,6 +14,9 @@ from mcpowersimpy.core.context import SimulationContext
 from mcpowersimpy.core.dispatch import dispatch_load_driven_network
 from mcpowersimpy.core.voltage_ownership import apply_voltage_ownership
 
+from mcpowersimpy.control.supervisor_factory import apply_supervisor
+
+
 @dataclass
 class RunOutputs:
     summary: Dict[str, Any]
@@ -270,6 +273,17 @@ def run_scenario(scenario) -> RunOutputs:
         for bname, bus in buses.items():
             base_demand_w_by_bus[bname] = max(0.0, -bus._p_sum_w)
 
+        # ---- PMS/EEMS supervisory layer ----
+        # Snapshot params so supervisor changes are step-local.
+        unit_param_snapshot = {u.name: dict(u.params) for u in units}
+
+        ctx.supervisor_metrics = apply_supervisor(
+            ctx=ctx,
+            units=units,
+            base_demand_w_by_bus=base_demand_w_by_bus,
+            supervisor=getattr(scenario, "supervisor", None),
+        )
+
         # ---- (2) Dispatch ----
         ctx.setpoints_pu = dispatch_load_driven_network(
             ctx=ctx,
@@ -355,6 +369,14 @@ def run_scenario(scenario) -> RunOutputs:
 
         for key, value in getattr(ctx, "control_metrics", {}).items():
             row[f"control.{key}"] = value
+
+        for key, value in getattr(ctx, "supervisor_metrics", {}).items():
+            row[f"supervisor.{key}"] = value
+
+        # Restore step-local supervisor parameter modifications.
+        for u in units:
+            if u.name in unit_param_snapshot:
+                u.params = unit_param_snapshot[u.name]
 
         ts_rows.append(row)
 
