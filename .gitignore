@@ -12,6 +12,6 @@ outputs/
 .DS_Store
 .vscode/settings.json
 
-# Private files
-scenarios/STEESMAT/
-data/STEESMAT/
+# Private files (We must remove these from the repository when we make it public)
+#scenarios/STEESMAT/
+#data/STEESMAT/

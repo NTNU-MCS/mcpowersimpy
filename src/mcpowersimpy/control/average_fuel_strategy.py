@@ -3,7 +3,7 @@
 # Loading With Energy Storage Devices," IEEE Power and Energy Technology
 # Systems Journal, 2016.
 #
-# This module implements a paper-faithful strategic-loading PMS/EEMS rule for
+# This module implements the strategic-loading PMS/EEMS rule for
 # mcpowersimpy. The implementation follows the paper's core idea:
 #   - derive the generator Fuel Oil Consumption (FOC) curve from SFOC,
 #   - select charging/discharging generator setpoints PC and PD such that
@@ -12,10 +12,11 @@
 #   - execute an energy-balanced HIGH/LOW charge-discharge cycle,
 #   - keep peak support and terminal SoC recovery as optional supervisory layers.
 #
-# Practical note for the current DeWaTra SST topology:
-#   The BESS can mainly support the LVDC/LVAC branch. Therefore discharge power
-#   is capped by the supportable LVDC/LVAC branch unless reverse-DAB support is
-#   added later. Charging is allowed through the DAB/BESS path.
+# Practical note for the current SST topology:
+#   The BESS support is allocated through the SST branches. The controller first
+#   reduces the forward DAB transfer to let the BESS support LVDC/LVAC loads.
+#   If additional support is needed and enabled, it commands reverse DAB flow
+#   so the BESS can also support the MVDC bus.
 
 from __future__ import annotations
 
@@ -44,6 +45,15 @@ def _bool(cfg: Any, key: str, default: bool = False) -> bool:
 
 def _unit_by_name(units: list[Unit]) -> dict[str, Unit]:
     return {u.name: u for u in units}
+
+
+def _eta_at(unit: Unit | None, ctx: SimulationContext, p_pu: float) -> float:
+    """Return converter efficiency at the requested per-unit power."""
+    if unit is None:
+        return 1.0
+    if hasattr(unit, "eta_at"):
+        return max(1.0e-6, min(float(unit.eta_at(ctx, abs(p_pu))), 1.0))
+    return max(1.0e-6, min(float(unit.params.get("eta", 0.98)), 1.0))
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -353,6 +363,327 @@ def _update_load_mean(
 
 
 # -----------------------------------------------------------------------------
+# DAB/BESS support allocation helpers
+# -----------------------------------------------------------------------------
+
+
+def _lvdc_branch_demand_w(
+    *,
+    base_demand_w_by_bus: dict[str, float],
+    inv_eta_assumed: float,
+) -> float:
+    """Approximate LVDC-side demand required by local LVDC and LVAC loads."""
+    lvdc_load_w = max(0.0, float(base_demand_w_by_bus.get("LVDC", 0.0)))
+    lvac_load_w = max(0.0, float(base_demand_w_by_bus.get("LVAC", 0.0)))
+    inv_eta_assumed = _clamp(float(inv_eta_assumed), 1.0e-6, 1.0)
+    return lvdc_load_w + lvac_load_w / inv_eta_assumed
+
+
+def _battery_lvdc_output_cap_w(
+    *,
+    ctx: SimulationContext,
+    bess_conv: Unit | None,
+    battery: Unit | None,
+    base_lvdc_s_va: float,
+) -> float:
+    """
+    Estimate maximum LVDC output available from BESS through its converter.
+
+    This is a supervisory estimate only. Component models and dispatch still
+    enforce the detailed flows and losses.
+    """
+    if bess_conv is None or battery is None:
+        return 0.0
+
+    bess_conv_pmax_pu = max(0.0, float(bess_conv.params.get("p_max_pu", 1.0)))
+    bess_conv_lvdc_cap_w = bess_conv_pmax_pu * max(base_lvdc_s_va, 1.0e-9)
+
+    if hasattr(battery, "available_discharge_bus_w"):
+        batt_discharge_ess_w = max(0.0, float(battery.available_discharge_bus_w(ctx)))
+    elif battery.bus in ctx.buses:
+        batt_pmax_pu = max(0.0, float(battery.params.get("p_max_pu", 0.0)))
+        batt_discharge_ess_w = batt_pmax_pu * ctx.buses[battery.bus].base.s_base_va
+    else:
+        batt_discharge_ess_w = 0.0
+
+    eta_bess_conv = _eta_at(bess_conv, ctx, 0.1)
+    batt_to_lvdc_cap_w = eta_bess_conv * batt_discharge_ess_w
+
+    return min(bess_conv_lvdc_cap_w, batt_to_lvdc_cap_w)
+
+
+def _dab_reverse_mvdc_support_potential_w(
+    *,
+    ctx: SimulationContext,
+    dab: Unit | None,
+    base_lvdc_s_va: float,
+    peak_cfg: dict[str, Any],
+    soc: float,
+    branch_w: float,
+    bess_lvdc_output_cap_w: float,
+) -> float:
+    """Estimate possible MVDC support through reverse DAB, after LVDC branch demand."""
+    if dab is None:
+        return 0.0
+    if not bool(peak_cfg.get("allow_reverse_to_mvdc", False)):
+        return 0.0
+
+    reverse_soc_min = float(peak_cfg.get("reverse_soc_min", 0.45))
+    if soc <= reverse_soc_min:
+        return 0.0
+
+    reverse_lvdc_headroom_w = max(0.0, bess_lvdc_output_cap_w - branch_w)
+    if reverse_lvdc_headroom_w <= 1.0e-9:
+        return 0.0
+
+    if hasattr(dab, "available_reverse_output_abs_pu"):
+        dab_reverse_cap_pu = max(0.0, float(dab.available_reverse_output_abs_pu(ctx)))
+    else:
+        dab_reverse_cap_pu = abs(float(dab.params.get("p_min_pu", 0.0)))
+
+    reverse_max_pu = max(0.0, float(peak_cfg.get("reverse_max_pu", dab_reverse_cap_pu)))
+    reverse_draw_cap_w = min(reverse_max_pu, dab_reverse_cap_pu) * max(base_lvdc_s_va, 1.0e-9)
+    eta_dab = _eta_at(dab, ctx, min(reverse_max_pu, dab_reverse_cap_pu))
+
+    return eta_dab * min(reverse_lvdc_headroom_w, reverse_draw_cap_w)
+
+
+def _init_support_metrics(metrics: dict[str, float]) -> None:
+    """Initialize support-allocation metrics so CSV columns remain stable."""
+    defaults = {
+        "peak_shaving_enabled": 0.0,
+        "peak_shaving_action_none": 1.0,
+        "peak_shaving_action_forward_cap": 0.0,
+        "peak_shaving_action_reverse": 0.0,
+        "peak_shaving_required_support_w": 0.0,
+        "peak_shaving_achieved_support_w": 0.0,
+        "peak_shaving_forward_dab_supply_w": 0.0,
+        "peak_shaving_reverse_lvdc_draw_w": 0.0,
+        "peak_shaving_reverse_mvdc_support_w": 0.0,
+        "strategic_support_action_forward_cap": 0.0,
+        "strategic_support_action_reverse": 0.0,
+        "strategic_support_required_w": 0.0,
+        "strategic_support_achieved_w": 0.0,
+        "strategic_support_forward_dab_supply_w": 0.0,
+        "strategic_support_reverse_lvdc_draw_w": 0.0,
+        "strategic_support_reverse_mvdc_support_w": 0.0,
+        "reverse_dab_executed": 0.0,
+        "reverse_dab_p_ref_pu": 0.0,
+        "reverse_dab_p_lvdc_draw_w": 0.0,
+        "reverse_dab_p_mvdc_support_w": 0.0,
+    }
+    for key, value in defaults.items():
+        metrics.setdefault(key, value)
+
+
+def _apply_dab_support_allocator(
+    *,
+    ctx: SimulationContext,
+    base_demand_w_by_bus: dict[str, float],
+    metrics: dict[str, float],
+    dab: Unit | None,
+    bess_conv: Unit | None,
+    battery: Unit | None,
+    peak_cfg: dict[str, Any],
+    required_support_w: float,
+    soc: float,
+    source: str,
+) -> dict[str, float | str]:
+    """
+    Allocate BESS support through the SST branches.
+
+    The allocator is used by both:
+      - strategic-loading LOW phase, where required_support_w = PL - PD, and
+      - fallback peak shaving, where required_support_w is the support needed
+        to keep the genset near a cap.
+
+    Allocation order, consistent with the SST architecture:
+      1. Reduce forward MVDC->LVDC DAB transfer, so BESS supports LVDC/LVAC.
+      2. If required support exceeds the LVDC/LVAC branch demand, command
+         reverse LVDC->MVDC DAB support, if enabled and feasible.
+    """
+    _init_support_metrics(metrics)
+
+    required_support_w = max(0.0, float(required_support_w))
+    if required_support_w <= 1.0e-9 or dab is None or bess_conv is None or battery is None:
+        return {"action": "none", "achieved_support_w": 0.0}
+
+    in_bus = str(dab.params.get("in_bus", ""))
+    out_bus = str(dab.params.get("out_bus", ""))
+    if in_bus not in ctx.buses or out_bus not in ctx.buses:
+        return {"action": "none", "achieved_support_w": 0.0}
+
+    base_lvdc = ctx.buses[out_bus].base
+    inv_eta = float(peak_cfg.get("lvac_eta_assumed", peak_cfg.get("lvac_inverter_eta_assumed", 0.96)))
+    branch_w = _lvdc_branch_demand_w(
+        base_demand_w_by_bus=base_demand_w_by_bus,
+        inv_eta_assumed=inv_eta,
+    )
+    bess_lvdc_cap_w = _battery_lvdc_output_cap_w(
+        ctx=ctx,
+        bess_conv=bess_conv,
+        battery=battery,
+        base_lvdc_s_va=base_lvdc.s_base_va,
+    )
+
+    support_lvdc_first = bool(peak_cfg.get("support_lvdc_first", True))
+    allow_reverse = bool(peak_cfg.get("allow_reverse_to_mvdc", False))
+
+    prefix = "strategic_support" if source == "strategic_low" else "peak_shaving"
+    metrics[f"{prefix}_required_w"] = required_support_w
+    metrics[f"{prefix}_lvdc_branch_demand_w"] = branch_w
+    metrics[f"{prefix}_bess_lvdc_output_cap_w"] = bess_lvdc_cap_w
+
+    if source != "strategic_low":
+        metrics["peak_shaving_enabled"] = 1.0
+        metrics["peak_shaving_required_support_w"] = required_support_w
+
+    # Region 1: support can be achieved by reducing forward DAB supply.
+    if support_lvdc_first and required_support_w <= branch_w:
+        desired_forward_dab_supply_w = max(0.0, branch_w - required_support_w)
+        physical_pmax_pu = max(0.0, float(dab.params.get("p_max_pu", 1.0)))
+        physical_forward_cap_w = physical_pmax_pu * max(base_lvdc.s_base_va, 1.0e-9)
+
+        applied_forward_supply_w = min(desired_forward_dab_supply_w, physical_forward_cap_w)
+        achieved_support_w = max(0.0, branch_w - applied_forward_supply_w)
+
+        if achieved_support_w > bess_lvdc_cap_w:
+            achieved_support_w = bess_lvdc_cap_w
+            applied_forward_supply_w = max(0.0, branch_w - achieved_support_w)
+
+        applied_p_max_pu = applied_forward_supply_w / max(base_lvdc.s_base_va, 1.0e-9)
+        dab.params["p_max_pu"] = applied_p_max_pu
+
+        if source == "strategic_low":
+            metrics["strategic_support_action_forward_cap"] = 1.0
+            metrics["strategic_support_forward_dab_supply_w"] = applied_forward_supply_w
+            metrics["strategic_support_achieved_w"] = achieved_support_w
+        else:
+            metrics["peak_shaving_action_none"] = 0.0
+            metrics["peak_shaving_action_forward_cap"] = 1.0
+            metrics["peak_shaving_forward_dab_supply_w"] = applied_forward_supply_w
+            metrics["peak_shaving_achieved_support_w"] = achieved_support_w
+
+        metrics["dab_peak_support_cap_applied"] = 1.0
+        metrics["dab_avg_fuel_cap_applied"] = 1.0 if source == "strategic_low" else 0.0
+        metrics["dab_reverse_support_cap_applied"] = 0.0
+        metrics["dab_applied_by_support_allocator"] = 1.0
+        metrics["dab_allocator_applied_p_max_pu"] = applied_p_max_pu
+
+        return {"action": "forward_cap", "achieved_support_w": achieved_support_w}
+
+    # Region 2: BESS first supplies the whole LVDC/LVAC branch.
+    branch_support_w = min(branch_w, bess_lvdc_cap_w)
+
+    if not allow_reverse:
+        dab.params["p_max_pu"] = 0.0
+        if source == "strategic_low":
+            metrics["strategic_support_action_forward_cap"] = 1.0
+            metrics["strategic_support_forward_dab_supply_w"] = 0.0
+            metrics["strategic_support_achieved_w"] = branch_support_w
+        else:
+            metrics["peak_shaving_action_none"] = 0.0
+            metrics["peak_shaving_action_forward_cap"] = 1.0
+            metrics["peak_shaving_forward_dab_supply_w"] = 0.0
+            metrics["peak_shaving_achieved_support_w"] = branch_support_w
+
+        metrics["dab_peak_support_cap_applied"] = 1.0
+        metrics["dab_avg_fuel_cap_applied"] = 1.0 if source == "strategic_low" else 0.0
+        metrics["dab_reverse_support_cap_applied"] = 0.0
+        metrics["dab_applied_by_support_allocator"] = 1.0
+        metrics["dab_allocator_applied_p_max_pu"] = 0.0
+        return {"action": "forward_cap", "achieved_support_w": branch_support_w}
+
+    reverse_soc_min = float(peak_cfg.get("reverse_soc_min", 0.45))
+    if soc <= reverse_soc_min:
+        dab.params["p_max_pu"] = 0.0
+        metrics["reverse_dab_blocked_by_soc"] = 1.0
+        if source == "strategic_low":
+            metrics["strategic_support_action_forward_cap"] = 1.0
+            metrics["strategic_support_achieved_w"] = branch_support_w
+        else:
+            metrics["peak_shaving_action_none"] = 0.0
+            metrics["peak_shaving_action_forward_cap"] = 1.0
+            metrics["peak_shaving_achieved_support_w"] = branch_support_w
+        metrics["dab_peak_support_cap_applied"] = 1.0
+        metrics["dab_avg_fuel_cap_applied"] = 1.0 if source == "strategic_low" else 0.0
+        metrics["dab_reverse_support_cap_applied"] = 0.0
+        metrics["dab_applied_by_support_allocator"] = 1.0
+        metrics["dab_allocator_applied_p_max_pu"] = 0.0
+        return {"action": "forward_cap", "achieved_support_w": branch_support_w}
+
+    metrics["reverse_dab_blocked_by_soc"] = 0.0
+
+    extra_mvdc_support_w = max(0.0, required_support_w - branch_w)
+    reverse_lvdc_headroom_w = max(0.0, bess_lvdc_cap_w - branch_w)
+
+    if hasattr(dab, "available_reverse_output_abs_pu"):
+        dab_reverse_cap_pu = max(0.0, float(dab.available_reverse_output_abs_pu(ctx)))
+    else:
+        dab_reverse_cap_pu = abs(float(dab.params.get("p_min_pu", 0.0)))
+
+    reverse_max_pu = max(0.0, float(peak_cfg.get("reverse_max_pu", dab_reverse_cap_pu)))
+    reverse_max_pu = min(reverse_max_pu, dab_reverse_cap_pu)
+    reverse_draw_cap_w = reverse_max_pu * max(base_lvdc.s_base_va, 1.0e-9)
+    eta_dab = _eta_at(dab, ctx, reverse_max_pu)
+    requested_lvdc_draw_w = extra_mvdc_support_w / max(eta_dab, 1.0e-6)
+    applied_lvdc_draw_w = min(requested_lvdc_draw_w, reverse_draw_cap_w, reverse_lvdc_headroom_w)
+
+    if applied_lvdc_draw_w <= 1.0e-6:
+        dab.params["p_max_pu"] = 0.0
+        if source == "strategic_low":
+            metrics["strategic_support_action_forward_cap"] = 1.0
+            metrics["strategic_support_achieved_w"] = branch_support_w
+        else:
+            metrics["peak_shaving_action_none"] = 0.0
+            metrics["peak_shaving_action_forward_cap"] = 1.0
+            metrics["peak_shaving_achieved_support_w"] = branch_support_w
+        metrics["reverse_dab_blocked_by_capacity"] = 1.0
+        metrics["reverse_dab_lvdc_headroom_w"] = reverse_lvdc_headroom_w
+        metrics["dab_peak_support_cap_applied"] = 1.0
+        metrics["dab_avg_fuel_cap_applied"] = 1.0 if source == "strategic_low" else 0.0
+        metrics["dab_reverse_support_cap_applied"] = 0.0
+        metrics["dab_applied_by_support_allocator"] = 1.0
+        metrics["dab_allocator_applied_p_max_pu"] = 0.0
+        return {"action": "forward_cap", "achieved_support_w": branch_support_w}
+
+    metrics["reverse_dab_blocked_by_capacity"] = 0.0
+
+    p_ref_pu = -applied_lvdc_draw_w / max(base_lvdc.s_base_va, 1.0e-9)
+    dab.params["manual_setpoint"] = True
+    dab.params["p_ref_pu"] = p_ref_pu
+
+    reverse_mvdc_support_w = eta_dab * applied_lvdc_draw_w
+    achieved_support_w = branch_support_w + reverse_mvdc_support_w
+
+    if source == "strategic_low":
+        metrics["strategic_support_action_reverse"] = 1.0
+        metrics["strategic_support_reverse_lvdc_draw_w"] = applied_lvdc_draw_w
+        metrics["strategic_support_reverse_mvdc_support_w"] = reverse_mvdc_support_w
+        metrics["strategic_support_achieved_w"] = achieved_support_w
+    else:
+        metrics["peak_shaving_action_none"] = 0.0
+        metrics["peak_shaving_action_reverse"] = 1.0
+        metrics["peak_shaving_reverse_lvdc_draw_w"] = applied_lvdc_draw_w
+        metrics["peak_shaving_reverse_mvdc_support_w"] = reverse_mvdc_support_w
+        metrics["peak_shaving_achieved_support_w"] = achieved_support_w
+
+    metrics["reverse_dab_executed"] = 1.0
+    metrics["reverse_dab_p_ref_pu"] = p_ref_pu
+    metrics["reverse_dab_p_lvdc_draw_w"] = applied_lvdc_draw_w
+    metrics["reverse_dab_p_mvdc_support_w"] = reverse_mvdc_support_w
+    metrics["reverse_dab_eta_assumed"] = eta_dab
+    metrics["reverse_dab_lvdc_headroom_w"] = reverse_lvdc_headroom_w
+    metrics["dab_peak_support_cap_applied"] = 1.0
+    metrics["dab_avg_fuel_cap_applied"] = 1.0 if source == "strategic_low" else 0.0
+    metrics["dab_reverse_support_cap_applied"] = 1.0
+    metrics["dab_applied_by_support_allocator"] = 1.0
+    metrics["dab_allocator_applied_p_max_pu"] = float(dab.params.get("p_max_pu", 1.0))
+
+    return {"action": "reverse", "achieved_support_w": achieved_support_w}
+
+
+# -----------------------------------------------------------------------------
 # Main PMS hook
 # -----------------------------------------------------------------------------
 
@@ -411,6 +742,7 @@ def apply_average_fuel_strategic_loading_pms(
     bess_cfg = _get(supervisor, "bess", {}) or {}
     avg_cfg = _get(supervisor, "average_fuel_strategy", {}) or {}
     dab_cfg = _get(supervisor, "dab", {}) or {}
+    peak_cfg = _get(supervisor, "peak_shaving", {}) or {}
 
     strategy_enabled = bool(avg_cfg.get("enabled", True))
     metrics["average_fuel_strategy_enabled"] = 1.0 if strategy_enabled else 0.0
@@ -501,7 +833,9 @@ def apply_average_fuel_strategic_loading_pms(
         and t_s >= mission_duration_s - terminal_recovery_window_s
     )
 
-    preferred_dab_p_max_pu = float(dab_cfg.get("preferred_p_max_pu", 1.0))
+    disable_strategy_in_terminal_window = bool(avg_cfg.get("disable_strategy_in_terminal_window", True))
+    strategy_start_allowed = not (disable_strategy_in_terminal_window and in_terminal_window)
+
     relax_cap_when_charging = bool(dab_cfg.get("relax_cap_when_charging", True))
     charge_dab_p_max_pu = float(dab_cfg.get("charge_p_max_pu", 1.0))
 
@@ -531,18 +865,49 @@ def apply_average_fuel_strategic_loading_pms(
             "avg_fuel_in_terminal_window": 1.0 if in_terminal_window else 0.0,
             "avg_fuel_peak_support_soc_min": peak_support_soc_min,
             "avg_fuel_fallback_peak_support_enabled": 1.0 if fallback_peak_support_enabled else 0.0,
-            "dab_preferred_p_max_pu": preferred_dab_p_max_pu,
             "dab_relax_cap_when_charging": 1.0 if relax_cap_when_charging else 0.0,
             "dab_charge_p_max_pu": charge_dab_p_max_pu,
         }
     )
 
     # Branch-aware BESS capabilities.
-    inv_eta_assumed = _clamp(float(avg_cfg.get("lvac_inverter_eta_assumed", 0.96)), 1.0e-3, 1.0)
-    lvac_load_w = max(0.0, float(base_demand_w_by_bus.get("LVAC", 0.0)))
-    lvdc_load_w = max(0.0, float(base_demand_w_by_bus.get("LVDC", 0.0)))
-    supportable_branch_w = lvdc_load_w + lvac_load_w / inv_eta_assumed
+    inv_eta_assumed = _clamp(
+        float(peak_cfg.get("lvac_eta_assumed", avg_cfg.get("lvac_inverter_eta_assumed", 0.96))),
+        1.0e-3,
+        1.0,
+    )
+
+    supportable_branch_w = _lvdc_branch_demand_w(
+        base_demand_w_by_bus=base_demand_w_by_bus,
+        inv_eta_assumed=inv_eta_assumed,
+    )
     supportable_branch_pu = supportable_branch_w / max(genset_base_w, 1.0e-9)
+
+    out_bus_for_bess = str(bess_conv.params.get("out_bus", bess_conv.bus)) if bess_conv is not None else ""
+    if out_bus_for_bess in ctx.buses:
+        base_lvdc_s_va = float(ctx.buses[out_bus_for_bess].base.s_base_va)
+    else:
+        base_lvdc_s_va = genset_base_w
+
+    bess_lvdc_output_cap_w = _battery_lvdc_output_cap_w(
+        ctx=ctx,
+        bess_conv=bess_conv,
+        battery=battery,
+        base_lvdc_s_va=base_lvdc_s_va,
+    )
+
+    reverse_mvdc_support_potential_w = _dab_reverse_mvdc_support_potential_w(
+        ctx=ctx,
+        dab=dab,
+        base_lvdc_s_va=base_lvdc_s_va,
+        peak_cfg=peak_cfg,
+        soc=soc,
+        branch_w=supportable_branch_w,
+        bess_lvdc_output_cap_w=bess_lvdc_output_cap_w,
+    )
+
+    strategic_support_capacity_w = min(supportable_branch_w, bess_lvdc_output_cap_w) + reverse_mvdc_support_potential_w
+    strategic_support_capacity_pu = strategic_support_capacity_w / max(genset_base_w, 1.0e-9)
 
     if hasattr(battery, "available_discharge_bus_w"):
         batt_discharge_cap_pu = float(battery.available_discharge_bus_w(ctx)) / max(genset_base_w, 1.0e-9)
@@ -578,7 +943,7 @@ def apply_average_fuel_strategic_loading_pms(
         min(
             p_discharge_max_pu,
             max(0.0, batt_discharge_cap_pu),
-            max(0.0, supportable_branch_pu),
+            max(0.0, strategic_support_capacity_pu),
         )
         if strategic_support_allowed
         else 0.0
@@ -593,6 +958,10 @@ def apply_average_fuel_strategic_loading_pms(
         {
             "avg_fuel_supportable_branch_w": supportable_branch_w,
             "avg_fuel_supportable_branch_pu": supportable_branch_pu,
+            "avg_fuel_bess_lvdc_output_cap_w": bess_lvdc_output_cap_w,
+            "avg_fuel_reverse_mvdc_support_potential_w": reverse_mvdc_support_potential_w,
+            "avg_fuel_strategic_support_capacity_w": strategic_support_capacity_w,
+            "avg_fuel_strategic_support_capacity_pu": strategic_support_capacity_pu,
             "avg_fuel_charge_cap_pu": p_charge_cap_pu,
             "avg_fuel_discharge_cap_pu": p_discharge_cap_pu,
             "avg_fuel_recovery_charge_cap_pu": p_recovery_charge_cap_pu,
@@ -606,7 +975,8 @@ def apply_average_fuel_strategic_loading_pms(
     # Default command outputs.
     charge_commanded = False
     p_charge_max_pu_applied = 0.0
-    strategic_dab_cap_override_pu: float | None = None
+    support_allocator_action = "none"
+    _init_support_metrics(metrics)
 
     strategic_selected = False
     phase_high = False
@@ -662,8 +1032,8 @@ def apply_average_fuel_strategic_loading_pms(
                 battery.params["k_charge"] = float(avg_cfg.get("k_charge", 10.0))
                 charge_commanded = True
         else:
-            # Start a new paper-based plan if there is no active cycle.
-            if not bool(state.get("active", False)):
+            # Start a new plan if there is no active cycle.
+            if strategy_start_allowed and not bool(state.get("active", False)):
                 plan = _select_paper_strategic_pair(
                     genset=genset,
                     genset_base_w=genset_base_w,
@@ -708,6 +1078,8 @@ def apply_average_fuel_strategic_loading_pms(
                             t_s=t_s,
                         )
                         cycle_started = True
+            elif not strategy_start_allowed and bool(state.get("active", False)):
+                _reset_state(state, reason="terminal_window_strategy_disabled")
 
             # Execute active cycle using energy progress rather than fixed duration.
             if bool(state.get("active", False)):
@@ -727,20 +1099,25 @@ def apply_average_fuel_strategic_loading_pms(
                         _switch_phase(state, "low", t_s)
                         phase_switched = True
                     else:
-                        # Actual surplus relative to current load, not only mean PL.
-                        desired_charge_pu = max(0.0, p_c_pu - requested_load_pu)
-                        p_charge_max_pu_applied = min(desired_charge_pu, p_charge_cap_pu)
-                        if p_charge_max_pu_applied > 1.0e-9:
-                            battery.params["charge_enable"] = True
-                            battery.params["charge_via"] = bess_conv.name
-                            battery.params["soc_ref"] = min(soc_max_charge, strategic_soc_upper)
-                            battery.params["p_charge_max_pu"] = p_charge_max_pu_applied
-                            battery.params["k_charge"] = float(avg_cfg.get("k_charge", 10.0))
-                            charge_commanded = True
+                        desired_charge_pu_raw = p_c_pu - requested_load_pu
 
-                            state["progress_kwh"] = float(state.get("progress_kwh", 0.0)) + (
-                                p_charge_max_pu_applied * genset_base_w / 1000.0
-                            ) * (dt_s / 3600.0) * eta_c
+                        if desired_charge_pu_raw <= 0.5 * min_charge_delta_pu:
+                            _reset_state(state, reason="high_phase_no_charge_margin")
+                        else:
+                            desired_charge_pu = max(0.0, desired_charge_pu_raw)
+                            p_charge_max_pu_applied = min(desired_charge_pu, p_charge_cap_pu)
+
+                            if p_charge_max_pu_applied > 1.0e-9:
+                                battery.params["charge_enable"] = True
+                                battery.params["charge_via"] = bess_conv.name
+                                battery.params["soc_ref"] = min(soc_max_charge, strategic_soc_upper)
+                                battery.params["p_charge_max_pu"] = p_charge_max_pu_applied
+                                battery.params["k_charge"] = float(avg_cfg.get("k_charge", 10.0))
+                                charge_commanded = True
+
+                                state["progress_kwh"] = float(state.get("progress_kwh", 0.0)) + (
+                                    p_charge_max_pu_applied * genset_base_w / 1000.0
+                                ) * (dt_s / 3600.0) * eta_c
 
                         if float(state.get("progress_kwh", 0.0)) >= float(state.get("e_charge_target_kwh", 1.0e9)):
                             _switch_phase(state, "low", t_s)
@@ -751,24 +1128,37 @@ def apply_average_fuel_strategic_loading_pms(
                     if not strategic_support_allowed:
                         _reset_state(state, reason="support_not_allowed")
                     else:
-                        desired_discharge_pu = max(0.0, requested_load_pu - p_d_pu)
-                        p_discharge_req_pu = min(desired_discharge_pu, p_discharge_cap_pu)
+                        desired_discharge_pu_raw = requested_load_pu - p_d_pu
 
-                        out_bus = str(bess_conv.params.get("out_bus", bess_conv.bus))
-                        if p_discharge_req_pu > 1.0e-9 and out_bus in ctx.buses:
-                            lvdc_branch_base = ctx.buses[out_bus].base
-                            desired_dab_out_w = max(
-                                0.0,
-                                supportable_branch_w - p_discharge_req_pu * genset_base_w,
-                            )
-                            strategic_dab_cap_override_pu = desired_dab_out_w / max(
-                                lvdc_branch_base.s_base_va,
-                                1.0e-9,
-                            )
+                        if desired_discharge_pu_raw <= 0.5 * min_discharge_delta_pu:
+                            _reset_state(state, reason="low_phase_no_discharge_margin")
+                        else:
+                            desired_discharge_pu = max(0.0, desired_discharge_pu_raw)
+                            p_discharge_req_pu = min(desired_discharge_pu, p_discharge_cap_pu)
 
-                            state["progress_kwh"] = float(state.get("progress_kwh", 0.0)) + (
-                                p_discharge_req_pu * genset_base_w / 1000.0
-                            ) * (dt_s / 3600.0) / max(eta_d, 1.0e-9)
+                            achieved_discharge_pu = 0.0
+
+                            if p_discharge_req_pu > 1.0e-9:
+                                support_result = _apply_dab_support_allocator(
+                                    ctx=ctx,
+                                    base_demand_w_by_bus=base_demand_w_by_bus,
+                                    metrics=metrics,
+                                    dab=dab,
+                                    bess_conv=bess_conv,
+                                    battery=battery,
+                                    peak_cfg=peak_cfg,
+                                    required_support_w=p_discharge_req_pu * genset_base_w,
+                                    soc=soc,
+                                    source="strategic_low",
+                                )
+                                support_allocator_action = str(support_result.get("action", "none"))
+                                achieved_support_w = float(support_result.get("achieved_support_w", 0.0))
+                                achieved_discharge_pu = achieved_support_w / max(genset_base_w, 1.0e-9)
+
+                            if achieved_discharge_pu > 1.0e-9:
+                                state["progress_kwh"] = float(state.get("progress_kwh", 0.0)) + (
+                                    achieved_discharge_pu * genset_base_w / 1000.0
+                                ) * (dt_s / 3600.0) / max(eta_d, 1.0e-9)
 
                         if float(state.get("progress_kwh", 0.0)) >= float(state.get("e_discharge_target_kwh", 1.0e9)):
                             _reset_state(state, reason="cycle_completed")
@@ -779,6 +1169,38 @@ def apply_average_fuel_strategic_loading_pms(
                     target_kwh = float(state.get("e_charge_target_kwh", 0.0))
                 elif str(state.get("phase", "inactive")).lower().strip() == "low":
                     target_kwh = float(state.get("e_discharge_target_kwh", 0.0))
+
+    # Fallback peak shaving, used only when no strategic/recovery command has
+    # already applied a DAB support allocation. This is a supervisory safety
+    # layer consistent with the reference paper's description of bounded/smoothed
+    # generator-set loading; it does not replace the paper PC/PD strategic cycle.
+    if (
+        support_allocator_action == "none"
+        and not charge_commanded
+        and peak_support_allowed
+        and bool(peak_cfg.get("enabled", False))
+    ):
+        start_pu = float(peak_cfg.get("genset_start_pu", 0.85))
+        target_pu = min(float(peak_cfg.get("genset_target_pu", start_pu)), start_pu)
+        metrics["peak_shaving_start_pu"] = start_pu
+        metrics["peak_shaving_target_pu"] = target_pu
+        metrics["peak_shaving_requested_load_pu"] = requested_load_pu
+
+        if requested_load_pu > start_pu:
+            required_support_w = max(0.0, total_requested_load_w - target_pu * genset_base_w)
+            support_result = _apply_dab_support_allocator(
+                ctx=ctx,
+                base_demand_w_by_bus=base_demand_w_by_bus,
+                metrics=metrics,
+                dab=dab,
+                bess_conv=bess_conv,
+                battery=battery,
+                peak_cfg=peak_cfg,
+                required_support_w=required_support_w,
+                soc=soc,
+                source="fallback_peak_shaving",
+            )
+            support_allocator_action = str(support_result.get("action", "none"))
 
     # DAB cap application.
     if dab is not None:
@@ -791,30 +1213,23 @@ def apply_average_fuel_strategic_loading_pms(
             metrics["dab_charge_cap_applied"] = 1.0
             metrics["dab_peak_support_cap_applied"] = 0.0
             metrics["dab_avg_fuel_cap_applied"] = 0.0
-            metrics["dab_preferred_cap_applied"] = 0.0
+            metrics["dab_reverse_support_cap_applied"] = 0.0
 
-        elif strategic_dab_cap_override_pu is not None and strategic_support_allowed:
-            applied_dab_p_max_pu = min(physical_dab_p_max_pu, max(0.0, strategic_dab_cap_override_pu))
-            dab.params["p_max_pu"] = applied_dab_p_max_pu
-            metrics["dab_charge_cap_applied"] = 0.0
-            metrics["dab_peak_support_cap_applied"] = 1.0
-            metrics["dab_avg_fuel_cap_applied"] = 1.0
-            metrics["dab_preferred_cap_applied"] = 0.0
-
-        elif peak_support_allowed:
-            applied_dab_p_max_pu = min(physical_dab_p_max_pu, preferred_dab_p_max_pu)
-            dab.params["p_max_pu"] = applied_dab_p_max_pu
-            metrics["dab_charge_cap_applied"] = 0.0
-            metrics["dab_peak_support_cap_applied"] = 1.0
-            metrics["dab_avg_fuel_cap_applied"] = 0.0
-            metrics["dab_preferred_cap_applied"] = 1.0
+        elif support_allocator_action in ("forward_cap", "reverse"):
+            # The support allocator already set either a forward DAB cap or a
+            # reverse manual setpoint. Do not override it here.
+            applied_dab_p_max_pu = float(metrics.get("dab_allocator_applied_p_max_pu", physical_dab_p_max_pu))
+            metrics.setdefault("dab_charge_cap_applied", 0.0)
+            metrics.setdefault("dab_peak_support_cap_applied", 1.0)
+            metrics.setdefault("dab_avg_fuel_cap_applied", 0.0)
+            metrics.setdefault("dab_reverse_support_cap_applied", 1.0 if support_allocator_action == "reverse" else 0.0)
 
         else:
             applied_dab_p_max_pu = physical_dab_p_max_pu
             metrics["dab_charge_cap_applied"] = 0.0
             metrics["dab_peak_support_cap_applied"] = 0.0
             metrics["dab_avg_fuel_cap_applied"] = 0.0
-            metrics["dab_preferred_cap_applied"] = 0.0
+            metrics["dab_reverse_support_cap_applied"] = 0.0
 
         metrics["dab_applied_p_max_pu"] = applied_dab_p_max_pu
     else:
@@ -823,7 +1238,7 @@ def apply_average_fuel_strategic_loading_pms(
         metrics["dab_charge_cap_applied"] = 0.0
         metrics["dab_peak_support_cap_applied"] = 0.0
         metrics["dab_avg_fuel_cap_applied"] = 0.0
-        metrics["dab_preferred_cap_applied"] = 0.0
+        metrics["dab_reverse_support_cap_applied"] = 0.0
 
     # Metrics: keep old names where possible so existing reports still work.
     metrics.update(
@@ -849,12 +1264,5 @@ def apply_average_fuel_strategic_loading_pms(
             "bess_charge_p_max_pu_applied": p_charge_max_pu_applied,
         }
     )
-
-    reverse_cfg = _get(supervisor, "reverse_dab", {}) or {}
-    allow_reverse_dab = bool(reverse_cfg.get("allow_reverse_dab", False))
-    mvdc_bess_support_enabled = bool(reverse_cfg.get("mvdc_bess_support_enabled", False))
-    metrics["reverse_dab_allowed"] = 1.0 if allow_reverse_dab else 0.0
-    metrics["mvdc_bess_support_enabled"] = 1.0 if mvdc_bess_support_enabled else 0.0
-    metrics["reverse_dab_executed"] = 0.0
 
     return metrics
