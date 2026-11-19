@@ -1,7 +1,7 @@
 
 from __future__ import annotations
 
-from mcpowersimpy.plant_modules.power_converters.converter_base import ConverterBase
+from mcpowersimpy.plant.converters.converter_base import ConverterBase
 from mcpowersimpy.core.units import StepResult, BusInjection
 from mcpowersimpy.core.context import SimulationContext
 
