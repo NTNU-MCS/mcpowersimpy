@@ -1,5 +1,5 @@
 meta:
-  name: smoke
+  name: dc_link_converter
   description: Stable scenario (MVDC->LVDC converter + generator)
 
 runtime:

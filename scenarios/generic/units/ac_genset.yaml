@@ -1,5 +1,5 @@
 meta:
-  name: ac_genset_smoke
+  name: ac_genset
   description: Generic AC generator set smoke test
 
 runtime:

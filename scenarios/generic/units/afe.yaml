@@ -1,5 +1,5 @@
 meta:
-  name: afe_smoke
+  name: afe
   description: Generic MVAC-MVDC AFE smoke test
 
 runtime:

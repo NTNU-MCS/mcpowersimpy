@@ -1,5 +1,5 @@
 meta:
-  name: lv_inverter_smoke
+  name: lv_inverter
   description: Generic LVDC-LVAC inverter smoke test
 
 runtime:

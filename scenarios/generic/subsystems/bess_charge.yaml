@@ -1,10 +1,10 @@
 meta:
-  name: bess_split_demo
-  description: Split BESS LVDC<->ESS converter + BatteryPack on ESS bus
+  name: bess_charge
+  description: Charge battery (LVDC -> ESS) using soc_ref
 
 runtime:
   dt: 0.1
-  steps: 20
+  steps: 40
   seed: 123
 
 buses:
@@ -13,13 +13,11 @@ buses:
     nominal_v: 1500.0
     v_base_v: 1500.0
     s_base_va: 2000000.0
-
   - name: LVDC
     kind: DC
     nominal_v: 800.0
     v_base_v: 800.0
     s_base_va: 1000000.0
-
   - name: ESS_DC
     kind: DC
     nominal_v: 800.0
@@ -32,7 +30,7 @@ modules:
     category: power_consumers
     bus: LVDC
     params:
-      p_w: 200000
+      p_w: 20000   # small load so we have headroom to charge
 
   - name: sst_mvdc_lvdc
     type: DCLinkConverter
@@ -40,7 +38,7 @@ modules:
     in_bus: MVDC
     out_bus: LVDC
     params:
-      p_max_pu: 0.05
+      p_max_pu: 0.30
       efficiency:
         type: constant
         eta: 0.98
@@ -50,9 +48,8 @@ modules:
     category: power_producers
     bus: MVDC
     params:
-      p_max_pu: 0.02
+      p_max_pu: 0.30
 
-  # LVDC <-> BESS converter (discharge direction: BESS -> LVDC)
   - name: lvdc_ess_conv
     type: BidirDCLinkConverter
     category: power_converters
@@ -69,8 +66,14 @@ modules:
     category: power_cs_producers
     bus: ESS_DC
     params:
-      soc_init: 0.8
-      soc_min: 0.1
+      soc_init: 0.30
+      soc_ref: 0.80
+      charge_enable: true
+      charge_via: lvdc_ess_conv
+      p_charge_max_pu: 0.10
+      k_charge: 1.0
+
+      soc_min: 0.10
       soc_max: 0.95
       q_nom_ah: 3000
       eta_c: 0.98

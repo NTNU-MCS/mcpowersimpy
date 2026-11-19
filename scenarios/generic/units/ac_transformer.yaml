@@ -1,5 +1,5 @@
 meta:
-  name: ac_transformer_smoke
+  name: ac_transformer
   description: Generic AC transformer smoke test, LVAC generator side to MVAC bus
 
 runtime:
