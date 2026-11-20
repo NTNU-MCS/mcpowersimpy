@@ -8,7 +8,6 @@ from typing import Any
 import matplotlib.pyplot as plt
 import pandas as pd
 
-
 # ---------------------------------------------------------------------------
 # Basic I/O helpers
 # ---------------------------------------------------------------------------

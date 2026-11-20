@@ -1,6 +1,7 @@
 from __future__ import annotations
-from mcpowersimpy.core.units import Unit, StepResult, BusInjection
+
 from mcpowersimpy.core.context import SimulationContext
+from mcpowersimpy.core.units import BusInjection, StepResult, Unit
 
 
 class ConstantPowerLoad(Unit):

@@ -1,8 +1,8 @@
 from __future__ import annotations
-from mcpowersimpy.plant.converters.converter_base import ConverterBase
-from mcpowersimpy.core.units import StepResult, BusInjection
+
 from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.efficiency import ConstantEfficiency
+from mcpowersimpy.core.units import BusInjection, StepResult
+from mcpowersimpy.plant.converters.converter_base import ConverterBase
 
 
 class BidirDCLinkConverter(ConverterBase):
@@ -33,7 +33,6 @@ class BidirDCLinkConverter(ConverterBase):
         v_in_pu = self._bus_voltage_pu(ctx, in_bus)
         v_out_pu = self._bus_voltage_pu(ctx, out_bus)
 
-        op = self._output_operating_point(ctx, p_out_w)
         eta = self.eta_at(ctx, p_set_out_pu)
 
         if p_out_w >= 0.0:

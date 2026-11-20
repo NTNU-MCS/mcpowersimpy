@@ -1,14 +1,12 @@
 from __future__ import annotations
 
 import csv
-from pathlib import Path
-from typing import Any
 
 import numpy as np
 
-from mcpowersimpy.core.units import Unit, StepResult, BusInjection
 from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.resources import resolve_data_path, register_provenance
+from mcpowersimpy.core.resources import register_provenance, resolve_data_path
+from mcpowersimpy.core.units import BusInjection, StepResult, Unit
 
 
 class TimeSeriesLoad(Unit):

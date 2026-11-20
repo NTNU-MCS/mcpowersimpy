@@ -2,13 +2,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.units import Unit
-
-from mcpowersimpy.control.rule_based_pms_eems import apply_rule_based_pms_eems
 from mcpowersimpy.control.average_fuel_strategy import (
     apply_average_fuel_strategic_loading_pms,
 )
+from mcpowersimpy.control.rule_based_pms_eems import apply_rule_based_pms_eems
+from mcpowersimpy.core.context import SimulationContext
+from mcpowersimpy.core.units import Unit
 
 
 def _get(cfg: Any, key: str, default: Any = None) -> Any:

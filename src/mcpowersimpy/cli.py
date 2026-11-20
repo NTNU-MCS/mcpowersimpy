@@ -1,9 +1,9 @@
 import argparse
 from pathlib import Path
 
+from mcpowersimpy.adapters.io_export import export_run_artifacts
 from mcpowersimpy.config.loader import load_scenario
 from mcpowersimpy.core.runtime import run_scenario
-from mcpowersimpy.adapters.io_export import export_run_artifacts
 
 
 def main() -> int:

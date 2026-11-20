@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-from mcpowersimpy.core.units import Unit, StepResult, BusInjection
 from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.efficiency import build_efficiency_model, ConstantEfficiency
+from mcpowersimpy.core.efficiency import ConstantEfficiency, build_efficiency_model
+from mcpowersimpy.core.units import BusInjection, StepResult, Unit
 
 
 class ConverterBase(Unit):

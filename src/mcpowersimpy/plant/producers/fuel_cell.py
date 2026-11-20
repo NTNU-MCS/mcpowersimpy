@@ -1,14 +1,13 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
 import csv
-import math
-import numpy as np
-from typing import Dict, Any, List, Tuple
+from dataclasses import dataclass
 
-from mcpowersimpy.core.units import Unit, StepResult, BusInjection
+import numpy as np
+
 from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.resources import resolve_data_path, register_provenance
+from mcpowersimpy.core.resources import register_provenance, resolve_data_path
+from mcpowersimpy.core.units import BusInjection, StepResult, Unit
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -133,19 +132,19 @@ class FuelCell(Unit):
         p = resolve_data_path(elec_cfg["file"], ctx.base_dir)
         register_provenance(ctx.provenance, p, kind="fuelcell_electrical")
 
-        I, V, Pg, Pn = [], [], [], []
+        i_stack, V, Pg, Pn = [], [], [], []
         with p.open("r", encoding="utf-8") as f:
             r = csv.DictReader(f)
             for row in r:
-                I.append(float(row["Stack current [A]"]))
+                i_stack.append(float(row["Stack current [A]"]))
                 V.append(float(row["Stack voltage [V]"]))
                 Pg.append(float(row["Gross power [kW]"]) * 1e3)
                 Pn.append(float(row["Net power [kW]"]) * 1e3)
 
         pbop = [pg - pn for pg, pn in zip(Pg, Pn)]
 
-        self.v_stack_fn = fit_poly2_ls(I, V)
-        self.pbop_fn = fit_poly2_ls(I, pbop)
+        self.v_stack_fn = fit_poly2_ls(i_stack, V)
+        self.pbop_fn = fit_poly2_ls(i_stack, pbop)
 
         # --- fuel consumption ---
         sfc_cfg = self.params["sfc_curve"]

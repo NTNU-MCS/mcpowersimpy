@@ -25,7 +25,6 @@ from typing import Any
 from mcpowersimpy.core.context import SimulationContext
 from mcpowersimpy.core.units import Unit
 
-
 # -----------------------------------------------------------------------------
 # Generic helpers
 # -----------------------------------------------------------------------------

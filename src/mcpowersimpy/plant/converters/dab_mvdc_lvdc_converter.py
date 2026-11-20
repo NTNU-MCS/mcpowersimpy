@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import math
 
-from mcpowersimpy.core.units import Unit, StepResult, BusInjection
 from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.efficiency import build_efficiency_model, ConstantEfficiency
+from mcpowersimpy.core.efficiency import ConstantEfficiency, build_efficiency_model
+from mcpowersimpy.core.units import BusInjection, StepResult, Unit
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -232,7 +232,6 @@ class DABMvdcLvdcConverter(Unit):
     def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
         in_bus = str(self.params["in_bus"])   # MVDC
         out_bus = str(self.params["out_bus"]) # LVDC
-        base_in = ctx.buses[in_bus].base
         base_out = ctx.buses[out_bus].base
 
         mode = str(self.params.get("mode", "power_control")).lower()

@@ -1,8 +1,10 @@
 from __future__ import annotations
+
 from typing import Dict, List
 
-from mcpowersimpy.core.units import Unit
 from mcpowersimpy.core.context import SimulationContext
+from mcpowersimpy.core.units import Unit
+
 
 def _converter_output_cap_w(c: Unit, ctx: SimulationContext, base_out) -> float:
     """

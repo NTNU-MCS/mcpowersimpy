@@ -1,10 +1,14 @@
 from __future__ import annotations
-from dataclasses import dataclass
-from typing import Dict, Any, Tuple
-from pathlib import Path
-import numpy as np
+
 import csv
-from mcpowersimpy.core.resources import resolve_data_path, register_provenance
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, Tuple
+
+import numpy as np
+
+from mcpowersimpy.core.resources import register_provenance, resolve_data_path
+
 
 def _clip_eta(val: float) -> float:
     return max(1e-6, min(float(val), 1.0))
