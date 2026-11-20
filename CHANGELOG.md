@@ -17,6 +17,18 @@ All notable changes to this project are documented in this file. The format foll
 - `.gitattributes` (LF line endings for code and data, so input file hashes are identical on
   all platforms).
 - `docs/d42_deviations.md`.
+- Unit contract for the v1 engine (`core/contract.py`): typed AC/DC ports, port power positive
+  from the bus into the unit, loss closure P_loss = sum of port powers + P_int >= 0 with the
+  internal electrical source power P_int (logged as `P_int_W`), control modes, follower
+  references, capabilities with reactive-power, apparent-power and current limits, status flags,
+  shedding, curtailment and balancing priorities, droop law (`docs/modules/unit_contract.md`).
+- Unit lifecycle state machine (`core/lifecycle.py`): OFF, PRECHARGE, READY, RUN, STOPPING,
+  FAULT (latched until RESET), timers and event log.
+- L1 network topology and balance solver (`core/network.py`, `core/solver.py`): nodes from closed
+  ties, islands over passive two-ports, balancing sets with single, priority or droop sharing,
+  bus voltage held at the balancing setpoint, Newton solution with warm start, priority load
+  shedding and surplus curtailment, unserved and curtailed power, tie flows and per-bus
+  residuals (`docs/modules/network_balance.md`). Not yet used by the scenario runtime.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to

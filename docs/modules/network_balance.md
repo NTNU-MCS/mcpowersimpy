@@ -1,0 +1,110 @@
+# Network topology and balance solver (L1)
+
+Modules: `mcpowersimpy.core.network`, `mcpowersimpy.core.solver`.
+
+The L1 network balance replaces the load-driven tree dispatch of v0.1 (ROADMAP Section 2.2). Units
+balance a bus according to their control mode, not their category. Bidirectional flow, parallel
+paths, ties and loops through controlled converters are supported.
+
+## Topology
+
+| Term | Definition |
+|---|---|
+| Node | buses joined by closed ties (zero impedance at L1) |
+| Island | nodes joined by running passive two-ports (transformers, cables) |
+| Balancing set | running units in `Vdc`, `Vf` or `droop` mode whose regulated port is attached to the island |
+| Root bus | regulated bus of the first balancing unit (else the first bus by name) |
+| Downstream | island K is downstream of island J when a balancing unit of K draws from J through another port |
+
+Sharing rule of a balancing set: `single` (one unit), `priority` (all units have distinct
+`balance_priority`; lower first), `droop` (all units in `droop` mode with a `Droop` law). The rule
+is `none` for an island without balancing units.
+
+`Network.check()` rejects: passive meshes (including a passive element parallel to a closed tie),
+passive elements that are not two-ports, islands that join AC and DC buses, droop units mixed with
+other balancing units, several balancing units without distinct priorities or droop laws, and
+islands with running units but no balancing unit. Construction rejects unknown buses, port kinds
+that differ from the bus kind, ties between buses of different kind and duplicate names. The
+topology is rebuilt every step, so tie, mode and lifecycle changes take effect immediately.
+
+**Limitation (WP1 decision D8).** Passive elements of an island must form a tree. Purely passive
+meshes, for example two transformers in parallel between the same AC buses, need an
+impedance-based load flow and are outside L1.
+
+## Bus voltage at L1
+
+Every bus of an island with a balancing set is held at the setpoint of its first balancing unit:
+`v_pu = v_ref_pu`, and on AC `f_pu = f_ref_pu` (ideal ratio across passive elements; tap in
+WP2). Islands without a balancing set keep their last value. The bus voltage is applied before
+capabilities are evaluated, so currents and current limits use it.
+
+## Balance formulation
+
+Unknowns: for each island I the net active power x_I that the balancing set must deliver, and for
+AC islands the net reactive power y_I.
+
+For given (x, y):
+
+1. Followers: P_ref,u clipped to capability and scaled by s_u in [0, 1] (shedding or
+   curtailment); `transfer` gives the other ports.
+2. Balancing set: c_I = sum_u D_u, with D_u = share(x_I) inside [-p_max, -p_min] at the regulated
+   port. Unit flow at that port: -D_u; `transfer` gives the other ports.
+   Reactive power: Q_u = y_I |D_u| / sum |D| (equal shares if all D_u = 0). Q is not limited at
+   L1; violations of q, apparent-power and current limits are reported.
+3. Passive trees, leaf to root: the child-side port of each passive element takes minus the sum of
+   all other ports of its child node; `transfer` gives its parent-side port.
+4. Slack sigma_I = x_I - c_I is a virtual source at the root bus.
+
+Residual (active power):
+
+    r_I = sum of all port powers in island I - sigma_I = N_I(x) - x_I
+
+N_I is the power of all ports in I except the regulated ports of the balancing set. The residual
+is smooth in x also when a set saturates. The reactive residual is analogous, with
+sigma_Q = y_I when the island has no balancing set.
+
+Solution: Newton's method with a finite-difference Jacobian (step 1e-7 of max(|z|, S_base)),
+warm-started from the previous step. The Jacobian is reused while the topology key is unchanged
+and the step reduces the residual by at least one half; otherwise it is rebuilt. Convergence:
+max_I |r_I| / S_base <= 1e-9 pu.
+
+## Saturation: shedding, curtailment, unserved power
+
+D4.2 Sec. 2.2.1 requires a controlled shortfall variable and load shedding with explicit
+priorities.
+
+- Deficit of island I: x_I > X_max,I (sum of the set's delivery limits).
+  Candidates: followers with `shed_priority` >= 1 that consume and are attached to I or to an
+  island downstream of I.
+- Surplus: x_I < X_min,I. Candidates: followers with `curtail_priority` >= 1 that supply.
+- The group with the highest priority shares one factor f in [0, 1]. f is found with the Illinois
+  method on the excess x_I(f) - X_max,I (or X_min,I - x_I(f)), which is smooth and monotone in f.
+  If f = 0 is not enough, the whole group is shed and the next group follows.
+- Remaining deficit is unserved power, remaining surplus is curtailed power, both booked at the
+  root bus (`IslandResult.unserved_w`, `curtailed_w`).
+
+## Results (`Solution`)
+
+Port flows of every unit; per island: demand, delivered power, unserved and curtailed power,
+reactive demand and imbalance, saturation flag; tie flows (spanning tree of the closed ties of a
+node, positive from `bus_a` to `bus_b`; ties outside the tree carry zero); per-bus residuals in W
+and pu, computed independently from the flows, the tie flows and the slack; shed and curtailed
+power per unit; LIMITING flags (follower clipped or reduced, balancing unit at a limit in the
+direction of demand, any capability violation); capability violations; loss-closure problems
+from `check_port_flows`; Newton iterations and convergence.
+
+## Verification
+
+`tests/integration/test_networks.py` (radial chain with converter and passive cable, AC island with
+transformer and rectifier, ties open, closed, switched mid-run and in a ring, parallel converters,
+circulation loop, reverse flow into storage, droop, reactive sharing, shedding including
+downstream shedding through a converter, unserved power, curtailment, units outside RUN,
+validation errors, multi-step warm start). Each case checks convergence, bus residual < 1e-6 pu,
+loss closure per unit and a hand calculation. `tests/unit/test_sharing.py` covers the sharing
+rules.
+
+## References
+
+- STEESMAT D4.2, Sec. 2.2.1 (controlled demand shortfall and load shedding) and Sec. 6.3
+  (module I/O contracts, evaluate, aggregate, commit).
+- `docs/modules/unit_contract.md`.

@@ -1,0 +1,156 @@
+# Unit contract
+
+Modules: `mcpowersimpy.core.contract`, `mcpowersimpy.core.lifecycle`.
+
+The unit contract is the local-control interface between plant units and the network solver
+(D4.2 Sec. 6.3, "Module I/O contracts"). Every unit of the v1 engine implements it. The solver
+and the supervisors use only this interface.
+
+## Ports
+
+A unit type declares named ports (`PortSpec`), each of kind `DC` or `AC`. The scenario maps every
+port to a bus of the same kind. Typical names are `dc`, `ac`, `a`/`b` for two-ports, or
+`hv`/`lv`.
+
+## Sign convention and loss closure
+
+Port power is positive from the bus into the unit (D4.2 Sec. 6.3; deviation No. 1).
+
+| Quantity | Definition |
+|---|---|
+| Port active power | P_k > 0: the unit consumes from the bus; P_k < 0: the unit supplies the bus |
+| Unit loss | P_loss = sum_k P_k + P_int >= 0 |
+| Bus balance (L1) | sum of P_k over all ports attached to the bus = 0 |
+
+P_int (`Unit.internal_power_w`) is the internal electrical source power. It is positive when the
+internal source delivers electrical power into the unit, so for a source the port power is
+negative and P_int positive:
+
+| Unit | P_int | Sign |
+|---|---|---|
+| Generator set | air-gap power | > 0 when generating |
+| Battery | OCV * i | > 0 when discharging, < 0 when charging |
+| Fuel cell | gross stack power v_fc * i_fc | >= 0 |
+| Converters, loads | 0 | |
+
+Chemical fuel and hydrogen energy are not part of loss closure; they enter the fuel KPIs. For
+converters and loads the loss is the plain sum of port powers. P_int is logged as channel
+`P_int_W` next to `P_loss_W`.
+
+Example: a battery discharging 40 kW into its bus with 1 kW internal loss has P_dc = -40 kW,
+P_int = OCV * i = 41 kW and P_loss = -40 + 41 = 1 kW.
+
+`check_port_flows` verifies, for one unit and one set of flows: all declared ports present and no
+others, finite values, Q = 0 on DC ports, and a finite P_loss >= -tol (default 1e-6 W).
+
+## Reactive power and limits
+
+AC ports carry Q_k (positive from the bus into the unit) as bookkeeping at L1. Q does not enter
+the active-power balance. It enters the port limits:
+
+- apparent power: S_k = sqrt(P_k^2 + Q_k^2)
+- DC port current: I_k = |P_k| / V
+- AC port current (three phase, V = line-to-line): I_k = S_k / (sqrt(3) V)
+
+`capability(ctx)` returns a `PortCapability` per port for the present step: active-power range
+[p_min, p_max], reactive-power range [q_min, q_max], apparent-power limit s_max and current limit
+i_max. Ramp limits, SoC and C-rate envelopes enter through these ranges. `violations()` lists the
+limits a flow exceeds.
+
+Hand check (test `test_ac_current_and_apparent_power_hand_calculation`): P = 300 kW,
+Q = 400 kvar at 690 V gives S = 500 kVA and I = 500e3 / (sqrt(3) 690) = 418.37 A.
+
+## Bus voltage at L1
+
+At L1 each bus is held at the setpoint of its balancing unit: v_ref, and f_ref on AC
+(`Unit.voltage_setpoint()`, parameters `v_ref_pu` and `f_ref_pu`, default 1). The network writes
+the value into `BusState.v_pu` and `BusState.f_pu`; units use it for currents and current limits.
+A bus in a passive island without its own balancing unit takes the island's per-unit setpoint.
+At L2 the DC-link voltage and the AC frequency are planned to be integrated instead.
+
+## Control modes
+
+| Mode | Meaning | Balancing |
+|---|---|---|
+| `P` | follow a power reference at a named port | no |
+| `I` | follow a current reference | no |
+| `Vdc` | regulate a DC bus voltage | yes |
+| `Vf` | form an AC bus (voltage and frequency) | yes |
+| `droop` | share the balancing of a bus by a static droop law | yes |
+| `standby`, `off` | no power | no |
+| `passive` | no control (transformer, cable); flows follow from the network | no |
+
+Each unit type supports a subset; `set_mode` rejects other modes. A unit balances its bus only in
+a balancing mode and in lifecycle state RUN (`Unit.is_balancing`). A two-port declares which port
+it regulates (`balancing_port`).
+
+Network roles in the balance solver (`docs/modules/network_balance.md`):
+
+- **Follower** (`P`, `I`): its flow at `ref_port()` is `reference(ctx)` clipped to the capability
+  of that port. `set_reference(p, q)` sets the reference (parameters `p_ref_w`, `q_ref_var` give
+  the initial value); units with profiles override `reference`.
+- **Balancing** (`Vdc`, `Vf`, `droop`): delivers a share of its island's balance at
+  `regulated_port()`. Several balancing units in one island share by `balance_priority` (lower
+  first, distinct values) or by a `Droop` law (D = p0_w + k_w * delta).
+- **Passive**: two-port whose flows follow from the node balances.
+
+Per-unit priorities: `shed_priority` (loads) and `curtail_priority` (sources in `P` mode),
+integers >= 0, default 0 (never shed or curtailed); higher values are acted on first.
+
+## Methods
+
+| Method | Purpose |
+|---|---|
+| `capability(ctx)` | admissible region of every port for this step |
+| `transfer(ctx, port, flow)` | flows at all ports given the flow at one port, through the loss model; pure |
+| `commit(ctx, flows, dt)` | advance internal states (SoC, fuel, ramps) and return SI metrics |
+| `channels()` | metric names declared before the run |
+| `voltage_setpoint()` | setpoint held on the regulated bus |
+| `reference(ctx)`, `set_reference()` | follower reference at `ref_port()` |
+| `internal_power_w(flows)`, `loss_w(flows)` | internal source power and unit loss |
+| `flags()` | READY, RUN, FAULT, LIMITING, GFM_ROLE, GFL_ROLE |
+
+`port_channels` and `port_metrics` give the standard metrics: `<port>.P_W` and `<port>.p_pu`
+(per unit on the S_base of the port's bus), `<port>.Q_var` and `<port>.q_pu` on AC ports,
+`P_int_W` and `P_loss_W`.
+
+Flags: READY is set in READY and RUN; GFM_ROLE is set while balancing in RUN; GFL_ROLE while
+following a reference (`P`, `I`) in RUN.
+
+## Categories
+
+`producer`, `converter`, `consumer`, `storage`. The category is taxonomy and defaults only;
+network behaviour follows ports and mode.
+
+## Lifecycle
+
+States OFF, PRECHARGE, READY, RUN, STOPPING, FAULT (D4.2 "PRECHARGE, READY, RUN, STOPPED; FAULT is
+latched and requires RESET"; STOPPED is named OFF, deviation No. 6). Only RUN delivers power.
+
+| From | Event | To |
+|---|---|---|
+| OFF | START | PRECHARGE |
+| PRECHARGE | timer `precharge_s` | READY |
+| PRECHARGE | STOP | OFF |
+| READY | RUN | RUN |
+| READY | STOP | OFF |
+| RUN | STOP | STOPPING |
+| STOPPING | timer `stopping_s` | OFF |
+| any | TRIP | FAULT (latched, first fault code kept) |
+| FAULT | RESET | OFF |
+
+A zero timer expires immediately. A command not allowed in the present state is rejected
+(`command` returns False and the rejection is counted); a run does not stop on it. Every state
+change is recorded as `(t, from, to, cause)` for the event log. Units start in RUN unless
+configured otherwise. Interlocks at transitions and start/stop sequences are planned for WP4.
+
+## Tests
+
+`tests/unit/test_contract.py`, `tests/unit/test_lifecycle.py`; ideal test units in
+`tests/ideal_units.py`.
+
+## References
+
+- STEESMAT D4.2, "Report on Model System Draft", Sec. 6.3 (module I/O contracts) and the module
+  lifecycle and step pattern (evaluate, aggregate, commit).
+- `docs/d42_deviations.md`, entries No. 1 and No. 6.
