@@ -209,17 +209,17 @@ def test_follower_flags_and_unit_not_running() -> None:
 
 
 def test_voltage_setpoint_defaults_and_params() -> None:
-    src = IdealSource("s", {"dc": "B"}, mode="Vdc", params={"v_ref_pu": 1.02})
+    src = IdealSource("s", {"dc": "B"}, mode="Vdc", v_ref_pu=1.02)
     sp = src.voltage_setpoint()
     assert sp.v_ref_pu == pytest.approx(1.02) and sp.f_ref_pu is None
     conv = EtaTwoPort("c", {"a": "A", "b": "B"}, mode="Vdc")
     assert conv.regulated_port() == "b" and conv.voltage_setpoint().v_ref_pu == 1.0
     with pytest.raises(ValueError):
-        IdealSource("s", {"dc": "B"}, params={"v_ref_pu": 0.0}).voltage_setpoint()
+        IdealSource("s", {"dc": "B"}, v_ref_pu=0.0)
 
 
 def test_reference_api() -> None:
-    conv = EtaTwoPort("c", {"a": "A", "b": "B"}, params={"p_ref_w": -2.0e3})
+    conv = EtaTwoPort("c", {"a": "A", "b": "B"}, reference=PortFlow(-2.0e3))
     ctx = ctx_with(dc_bus("A"), dc_bus("B"))
     assert conv.ref_port() == "b" and conv.reference(ctx).p_w == -2.0e3
     conv.set_reference(-5.0e3)
@@ -243,7 +243,7 @@ def test_priority_and_droop_fields_are_validated() -> None:
 
 
 def test_ac_voltage_setpoint_has_frequency() -> None:
-    load = IdealAcLoad("l", {"ac": "AC"}, params={"f_ref_pu": 1.01})
+    load = IdealAcLoad("l", {"ac": "AC"}, f_ref_pu=1.01)
     assert load.voltage_setpoint().f_ref_pu == pytest.approx(1.01)
 
 

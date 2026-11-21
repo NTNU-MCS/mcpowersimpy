@@ -1,0 +1,148 @@
+# Scenario schema v1
+
+Modules: `mcpowersimpy.config.schema`, `mcpowersimpy.config.overlay`, `mcpowersimpy.config.build`,
+`mcpowersimpy.core.registry`, `mcpowersimpy.config.migrate_v01` (tool: `tools/migrate_v01.py`).
+
+A scenario is a YAML document validated by a strict pydantic v2 schema: unknown keys and
+non-finite numbers are rejected at every level, and the parameters of each unit are validated
+against the `Params` model of its type. v0.1 documents are not accepted; they are converted once
+with `tools/migrate_v01.py`.
+
+## Example
+
+```yaml
+schema_version: 1
+meta: {name: two_bus_example, description: Source, converter and load}
+runtime:
+  dt_s: 1.0
+  steps: 3600
+  seed: 1
+  solver: {tol_pu: 1.0e-9, max_iter: 30, slack_tol_pu: 1.0e-8}
+buses:
+  - {name: MVDC, kind: DC, v_base_v: 1500.0, s_base_va: 1.0e6}
+  - {name: LVDC, kind: DC, v_base_v: 800.0, s_base_va: 1.0e6}
+ties: []
+units:
+  - {name: src, type: IdealSource, bus: MVDC, mode: Vdc}
+  - name: conv
+    type: EtaTwoPort
+    ports: {a: MVDC, b: LVDC}
+    mode: Vdc
+    params: {eta: 0.97}
+  - name: hotel
+    type: IdealLoad
+    bus: LVDC
+    shed_priority: 1
+    params: {p_w: 150.0e3}
+timeline:
+  - {at_s: 600.0, action: lifecycle, unit: hotel, command: TRIP, code: BREAKER}
+logging: {profile: standard, format: parquet, decimation: 1}
+```
+
+The unit types in the example are the ideal test units (`tests/ideal_units.py`). The plant unit
+types register their `Params` models when they are ported (WP1 step 4).
+
+## Top level
+
+| Key | Content |
+|---|---|
+| `schema_version` | required, `1` |
+| `meta` | `name`, `description`, `operation_case` |
+| `runtime` | `dt_s` (> 0), `steps` (>= 1), `seed`, `fidelity` (`L1`), `solver` (`tol_pu`, `max_iter`, `slack_tol_pu`) |
+| `buses` | at least one bus |
+| `ties` | bus tie breakers |
+| `units` | plant units |
+| `supervisor` | optional PMS/EEMS |
+| `timeline` | time-triggered commands |
+| `logging` | output profile |
+
+## Buses and ties
+
+Bus: `name`, `kind` (`AC` or `DC`), `v_base_v` and `s_base_va` (> 0), `f_base_hz` (required on AC,
+forbidden on DC). `v_base_v` of an AC bus is the line-to-line voltage. Tie: `name`, `bus_a`,
+`bus_b` (existing, distinct, same kind), `closed` (default true).
+
+## Units
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name`, `type` | required | unique name; registered type |
+| `bus` or `ports` | exactly one | `bus` for single-port types; `ports` maps every declared port to a bus of the same kind |
+| `mode` | type default | `P`, `I`, `Vdc`, `Vf`, `droop`, `standby`, `off`, `passive`, as supported by the type |
+| `lifecycle` | `{initial: RUN}` | `initial` (not PRECHARGE or STOPPING), `precharge_s`, `stopping_s` |
+| `balance_priority` | none | integer >= 0; lower balances first in a set of several balancing units |
+| `droop` | none | `{k_w, p0_w}`; required exactly in mode `droop` |
+| `shed_priority` | 0 | integer >= 0; 0 = never shed; higher values are shed first |
+| `curtail_priority` | 0 | integer >= 0; 0 = never curtailed; higher values are curtailed first |
+| `v_ref_pu`, `f_ref_pu` | 1.0 | setpoint held on the regulated bus when balancing |
+| `reference` | zero | initial follower reference `{p_w, q_var}` (q only at an AC reference port) |
+| `params` | `{}` | validated by the `Params` model of the type |
+
+The category of a unit is not given: it follows from the type in the registry.
+
+Data files in `params` use the `DataFile` type of the `Params` model: the file must exist and is
+resolved against the folder of the top-level scenario file, then the repository root; the
+validated value is the absolute path.
+
+## Supervisor, timeline, logging
+
+Supervisor: `type`, `every_n_steps` (>= 1), `units` (role to unit), `bus_roles` (role to bus),
+`config` (supervisor-specific, validated by the supervisor). Roles must name existing units and
+buses.
+
+Timeline events (`at_s` >= 0 and not after the end of the run), selected by `action`:
+
+| `action` | Keys |
+|---|---|
+| `mode` | `unit`, `mode` (supported by the type) |
+| `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port) |
+| `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |
+| `tie` | `tie`, `closed` |
+
+Logging: `profile` (`kpi`, `standard`, `full`), `format` (`parquet`, `csv`), `decimation` (>= 1),
+`channels` (additional channel patterns). The writers follow in WP1 step 6.
+
+## Topology check
+
+`config.build.build_network` instantiates the network and runs `Network.check()` for the initial
+state: one balancing set per energised island with a defined sharing rule, no passive meshes, no
+island joining AC and DC buses (see `docs/modules/network_balance.md`).
+
+## Overlays
+
+A file may extend a base: `extends: <path>` (relative to the file; chains allowed, cycles
+rejected).
+
+- Mappings merge recursively.
+- `units`, `buses` and `ties` merge item by item on `name`: a new name is appended; an existing
+  name is deep-merged (a changed `type` replaces the item); `{name: X, remove: true}` deletes X.
+  Removing an unknown name, combining `remove` with other keys, or removing and redefining a name
+  in the same overlay is an error. `remove` is only valid in a file that extends a base.
+- Every other value, including other lists such as `timeline`, replaces the base value.
+- The merged document is validated as a whole, so all cross-checks apply after the merge.
+
+## Unit type registry
+
+`core.registry.UnitRegistry` maps a type name to its class and `Params` model. The model must set
+`extra="forbid"`. Ports, modes, default mode and category are read from the class. Plant modules
+register their types in the default registry `REGISTRY` with `@register_unit(Params)`.
+
+## Migration from v0.1
+
+`tools/migrate_v01.py IN.yaml [-o OUT.yaml] [--validate]` applies the rules of
+`config.migrate_v01` and prints notes for every dropped or assumed value:
+
+- `runtime.dt` becomes `dt_s`; `dispatch_max_iter` and `residual_tol_w` are dropped.
+- `control.operation_case` moves to `meta`; voltage owners are replaced by modes.
+- AC buses get `f_base_hz` from the owner's `f_ref_hz` (else 50 Hz); `nominal_v` is dropped.
+- `modules` become `units` through a per-type table (v1 type, port names, role, regulated port,
+  parameter drops and renames); `category` and the v0.1 flags `mode`, `running`, `connected` are
+  dropped.
+- Balancing sets reproduce the v0.1 dispatch order (WP1 decision D2): per island, converters that
+  regulate a bus of the island, then converters whose other side hosts storage, then storage, then
+  sources. A single candidate balances alone; several get `balance_priority` 1, 2, ...
+  Passive units get mode `passive`, all others `P`. The owner's `v_ref_pu` becomes the unit's
+  setpoint.
+
+The per-type table `V01_TYPE_MAP` is completed when the plant unit types are ported (WP1 step 4);
+the generic scenarios and the local case pack are migrated in step 5.

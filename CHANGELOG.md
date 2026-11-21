@@ -29,6 +29,15 @@ All notable changes to this project are documented in this file. The format foll
   bus voltage held at the balancing setpoint, Newton solution with warm start, priority load
   shedding and surplus curtailment, unserved and curtailed power, tie flows and per-bus
   residuals (`docs/modules/network_balance.md`). Not yet used by the scenario runtime.
+- Strict scenario schema v1 (`config/schema.py`): unknown keys and non-finite numbers rejected,
+  per-type `Params` models from the unit type registry (`core/registry.py`), cross-checks of
+  ports, bus kinds, modes, droop laws, ties, timeline, supervisor roles and data files;
+  timeline events (mode, reference, lifecycle, tie); logging profile; network build with the
+  topology check (`config/build.py`) (`docs/modules/scenario_schema.md`).
+- Scenario overlays (`config/overlay.py`): `extends` chains with deep merge; units, buses and
+  ties merged by name and removed with `remove: true`.
+- v0.1 migration rules and tool (`config/migrate_v01.py`, `tools/migrate_v01.py`); the per-type
+  table follows with the ported unit types.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to

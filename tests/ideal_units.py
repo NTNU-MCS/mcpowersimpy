@@ -20,6 +20,9 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 
+from pydantic import BaseModel, ConfigDict, Field
+
+from mcpowersimpy.config.schema import DataFile
 from mcpowersimpy.core.contract import (
     Category,
     Mode,
@@ -32,6 +35,7 @@ from mcpowersimpy.core.contract import (
     port_channels,
     port_metrics,
 )
+from mcpowersimpy.core.registry import UnitRegistry
 
 
 class _Ideal(Unit):
@@ -120,8 +124,9 @@ class EtaTwoPort(_Ideal):
         return float(self.params.get("eta", 1.0))
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
+        # Output (P < 0) up to p_max_w at either port; input up to p_max_w / eta.
         p_max = float(self.params.get("p_max_w", math.inf))
-        cap = PortCapability(-p_max / self.eta, p_max / self.eta, -math.inf, math.inf)
+        cap = PortCapability(-p_max, p_max / self.eta, -math.inf, math.inf)
         return {"a": cap, "b": cap}
 
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
@@ -177,3 +182,54 @@ class QuadTwoPort(_Ideal):
                 raise ValueError(f"{self.name}: transfer beyond the loss model range")
             p_b = (2.0 * (a0 - p_a)) / (1.0 + math.sqrt(disc))
         return {"a": flow, "b": PortFlow(p_b)}
+
+
+# -- schema v1 registration (Params models with extra="forbid") ------------------------------
+
+
+class _P(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class LoadParams(_P):
+    p_w: float = Field(0.0, ge=0.0)
+    p_max_w: float = Field(math.inf, ge=0.0)
+    profile: DataFile | None = None  # exercises data-file validation only
+
+
+class AcLoadParams(_P):
+    p_w: float = Field(0.0, ge=0.0)
+    q_var: float = 0.0
+    p_max_w: float = Field(math.inf, ge=0.0)
+    s_max_va: float = Field(math.inf, ge=0.0)
+    i_max_a: float = Field(math.inf, ge=0.0)
+
+
+class SourceParams(_P):
+    p_w: float = Field(0.0, ge=0.0)
+    p_max_w: float = Field(math.inf, ge=0.0)
+    p_absorb_max_w: float = Field(0.0, ge=0.0)
+
+
+class TwoPortParams(_P):
+    eta: float = Field(1.0, gt=0.0, le=1.0)
+    p_max_w: float = Field(math.inf, gt=0.0)
+
+
+class QuadParams(_P):
+    a0_w: float = Field(0.0, ge=0.0)
+    c_per_w: float = Field(0.0, ge=0.0)
+
+
+def ideal_registry() -> UnitRegistry:
+    """Registry with the ideal units (for schema, overlay and migration tests)."""
+    reg = UnitRegistry()
+    reg.register(IdealLoad, LoadParams)
+    reg.register(IdealAcLoad, AcLoadParams)
+    reg.register(IdealSource, SourceParams)
+    reg.register(IdealAcSource, SourceParams)
+    reg.register(EtaTwoPort, TwoPortParams)
+    reg.register(AcEtaTwoPort, TwoPortParams)
+    reg.register(AcDcEtaTwoPort, TwoPortParams)
+    reg.register(QuadTwoPort, QuadParams)
+    return reg

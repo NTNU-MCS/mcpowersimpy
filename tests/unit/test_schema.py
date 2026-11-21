@@ -1,0 +1,331 @@
+"""Scenario schema v1: strict validation, cross-checks and network build."""
+
+from __future__ import annotations
+
+import copy
+import math
+from pathlib import Path
+from typing import Any
+
+import pytest
+from ideal_units import ideal_registry
+from pydantic import ValidationError
+
+from mcpowersimpy.config.build import build_network, solver_settings
+from mcpowersimpy.config.schema import ModeEvent, Scenario, TieEvent, validate_scenario
+from mcpowersimpy.core.contract import Mode
+from mcpowersimpy.core.lifecycle import LifecycleState
+from mcpowersimpy.core.network import TopologyError
+from mcpowersimpy.core.solver import BalanceSolver
+
+REG = ideal_registry()
+
+
+def base_doc() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "meta": {"name": "two_bus"},
+        "runtime": {"dt_s": 1.0, "steps": 10},
+        "buses": [
+            {"name": "MV", "kind": "DC", "v_base_v": 1500.0, "s_base_va": 1.0e6},
+            {"name": "LV", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e6},
+        ],
+        "units": [
+            {"name": "src", "type": "IdealSource", "bus": "MV", "mode": "Vdc"},
+            {
+                "name": "conv",
+                "type": "EtaTwoPort",
+                "ports": {"a": "MV", "b": "LV"},
+                "mode": "Vdc",
+                "params": {"eta": 0.95},
+            },
+            {"name": "load", "type": "IdealLoad", "bus": "LV", "params": {"p_w": 95.0e3}},
+        ],
+    }
+
+
+def validate(doc: dict[str, Any]) -> Scenario:
+    return validate_scenario(doc, registry=REG)
+
+
+def rejects(doc: dict[str, Any], fragment: str) -> None:
+    with pytest.raises(ValidationError) as exc:
+        validate(doc)
+    assert fragment in str(exc.value), str(exc.value)
+
+
+def test_valid_scenario_resolves_defaults() -> None:
+    sc = validate(base_doc())
+    load = sc.units[2]
+    assert load.ports == {"dc": "LV"} and load.bus is None
+    assert load.mode == "P"  # type default made explicit
+    assert load.params == {"p_w": 95.0e3, "p_max_w": math.inf, "profile": None}
+    assert load.lifecycle.initial is LifecycleState.RUN
+    assert sc.logging.profile == "standard" and sc.logging.format == "parquet"
+    assert sc.runtime.duration_s == 10.0
+    assert solver_settings(sc).tol_pu == 1.0e-9
+
+
+def test_built_network_balances() -> None:
+    net = build_network(validate(base_doc()), REG)
+    sol = BalanceSolver(net).solve(0.0, 1.0)
+    assert sol.converged and sol.max_residual_pu < 1e-6
+    assert sol.flows["src"]["dc"].p_w == pytest.approx(-100.0e3)
+
+
+# -- strictness ------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("path", "key"),
+    [((), "extra_top"), (("runtime",), "dt"), (("buses", 0), "nominal_v"),
+     (("units", 0), "category"), (("meta",), "author")],
+)
+def test_unknown_keys_are_rejected(path: tuple, key: str) -> None:
+    doc = base_doc()
+    target: Any = doc
+    for p in path:
+        target = target[p]
+    target[key] = 1
+    rejects(doc, "Extra inputs are not permitted")
+
+
+def test_unknown_and_mistyped_params_are_rejected() -> None:
+    doc = base_doc()
+    doc["units"][1]["params"]["etta"] = 0.9
+    rejects(doc, "unit 'conv' params")
+    doc = base_doc()
+    doc["units"][1]["params"]["eta"] = "high"
+    rejects(doc, "unit 'conv' params")
+    doc = base_doc()
+    doc["units"][1]["params"]["eta"] = 1.2
+    rejects(doc, "less than or equal to 1")
+
+
+def test_v01_document_is_rejected_with_migration_hint() -> None:
+    rejects({"runtime": {"dt": 1.0}, "modules": []}, "tools/migrate_v01.py")
+    doc = base_doc()
+    del doc["schema_version"]
+    rejects(doc, "schema_version")
+    doc = base_doc()
+    doc["schema_version"] = 2
+    rejects(doc, "schema_version")
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, 0.0, -1.0])
+def test_non_finite_or_non_positive_dt_is_rejected(value: float) -> None:
+    doc = base_doc()
+    doc["runtime"]["dt_s"] = value
+    with pytest.raises(ValidationError):
+        validate(doc)
+
+
+# -- buses, ports, modes ---------------------------------------------------------------------
+
+
+def test_bus_rules() -> None:
+    doc = base_doc()
+    doc["buses"].append({"name": "AC", "kind": "AC", "v_base_v": 690.0, "s_base_va": 1e6})
+    rejects(doc, "needs f_base_hz")
+    doc = base_doc()
+    doc["buses"][0]["f_base_hz"] = 50.0
+    rejects(doc, "must not define f_base_hz")
+    doc = base_doc()
+    doc["buses"][0]["s_base_va"] = 0.0
+    rejects(doc, "greater than 0")
+    doc = base_doc()
+    doc["buses"][0]["kind"] = "HVDC"
+    rejects(doc, "kind")
+
+
+def test_unknown_type_lists_registered_types() -> None:
+    doc = base_doc()
+    doc["units"][0]["type"] = "Gizmo"
+    rejects(doc, "unknown unit type 'Gizmo' (registered: AcDcEtaTwoPort")
+
+
+@pytest.mark.parametrize(
+    ("change", "fragment"),
+    [
+        ({"bus": "MV"}, "exactly one of 'bus' or 'ports'"),  # conv has ports already
+        ({"ports": None}, "exactly one of 'bus' or 'ports'"),
+        ({"ports": {"a": "MV", "c": "LV"}}, "do not match EtaTwoPort ports"),
+        ({"ports": {"a": "MV", "b": "XX"}}, "unknown bus 'XX'"),
+        ({"mode": "I"}, "does not support mode 'I'"),
+        ({"mode": "turbo"}, "unknown mode 'turbo'"),
+        ({"droop": {"k_w": 1e6}}, "droop law is required exactly in mode droop"),
+        ({"balance_priority": -1}, "greater than or equal to 0"),
+        ({"shed_priority": True}, "valid integer"),
+        ({"v_ref_pu": 0.0}, "greater than 0"),
+    ],
+)
+def test_unit_cross_checks(change: dict, fragment: str) -> None:
+    doc = base_doc()
+    doc["units"][1].update(change)
+    rejects(doc, fragment)
+
+
+def test_single_port_shorthand_on_two_port_type() -> None:
+    doc = base_doc()
+    doc["units"][1] = {"name": "conv", "type": "EtaTwoPort", "bus": "MV"}
+    rejects(doc, "use 'ports'")
+
+
+def test_port_kind_must_match_bus_kind() -> None:
+    doc = base_doc()
+    doc["units"].append({"name": "g", "type": "IdealAcSource", "bus": "MV"})
+    rejects(doc, "port 'ac' is AC, bus 'MV' is DC")
+
+
+def test_droop_mode_requires_law() -> None:
+    doc = base_doc()
+    doc["units"][0]["mode"] = "droop"
+    rejects(doc, "droop law is required")
+    doc["units"][0]["droop"] = {"k_w": 1.0e6, "p0_w": 0.0}
+    validate(doc)
+
+
+def test_reactive_reference_needs_ac_port() -> None:
+    doc = base_doc()
+    doc["units"][2]["reference"] = {"p_w": 0.0, "q_var": 1.0}
+    rejects(doc, "reactive reference needs an AC port")
+
+
+def test_duplicate_names_are_rejected() -> None:
+    doc = base_doc()
+    doc["units"].append(copy.deepcopy(doc["units"][2]))
+    rejects(doc, "duplicate unit name 'load'")
+    doc = base_doc()
+    doc["buses"].append(copy.deepcopy(doc["buses"][0]))
+    rejects(doc, "duplicate bus name 'MV'")
+
+
+def test_tie_checks() -> None:
+    for tie, fragment in [
+        ({"name": "T", "bus_a": "MV", "bus_b": "ZZ"}, "unknown bus"),
+        ({"name": "T", "bus_a": "MV", "bus_b": "MV"}, "to itself"),
+    ]:
+        doc = base_doc()
+        doc["ties"] = [tie]
+        rejects(doc, fragment)
+    doc = base_doc()
+    doc["buses"].append(
+        {"name": "AC", "kind": "AC", "v_base_v": 690.0, "s_base_va": 1e6, "f_base_hz": 50.0}
+    )
+    doc["ties"] = [{"name": "T", "bus_a": "MV", "bus_b": "AC"}]
+    rejects(doc, "different kind")
+
+
+def test_lifecycle_spec() -> None:
+    doc = base_doc()
+    doc["units"][2]["lifecycle"] = {"initial": "PRECHARGE"}
+    rejects(doc, "must not be PRECHARGE")
+    doc["units"][2]["lifecycle"] = {"initial": "OFF", "precharge_s": 2.0}
+    sc = validate(doc)
+    net = build_network(sc, REG)
+    lc = net.units["load"].lifecycle
+    assert lc.state is LifecycleState.OFF and lc.timers.precharge_s == 2.0
+
+
+# -- timeline, supervisor, logging ------------------------------------------------------------
+
+
+def test_timeline_events_parse_and_cross_check() -> None:
+    doc = base_doc()
+    doc["ties"] = [{"name": "T", "bus_a": "MV", "bus_b": "LV", "closed": False}]
+    doc["timeline"] = [
+        {"at_s": 2.0, "action": "mode", "unit": "conv", "mode": "P"},
+        {"at_s": 3.0, "action": "reference", "unit": "conv", "p_w": -5e3},
+        {"at_s": 4.0, "action": "lifecycle", "unit": "load", "command": "TRIP", "code": "X"},
+        {"at_s": 5.0, "action": "tie", "tie": "T", "closed": True},
+    ]
+    sc = validate(doc)
+    assert isinstance(sc.timeline[0], ModeEvent) and isinstance(sc.timeline[3], TieEvent)
+    bad = [
+        ({"at_s": 1.0, "action": "mode", "unit": "nope", "mode": "P"}, "unknown unit 'nope'"),
+        ({"at_s": 1.0, "action": "mode", "unit": "load", "mode": "Vdc"}, "does not support"),
+        ({"at_s": 1.0, "action": "tie", "tie": "Q", "closed": True}, "unknown tie 'Q'"),
+        ({"at_s": 99.0, "action": "tie", "tie": "T", "closed": True}, "after the end"),
+        ({"at_s": 1.0, "action": "reference", "unit": "conv", "p_w": 0.0, "q_var": 2.0},
+         "reactive reference"),
+        ({"at_s": 1.0, "action": "explode", "unit": "conv"}, "action"),
+        ({"at_s": -1.0, "action": "tie", "tie": "T", "closed": True}, "greater than or equal"),
+        ({"at_s": 1.0, "action": "lifecycle", "unit": "load", "command": "BOOM"}, "command"),
+    ]
+    for ev, fragment in bad:
+        d = copy.deepcopy(doc)
+        d["timeline"] = [ev]
+        rejects(d, fragment)
+
+
+def test_supervisor_references() -> None:
+    doc = base_doc()
+    doc["supervisor"] = {"type": "X", "units": {"dab": "conv"}, "bus_roles": {"lvdc": "LV"}}
+    assert validate(doc).supervisor.every_n_steps == 1
+    doc["supervisor"]["units"]["battery"] = "nope"
+    doc["supervisor"]["bus_roles"]["lvac"] = "NOPE"
+    rejects(doc, "unknown unit 'nope'")
+    rejects(doc, "unknown bus 'NOPE'")
+
+
+def test_logging_spec() -> None:
+    doc = base_doc()
+    doc["logging"] = {"profile": "full", "format": "csv", "decimation": 10}
+    assert validate(doc).logging.decimation == 10
+    doc["logging"] = {"profile": "verbose"}
+    rejects(doc, "profile")
+    doc["logging"] = {"decimation": 0}
+    rejects(doc, "greater than or equal to 1")
+
+
+# -- data files ------------------------------------------------------------------------------
+
+
+def test_data_files_must_exist_and_resolve(tmp_path: Path) -> None:
+    doc = base_doc()
+    doc["units"][2]["params"]["profile"] = "data/generic/battery/ocv_linear.csv"
+    sc = validate(doc)
+    resolved = Path(sc.units[2].params["profile"])
+    assert resolved.is_absolute() and resolved.exists()
+    doc["units"][2]["params"]["profile"] = "data/generic/no_such_file.csv"
+    rejects(doc, "Could not resolve")
+    local = tmp_path / "profile.csv"
+    local.write_text("t_s,p_w\n0,1\n", encoding="utf-8")
+    doc["units"][2]["params"]["profile"] = "profile.csv"
+    sc = validate_scenario(doc, base_dir=tmp_path, registry=REG)
+    assert Path(sc.units[2].params["profile"]) == local.resolve()
+
+
+# -- topology checks at build time -----------------------------------------------------------
+
+
+def test_build_rejects_island_without_balancing_unit() -> None:
+    doc = base_doc()
+    doc["units"][1]["mode"] = "P"
+    with pytest.raises(TopologyError, match="no balancing unit"):
+        build_network(validate(doc), REG)
+
+
+def test_build_rejects_two_unordered_balancing_units() -> None:
+    doc = base_doc()
+    doc["units"].append({"name": "src2", "type": "IdealSource", "bus": "MV", "mode": "Vdc"})
+    with pytest.raises(TopologyError, match="distinct balance_priority"):
+        build_network(validate(doc), REG)
+    doc["units"][0]["balance_priority"] = 1
+    doc["units"][3]["balance_priority"] = 2
+    net = build_network(validate(doc), REG)
+    assert net.units["src2"].mode is Mode.VDC
+
+
+def test_build_passes_unit_fields() -> None:
+    doc = base_doc()
+    doc["units"][0].update({"v_ref_pu": 1.02})
+    doc["units"][2].update({"shed_priority": 3, "reference": {"p_w": 0.0}})
+    doc["units"][1].update({"mode": "P", "reference": {"p_w": -10e3}})
+    doc["units"].append(
+        {"name": "c2", "type": "EtaTwoPort", "ports": {"a": "MV", "b": "LV"}, "mode": "Vdc"}
+    )
+    net = build_network(validate(doc), REG)
+    assert net.units["src"].voltage_setpoint().v_ref_pu == 1.02
+    assert net.units["load"].shed_priority == 3
+    assert net.units["conv"].reference(None).p_w == -10e3  # type: ignore[arg-type]

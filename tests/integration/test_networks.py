@@ -18,7 +18,7 @@ from ideal_units import (
     QuadTwoPort,
 )
 
-from mcpowersimpy.core.contract import BusState, Droop, PortKind, unit_loss_w
+from mcpowersimpy.core.contract import BusState, Droop, PortFlow, PortKind, unit_loss_w
 from mcpowersimpy.core.network import Network, Tie, TopologyError
 from mcpowersimpy.core.per_unit import PUBase
 from mcpowersimpy.core.solver import BalanceSolver, Solution
@@ -107,7 +107,7 @@ def test_ac_island_with_passive_transformer_and_rectifier() -> None:
     net = Network(
         [ac("GEN"), ac("MVAC", v=6600.0), dc("MVDC", v=1500.0)],
         [
-            IdealAcSource("gen", {"ac": "GEN"}, params={"v_ref_pu": 1.02, "f_ref_pu": 1.0}),
+            IdealAcSource("gen", {"ac": "GEN"}, v_ref_pu=1.02, f_ref_pu=1.0),
             AcEtaTwoPort("trafo", {"a": "GEN", "b": "MVAC"}, params={"eta": 0.99}),
             IdealAcLoad("acload", {"ac": "MVAC"}, params={"p_w": 200e3, "q_var": 150e3}),
             AcDcEtaTwoPort("afe", {"a": "MVAC", "b": "MVDC"}, params={"eta": 0.98}),
@@ -209,7 +209,9 @@ def test_parallel_converters_between_two_buses() -> None:
         [
             IdealSource("src", {"dc": "MV"}, mode="Vdc"),
             EtaTwoPort("conv1", {"a": "MV", "b": "LV"}, mode="Vdc", params={"eta": 0.97}),
-            EtaTwoPort("conv2", {"a": "MV", "b": "LV"}, params={"eta": 0.95, "p_ref_w": -30e3}),
+            EtaTwoPort(
+                "conv2", {"a": "MV", "b": "LV"}, params={"eta": 0.95}, reference=PortFlow(-30e3)
+            ),
             IdealLoad("load", {"dc": "LV"}, params={"p_w": 100e3}),
         ],
     )
@@ -230,7 +232,9 @@ def test_circulation_loop_through_two_converters() -> None:
         [
             IdealSource("src", {"dc": "MV"}, mode="Vdc"),
             EtaTwoPort("conv1", {"a": "MV", "b": "LV"}, mode="Vdc", params={"eta": 0.97}),
-            EtaTwoPort("conv2", {"a": "LV", "b": "MV"}, params={"eta": 0.95, "p_ref_w": -20e3}),
+            EtaTwoPort(
+                "conv2", {"a": "LV", "b": "MV"}, params={"eta": 0.95}, reference=PortFlow(-20e3)
+            ),
             IdealLoad("load", {"dc": "LV"}, params={"p_w": 100e3}),
         ],
     )
@@ -252,7 +256,9 @@ def test_reverse_flow_charges_a_storage_bus() -> None:
         [dc("LV"), dc("ESS")],
         [
             IdealSource("lvsrc", {"dc": "LV"}, mode="Vdc"),
-            EtaTwoPort("chg", {"a": "LV", "b": "ESS"}, params={"eta": 0.96, "p_ref_w": -40e3}),
+            EtaTwoPort(
+                "chg", {"a": "LV", "b": "ESS"}, params={"eta": 0.96}, reference=PortFlow(-40e3)
+            ),
             IdealSource("bat", {"dc": "ESS"}, mode="Vdc", params={"p_absorb_max_w": 50e3}),
         ],
     )
@@ -465,7 +471,10 @@ def test_construction_errors() -> None:
 def test_passive_rectifier_joining_ac_and_dc_is_rejected() -> None:
     net = Network(
         [ac("A"), dc("D")],
-        [IdealAcSource("g", {"ac": "A"}), AcDcEtaTwoPort("r", {"a": "A", "b": "D"}, mode="passive")],
+        [
+            IdealAcSource("g", {"ac": "A"}),
+            AcDcEtaTwoPort("r", {"a": "A", "b": "D"}, mode="passive"),
+        ],
     )
     with pytest.raises(TopologyError, match="joins AC and DC"):
         net.check()

@@ -63,7 +63,7 @@ Q = 400 kvar at 690 V gives S = 500 kVA and I = 500e3 / (sqrt(3) 690) = 418.37 A
 ## Bus voltage at L1
 
 At L1 each bus is held at the setpoint of its balancing unit: v_ref, and f_ref on AC
-(`Unit.voltage_setpoint()`, parameters `v_ref_pu` and `f_ref_pu`, default 1). The network writes
+(`Unit.voltage_setpoint()`, unit fields `v_ref_pu` and `f_ref_pu`, default 1). The network writes
 the value into `BusState.v_pu` and `BusState.f_pu`; units use it for currents and current limits.
 A bus in a passive island without its own balancing unit takes the island's per-unit setpoint.
 At L2 the DC-link voltage and the AC frequency are planned to be integrated instead.
@@ -87,7 +87,7 @@ it regulates (`balancing_port`).
 Network roles in the balance solver (`docs/modules/network_balance.md`):
 
 - **Follower** (`P`, `I`): its flow at `ref_port()` is `reference(ctx)` clipped to the capability
-  of that port. `set_reference(p, q)` sets the reference (parameters `p_ref_w`, `q_ref_var` give
+  of that port. `set_reference(p, q)` sets the reference (the unit field `reference` gives
   the initial value); units with profiles override `reference`.
 - **Balancing** (`Vdc`, `Vf`, `droop`): delivers a share of its island's balance at
   `regulated_port()`. Several balancing units in one island share by `balance_priority` (lower

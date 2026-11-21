@@ -269,7 +269,8 @@ class Unit(ABC):
     Network roles (used by the balance solver):
 
     - follower (mode ``P`` or ``I``): its flow at ``ref_port()`` is ``reference(ctx)`` clipped to
-      ``capability``; ``transfer`` gives the other ports.
+      ``capability``; ``transfer`` gives the other ports. The initial reference is the
+      ``reference`` argument (default zero).
     - balancing (``Vdc``, ``Vf``, ``droop``): delivers a share of its island's balance at
       ``regulated_port()``. Sets with several units share by ``balance_priority`` (lower first)
       or by ``droop``.
@@ -300,6 +301,9 @@ class Unit(ABC):
         curtail_priority: int = 0,
         balance_priority: int | None = None,
         droop: Droop | None = None,
+        v_ref_pu: float = 1.0,
+        f_ref_pu: float = 1.0,
+        reference: PortFlow | None = None,
     ) -> None:
         declared = [p.name for p in self.ports]
         if len(set(declared)) != len(declared):
@@ -324,10 +328,14 @@ class Unit(ABC):
             else _non_negative_int("balance_priority", balance_priority)
         )
         self.droop = droop
+        for label, value in (("v_ref_pu", v_ref_pu), ("f_ref_pu", f_ref_pu)):
+            if not (value > 0.0 and math.isfinite(value)):
+                raise ValueError(f"unit '{name}': {label} must be positive and finite")
+        self.v_ref_pu = float(v_ref_pu)
+        self.f_ref_pu = float(f_ref_pu)
         self._reference = PortFlow(0.0)
-        self.set_reference(
-            float(self.params.get("p_ref_w", 0.0)), float(self.params.get("q_ref_var", 0.0))
-        )
+        if reference is not None:
+            self.set_reference(reference.p_w, reference.q_var)
         self.set_mode(self.default_mode if mode is None else mode)
 
     # -- contract -------------------------------------------------------------------------
@@ -414,17 +422,10 @@ class Unit(ABC):
         return self._reference
 
     def voltage_setpoint(self) -> VoltageSetpoint:
-        """Setpoint held on the regulated bus (params ``v_ref_pu``, ``f_ref_pu``; default 1)."""
+        """Setpoint held on the regulated bus (``v_ref_pu``; ``f_ref_pu`` on AC; default 1)."""
         kind = self.port_spec(self.regulated_port()).kind
-        v_ref = float(self.params.get("v_ref_pu", 1.0))
-        if not (v_ref > 0.0 and math.isfinite(v_ref)):
-            raise ValueError(f"unit '{self.name}': v_ref_pu must be positive and finite")
-        f_ref: float | None = None
-        if kind is PortKind.AC:
-            f_ref = float(self.params.get("f_ref_pu", 1.0))
-            if not (f_ref > 0.0 and math.isfinite(f_ref)):
-                raise ValueError(f"unit '{self.name}': f_ref_pu must be positive and finite")
-        return VoltageSetpoint(v_ref_pu=v_ref, f_ref_pu=f_ref)
+        f_ref = self.f_ref_pu if kind is PortKind.AC else None
+        return VoltageSetpoint(v_ref_pu=self.v_ref_pu, f_ref_pu=f_ref)
 
     def flags(self) -> StatusFlags:
         """Status flags. GFM_ROLE: balancing in RUN; GFL_ROLE: following (P, I) in RUN."""
