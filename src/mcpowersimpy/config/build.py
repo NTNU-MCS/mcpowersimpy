@@ -12,15 +12,18 @@ from mcpowersimpy.core.contract import BusState, Droop, PortFlow, Unit
 from mcpowersimpy.core.lifecycle import Lifecycle, LifecycleTimers
 from mcpowersimpy.core.network import Network, Tie
 from mcpowersimpy.core.per_unit import PUBase
-from mcpowersimpy.core.registry import REGISTRY, UnitRegistry
+from mcpowersimpy.core.registry import UnitRegistry, default_registry
 from mcpowersimpy.core.solver import SolverSettings
 
 
 def build_units(scenario: Scenario, registry: UnitRegistry | None = None) -> list[Unit]:
-    reg = registry or REGISTRY
+    reg = registry or default_registry()
+    bus_kind = {b.name: b.kind for b in scenario.buses}
     units: list[Unit] = []
     for spec in scenario.units:
         ut = reg.get(spec.type)
+        ports = dict(spec.ports or {})
+        port_kinds = {p.name: bus_kind[ports[p.name]] for p in ut.ports if p.kind is None}
         lc = Lifecycle(
             initial=spec.lifecycle.initial,
             timers=LifecycleTimers(spec.lifecycle.precharge_s, spec.lifecycle.stopping_s),
@@ -29,7 +32,7 @@ def build_units(scenario: Scenario, registry: UnitRegistry | None = None) -> lis
         units.append(
             ut.cls(
                 spec.name,
-                dict(spec.ports or {}),
+                ports,
                 mode=spec.mode,
                 params=spec.params,
                 lifecycle=lc,
@@ -40,6 +43,7 @@ def build_units(scenario: Scenario, registry: UnitRegistry | None = None) -> lis
                 v_ref_pu=spec.v_ref_pu,
                 f_ref_pu=spec.f_ref_pu,
                 reference=None if ref is None else PortFlow(ref.p_w, ref.q_var),
+                port_kinds=port_kinds or None,
             )
         )
     return units

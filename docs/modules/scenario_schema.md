@@ -40,7 +40,9 @@ logging: {profile: standard, format: parquet, decimation: 1}
 ```
 
 The unit types in the example are the ideal test units (`tests/ideal_units.py`). The plant unit
-types register their `Params` models when they are ported (WP1 step 4).
+types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
+`AFEMvacMvdcConverter`, `DABMvdcLvdcConverter`, `LvdcLvacInverter`, `AcTransformer`,
+`ACGeneratorSet`, `BatteryPack`, `FuelCell`, `FcLvdcConv`) are documented in their module pages.
 
 ## Top level
 
@@ -144,5 +146,11 @@ register their types in the default registry `REGISTRY` with `@register_unit(Par
   Passive units get mode `passive`, all others `P`. The owner's `v_ref_pu` becomes the unit's
   setpoint.
 
-The per-type table `V01_TYPE_MAP` is completed when the plant unit types are ported (WP1 step 4);
-the generic scenarios and the local case pack are migrated in step 5.
+Per-type rules (`V01_TYPE_MAP`): v1 type and port names, parameter drops and renames (for
+example `i_in_max_a` to `i_primary_max_a`), the `eta` shortcut and efficiency or SFOC type aliases
+to the strict v1 specs, voltage references (`vdc_ref_pu`, `v_lv_ref_pu`, `v_ac_ref_pu`, genset
+`v_ref_pu`, `v_set_pu`) to the unit field `v_ref_pu`, and `DCLinkConverter` as a forward-only
+`DcDcConverter` (`p_reverse_max_pu: 0`). A v0.1 `manual_setpoint` makes the unit a `P`-mode
+follower with the reference `-p_ref_pu * S_base` at its output port. `FcLvdcConv` modes CC and CP
+become `I` and `P` followers; CV is a balancing candidate. The generic scenarios and the local
+case pack are migrated in WP1 step 5.

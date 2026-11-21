@@ -2,7 +2,8 @@
 
 Every model rejects unknown keys and non-finite numbers. Unit parameters are validated against
 the ``Params`` model of the unit type in the registry, which is passed in the validation context
-(``{"registry": ..., "base_dir": ...}``; default: ``core.registry.REGISTRY`` and ``.``).
+(``{"registry": ..., "base_dir": ...}``; default: ``core.registry.default_registry()`` and
+``.``).
 
 Cross-checks: unique names; known unit types; ports match the type and attach to existing buses
 of the same kind; supported modes; droop law exactly for ``droop`` mode; ties between distinct
@@ -27,7 +28,7 @@ from pydantic import (
 
 from mcpowersimpy.core.contract import Mode, PortKind
 from mcpowersimpy.core.lifecycle import TIMED, LifecycleCommand, LifecycleState
-from mcpowersimpy.core.registry import REGISTRY, UnitRegistry
+from mcpowersimpy.core.registry import UnitRegistry, default_registry
 from mcpowersimpy.core.resources import resolve_data_path
 
 NonNegInt = Annotated[int, Field(strict=True, ge=0)]
@@ -45,7 +46,7 @@ def _context(info: ValidationInfo) -> dict[str, Any]:
 
 def registry_from(info: ValidationInfo) -> UnitRegistry:
     reg = _context(info).get("registry")
-    return reg if isinstance(reg, UnitRegistry) else REGISTRY
+    return reg if isinstance(reg, UnitRegistry) else default_registry()
 
 
 def _check_data_file(value: str, info: ValidationInfo) -> str:
@@ -184,7 +185,8 @@ class UnitSpec(Strict):
             raise ValueError(f"unit '{self.name}': a droop law is required exactly in mode droop")
         if self.reference is not None and self.reference.q_var != 0.0:
             ref_port = ut.reference_port()
-            if ref_port is None or ut.port_kind(ref_port) is not PortKind.AC:
+            # A bus-following reference port is checked against its bus in Scenario.
+            if ref_port is None or ut.port_kind(ref_port) is PortKind.DC:
                 raise ValueError(f"unit '{self.name}': reactive reference needs an AC port")
         try:
             validated = ut.params_model.model_validate(self.params, context=info.context)
@@ -282,16 +284,31 @@ class Scenario(Strict):
         units = {u.name: u for u in self.units}
         ties = {t.name: t for t in self.ties}
 
+        def ref_port_kind(u: UnitSpec) -> PortKind | None:
+            ut = reg.get(u.type)
+            port = ut.reference_port()
+            if port is None:
+                return None
+            kind = ut.port_kind(port)
+            bus = (u.ports or {}).get(port)
+            if kind is None and bus in buses:
+                kind = buses[bus].kind
+            return kind
+
         for u in self.units:
             ut = reg.get(u.type)
             for port, bus in (u.ports or {}).items():
+                kind = ut.port_kind(port)
                 if bus not in buses:
                     errors.append(f"unit '{u.name}' port '{port}': unknown bus '{bus}'")
-                elif buses[bus].kind is not ut.port_kind(port):
+                elif kind is not None and buses[bus].kind is not kind:
                     errors.append(
-                        f"unit '{u.name}' port '{port}' is {ut.port_kind(port).value}, "
+                        f"unit '{u.name}' port '{port}' is {kind.value}, "
                         f"bus '{bus}' is {buses[bus].kind.value}"
                     )
+            if u.reference is not None and u.reference.q_var != 0.0:
+                if ref_port_kind(u) is not PortKind.AC:
+                    errors.append(f"unit '{u.name}': reactive reference needs an AC port")
         for t in self.ties:
             missing = [b for b in (t.bus_a, t.bus_b) if b not in buses]
             if missing:
@@ -321,8 +338,7 @@ class Scenario(Strict):
                 if not ok:
                     errors.append(f"{where}: unit '{ev.unit}' does not support mode '{ev.mode}'")
             elif isinstance(ev, ReferenceEvent) and ev.q_var != 0.0:
-                ref_port = ut.reference_port()
-                if ref_port is None or ut.port_kind(ref_port) is not PortKind.AC:
+                if ref_port_kind(units[ev.unit]) is not PortKind.AC:
                     errors.append(f"{where}: reactive reference needs an AC port")
 
         if self.supervisor is not None:
@@ -341,5 +357,5 @@ def validate_scenario(
     data: dict[str, Any], base_dir: Path | str = ".", registry: UnitRegistry | None = None
 ) -> Scenario:
     """Validate a scenario document (already merged from overlays)."""
-    context = {"registry": registry or REGISTRY, "base_dir": Path(base_dir)}
+    context = {"registry": registry or default_registry(), "base_dir": Path(base_dir)}
     return Scenario.model_validate(data, context=context)

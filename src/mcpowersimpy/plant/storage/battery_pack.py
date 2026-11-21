@@ -1,291 +1,215 @@
+"""Battery pack with a first-order Thevenin equivalent circuit (v1 contract; D4.2 Sec. 4.5).
+
+Port ``dc``. Battery current i > 0 discharges; battery power p_b = -P_dc. With the states at the
+start of the step (SoC s, polarization voltage v_p) and OCV(s) from a CSV curve or linear in
+[v_min_v, v_max_v] (``docs/modules/battery_pack.md``):
+
+    v_b = OCV(s) - r0 i - v_p,      p_b = v_b i = (OCV - v_p) i - r0 i^2
+    i   = ((OCV - v_p) - sqrt((OCV - v_p)^2 - 4 r0 p_b)) / (2 r0)
+    P_int = OCV i - P_C,  P_C = v_p (i - v_p / r_p)   (power into the RC capacitor)
+    P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p >= 0
+
+State update (explicit Euler, as v0.1):
+
+    v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)
+    s   <- clip(s - dt i / Q,  soc_min, soc_max)   (i >= 0),  Q = SoH q_nom_ah 3600
+    s   <- clip(s - dt eta_c i / Q, soc_min, soc_max)   (i < 0)
+
+Window of p_b for one step: v0.1 available range (static p_min_pu, p_max_pu; no discharge at
+soc_min, no charge at soc_max; C-rate and current limits through p(I) = (OCV - v_p - r0 I) I)
+intersected with the current ramp i_prev +- di_max dt. Modes ``P``, ``Vdc``, ``off``.
+
+Change from v0.1: the terminal voltage uses v_p at the start of the step, so the terminal power
+equals the solved port power (v0.1 used the updated v_p, which left a bus residual).
+"""
+
 from __future__ import annotations
 
 import csv
 import math
-from dataclasses import dataclass
-from typing import List, Tuple
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Literal
 
-from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.resources import register_provenance, resolve_data_path
-from mcpowersimpy.core.units import BusInjection, StepResult, Unit
+import numpy as np
+from pydantic import BaseModel, ConfigDict, Field
 
-
-def _clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
-
-
-@dataclass
-class Pwl1D:
-    """Piecewise-linear y(x) with clamping."""
-    xs: List[float]
-    ys: List[float]
-
-    def __call__(self, x: float) -> float:
-        x = float(x)
-        if x <= self.xs[0]:
-            return float(self.ys[0])
-        if x >= self.xs[-1]:
-            return float(self.ys[-1])
-        for i in range(len(self.xs) - 1):
-            x0, x1 = self.xs[i], self.xs[i + 1]
-            if x0 <= x <= x1:
-                y0, y1 = self.ys[i], self.ys[i + 1]
-                a = (x - x0) / (x1 - x0)
-                return float(y0 + a * (y1 - y0))
-        return float(self.ys[-1])
+from mcpowersimpy.config.schema import DataFile
+from mcpowersimpy.core.contract import (
+    Category,
+    Mode,
+    PortCapability,
+    PortFlow,
+    PortKind,
+    PortSpec,
+    StepContext,
+    port_metrics,
+)
+from mcpowersimpy.core.registry import register_unit
+from mcpowersimpy.core.resources import register_provenance
+from mcpowersimpy.plant.common import PlantUnit, clamp
 
 
-class BatteryPack(Unit):
-    """
-    BatteryPack using simple equivalent-circuit model:
+class OcvCsv(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["csv"]
+    file: DataFile
+    soc_col: str = "soc"
+    ocv_col: str = "ocv_v"
 
-    Terminal voltage:
-      v_b = ocv(soc) - r0*i_b - v_p
 
-    Polarization (1-RC Thevenin):
-      dv_p/dt = -(1/tau_p)*v_p + (r_p/tau_p)*i_b
+class BatteryPackParams(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    soc_init: float = Field(0.5, ge=0.0, le=1.0)
+    soh_init: float = Field(1.0, gt=0.0, le=1.0)
+    vp_init_v: float = 0.0
+    i_init_a: float = 0.0
+    q_nom_ah: float = Field(1000.0, gt=0.0)
+    eta_c: float = Field(0.98, gt=0.0, le=1.0)
+    soc_min: float = Field(0.05, ge=0.0, le=1.0)
+    soc_max: float = Field(0.95, ge=0.0, le=1.0)
+    i_discharge_max_a: float = Field(2000.0, ge=0.0)
+    i_charge_max_a: float = Field(2000.0, ge=0.0)
+    di_max_a_per_s: float = Field(1.0e9, ge=0.0)
+    c_discharge_max: float = Field(10.0, ge=0.0)
+    c_charge_max: float = Field(10.0, ge=0.0)
+    r0_ohm: float = Field(0.02, gt=0.0)
+    rp_ohm: float = Field(0.02, gt=0.0)
+    tau_p_s: float = Field(20.0, gt=0.0)
+    p_max_pu: float = Field(0.3, ge=0.0)
+    p_min_pu: float = Field(-0.3, le=0.0)
+    ocv: OcvCsv | None = None
+    v_min_v: float = Field(700.0, gt=0.0)
+    v_max_v: float = Field(900.0, gt=0.0)
+    i_limit_hit_tol_a: float = Field(1.0e-6, ge=0.0)
 
-    Battery terminal power:
-      p_b = v_b * i_b
 
-    SoC update (coulomb counting with coulombic efficiency on charge):
-      soc_dot = - i_b / Q_max                  (discharge i_b >= 0)
-      soc_dot = - eta_c * i_b / Q_max          (charge i_b < 0)
+@register_unit(BatteryPackParams)
+class BatteryPack(PlantUnit):
+    category = Category.STORAGE
+    ports = (PortSpec("dc", PortKind.DC),)
+    modes = frozenset({Mode.P, Mode.VDC, Mode.OFF})
+    default_mode = Mode.P
+    extra_channels = (
+        "soc", "soh", "V_ocv_V", "V_b_V", "I_b_A", "vp_V", "P_r0_W", "P_rp_W", "P_ocv_W",
+        "P_cap_W", "c_rate", "I_dis_max_A", "I_chg_max_A", "flag_current_limit",
+        "flag_ramp_limit",
+    )
 
-    Internal losses
-        p_loss_int = p_r0 + p_rp
-
-    Notes:
-      - Sign convention: i_b > 0 discharge, i_b < 0 charge.
-      - Bus injection: +P means the battery supplies the LVDC bus.
-    """
-
-    def initialize(self, ctx: SimulationContext) -> None:
-        # --- state ---
-        self.soc = float(self.params.get("soc_init", 0.5))
-        self.soh = float(self.params.get("soh_init", 1.0))
-        self.vp = float(self.params.get("vp_init_v", 0.0))
-        self.i_prev = float(self.params.get("i_init_a", 0.0))
-
-        # --- capacity ---
-        self.q_nom_ah = float(self.params.get("q_nom_ah", 1000.0))
-        self.q_nom_c = self.q_nom_ah * 3600.0
-        self.eta_c = float(self.params.get("eta_c", 0.98))
-
-        # --- limits ---
-        self.soc_min = float(self.params.get("soc_min", 0.05))
-        self.soc_max = float(self.params.get("soc_max", 0.95))
-        self.i_discharge_max = float(self.params.get("i_discharge_max_a", 2000.0))
-        self.i_charge_max = float(self.params.get("i_charge_max_a", 2000.0))  # magnitude
-        self.di_max = float(self.params.get("di_max_a_per_s", 1e9))
-
-        # --- C-rate limits ---
-        # If not provided, system falls back to current limits only.
-        self.c_discharge_max = float(self.params.get("c_discharge_max", 10.0))  # e.g., 1C, 2C...
-        self.c_charge_max = float(self.params.get("c_charge_max", 10.0))
-
-        # --- ECM parameters (1-RC Thevenin) ---
-        self.r0 = float(self.params.get("r0_ohm", 0.02))
-        self.rp = float(self.params.get("rp_ohm", 0.02))
-        self.tau_p = float(self.params.get("tau_p_s", 20.0))
-
-        # --- power limits in pu (bus base) ---
-        self.p_max_pu = float(self.params.get("p_max_pu", 0.3))
-        self.p_min_pu = float(self.params.get("p_min_pu", -0.3))
-
-        # --- OCV curve ---
-        self.ocv_curve = None
-        ocv_cfg = self.params.get("ocv", None)
-        if isinstance(ocv_cfg, dict) and str(ocv_cfg.get("type", "")).lower() == "csv":
-            p = resolve_data_path(str(ocv_cfg["file"]), ctx.base_dir)
-            register_provenance(ctx.provenance, p, kind="battery_ocv_curve")
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        c = self.cfg = BatteryPackParams.model_validate(self.params)
+        self.soc, self.soh, self.vp, self.i_prev = c.soc_init, c.soh_init, c.vp_init_v, c.i_init_a
+        self._ocv_x: np.ndarray | None = None
+        if c.ocv is not None:
+            path = Path(c.ocv.file)
+            register_provenance(self.provenance, path, kind="battery_ocv_curve")
             xs, ys = [], []
-            with p.open("r", encoding="utf-8") as f:
-                r = csv.DictReader(f)
-                for row in r:
-                    xs.append(float(row["soc"]))
-                    ys.append(float(row["ocv_v"]))
-            self.ocv_curve = Pwl1D(xs=xs, ys=ys)
-        else:
-            # fallback linear OCV
-            self.v_min = float(self.params.get("v_min_v", 700.0))
-            self.v_max = float(self.params.get("v_max_v", 900.0))
+            with path.open("r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    xs.append(float(row[c.ocv.soc_col]))
+                    ys.append(float(row[c.ocv.ocv_col]))
+            order = np.argsort(xs, kind="stable")
+            self._ocv_x = np.asarray(xs)[order]
+            self._ocv_y = np.asarray(ys)[order]
 
-    def _ocv(self, soc: float) -> float:
-        soc = _clamp(soc, 0.0, 1.0)
-        if self.ocv_curve is not None:
-            return float(self.ocv_curve(soc))
-        return float(self.v_min + (self.v_max - self.v_min) * soc)
-    
-    def available_p_range_pu(self, ctx: SimulationContext) -> Tuple[float, float]:
-        base = ctx.buses[self.bus].base
-        pmin, pmax = self.p_min_pu, self.p_max_pu
+    # -- equivalent circuit --------------------------------------------------------------------
 
-        # SoC gating
-        if self.soc <= self.soc_min + 1e-6:
+    def ocv_v(self, soc: float) -> float:
+        soc = clamp(soc, 0.0, 1.0)
+        if self._ocv_x is not None:
+            return float(np.interp(soc, self._ocv_x, self._ocv_y))
+        return self.cfg.v_min_v + (self.cfg.v_max_v - self.cfg.v_min_v) * soc
+
+    def v_th(self) -> float:
+        return self.ocv_v(self.soc) - self.vp
+
+    def power_of_current(self, i: float) -> float:
+        return (self.v_th() - self.cfg.r0_ohm * i) * i
+
+    def current_of_power(self, p_b: float) -> float:
+        r0, vth = self.cfg.r0_ohm, self.v_th()
+        disc = max(0.0, vth * vth - 4.0 * r0 * p_b)
+        return (vth - math.sqrt(disc)) / (2.0 * r0)
+
+    def current_limits(self) -> tuple[float, float]:
+        """(I_dis,max, I_chg,max) from the current and C-rate limits (magnitudes)."""
+        c = self.cfg
+        q_ah = max(self.soh, 1e-6) * c.q_nom_ah
+        return (min(c.i_discharge_max_a, c.c_discharge_max * q_ah),
+                min(c.i_charge_max_a, c.c_charge_max * q_ah))
+
+    def window_w(self, ctx: StepContext) -> tuple[float, float]:
+        """Admissible battery power p_b (discharge positive) for this step."""
+        c = self.cfg
+        s = self.bus_of(ctx, "dc").base.s_base_va
+        pmin, pmax = c.p_min_pu * s, c.p_max_pu * s
+        if self.soc <= c.soc_min + 1e-6:
             pmax = 0.0
-        if self.soc >= self.soc_max - 1e-6:
+        if self.soc >= c.soc_max - 1e-6:
             pmin = 0.0
+        i_dis, i_chg = self.current_limits()
+        pmax = min(pmax, max(0.0, self.power_of_current(i_dis)))
+        pmin = max(pmin, min(0.0, self.power_of_current(-i_chg)))
+        d = c.di_max_a_per_s * ctx.dt_s
+        i_lo = max(-i_chg, self.i_prev - d)
+        i_hi = min(i_dis, self.i_prev + d)
+        if i_lo <= i_hi:
+            pmin = max(pmin, self.power_of_current(i_lo))
+            pmax = min(pmax, self.power_of_current(i_hi))
+        else:  # outside the current window: hold the reachable end
+            i_near = i_hi if self.i_prev > i_dis else i_lo
+            pmin = pmax = self.power_of_current(i_near)
+        return min(pmin, pmax), pmax
 
-        # C-rate based tightening (approximate max power from I-limits)
-        i_dis_max_eff, i_chg_max_eff, _ = self._effective_current_limits()
-        v_ocv = self._ocv(_clamp(self.soc, 0.0, 1.0))
-        v_th = v_ocv - self.vp
-        r0 = max(self.r0, 1e-9)
+    # -- contract ------------------------------------------------------------------------------
 
-        # approximate discharge power at Imax: P = (v_th - r0*I)*I
-        p_dis_w = max(0.0, (v_th - r0 * i_dis_max_eff) * i_dis_max_eff)
+    def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
+        lo, hi = self.window_w(ctx)
+        return {"dc": PortCapability(-hi, -lo)}
 
-        # approximate charge power at -Imax
-        i_ch = -i_chg_max_eff
-        p_ch_w = min(0.0, (v_th - r0 * i_ch) * i_ch)  # negative
+    def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
+        return {"dc": flow}
 
-        pmax = min(pmax, p_dis_w / base.s_base_va)
-        pmin = max(pmin, p_ch_w / base.s_base_va)
-        return (pmin, pmax)
-    
-    def available_discharge_bus_w(self, ctx: SimulationContext) -> float:
-        """
-        Maximum discharge power currently available on the battery bus, in W.
-        """
-        base = ctx.buses[self.bus].base
-        _, pmax_pu = self.available_p_range_pu(ctx)
-        return max(0.0, pmax_pu) * base.s_base_va
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
+        i = self.current_of_power(-flows["dc"].p_w)
+        p_cap = self.vp * (i - self.vp / self.cfg.rp_ohm)
+        return self.ocv_v(self.soc) * i - p_cap
 
-    def available_charge_bus_w(self, ctx: SimulationContext) -> float:
-        """
-        Maximum charge-accepting power currently available on the battery bus, in W.
-        Positive magnitude.
-        """
-        base = ctx.buses[self.bus].base
-        pmin_pu, _ = self.available_p_range_pu(ctx)
-        return max(0.0, -pmin_pu) * base.s_base_va
-
-    def _effective_current_limits(self) -> tuple[float, float, float]:
-        """
-        Returns (i_dis_max_a, i_chg_max_a, q_max_ah).
-        Charge limit is returned as a positive magnitude.
-        """
-        q_max_ah = max(self.soh, 1e-6) * self.q_nom_ah
-
-        # C-rate-derived current limits
-        i_dis_c = self.c_discharge_max * q_max_ah
-        i_chg_c = self.c_charge_max * q_max_ah
-
-        # Combine with absolute current limits already in params
-        i_dis_max = min(self.i_discharge_max, i_dis_c)
-        i_chg_max = min(self.i_charge_max, i_chg_c)
-        return i_dis_max, i_chg_max, q_max_ah
-
-    def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
-        base = ctx.buses[self.bus].base
-
-        # ---- command is ESS bus injection in pu (positive discharge) ----
-        p_cmd_pu = float(ctx.setpoints_pu.get(self.name, 0.0))
-        pmin, pmax = self.available_p_range_pu(ctx)
-        p_cmd_pu = _clamp(p_cmd_pu, pmin, pmax)
-        p_cmd_w = base.p_from_pu(p_cmd_pu)
-
-        # ---- solve for current from target power using ECM ----
-        soc = _clamp(self.soc, 0.0, 1.0)
-        v_ocv = self._ocv(soc)
-        v_th = v_ocv - self.vp
-        r0 = max(self.r0, 1e-9)
-
-        # p = (v_th - r0*i)*i = v_th*i - r0*i^2
-        # r0*i^2 - v_th*i + p = 0
-        a = r0
-        b = -v_th
-        c = p_cmd_w
-        disc = b * b - 4.0 * a * c
-        sat_power = 0.0
-        if disc < 0.0:
-            disc = 0.0
-            sat_power = 1.0
-
-        sqrt_disc = math.sqrt(disc)
-        i_raw = (-b - sqrt_disc) / (2.0 * a)
-
-        # current limits + ramp
-        i_dis_max_eff, i_chg_max_eff, q_max_ah = self._effective_current_limits()
-
-        # Keep the unconstrained current for limit diagnostics
-        i_unlimited = i_raw
-
-        # Apply charge/discharge current limits
-        i_after_current_limit = _clamp(i_unlimited, -i_chg_max_eff, i_dis_max_eff)
-
-        # Current-limit flags
-        i_limit_tol_a = float(self.params.get("i_limit_hit_tol_a", 1.0e-6))
-
-        discharge_current_limit_hit = (
-            p_cmd_w > 0.0 and 
-            (i_unlimited > i_dis_max_eff + i_limit_tol_a or i_after_current_limit >= i_dis_max_eff - i_limit_tol_a))
-
-        charge_current_limit_hit = (
-            p_cmd_w < 0.0 and
-            (i_unlimited < -i_chg_max_eff - i_limit_tol_a or i_after_current_limit <= -i_chg_max_eff + i_limit_tol_a))
-
-        current_limit_hit = discharge_current_limit_hit or charge_current_limit_hit
-
-        # Apply current ramp limit
-        di_allow = self.di_max * dt_s
-        i_b = self.i_prev + _clamp(i_after_current_limit - self.i_prev, -di_allow, +di_allow)
-
-        ramp_current_limit_hit = abs(i_b - i_after_current_limit) > i_limit_tol_a
-
-        self.i_prev = i_b
-
-
-        # C-rate for metrics
-        c_rate = i_b / max(q_max_ah, 1e-9)  # signed: + discharge, - charge
-
-        # polarization voltage update
-        tau = max(self.tau_p, 1e-6)
-        self.vp += dt_s * (-(self.vp / tau) + (self.rp / tau) * i_b)
-
-        v_b = v_ocv - r0 * i_b - self.vp
-        p_b_w = v_b * i_b
-
-        # internal losses
-        p_r0 = (i_b * i_b) * r0
-        p_rp = (self.vp * self.vp) / max(self.rp, 1e-9)
-        p_loss_int = p_r0 + p_rp
-
-        # SoC update
-        q_max = max(self.soh, 1e-6) * self.q_nom_c
-        if i_b >= 0.0:
-            soc_dot = -i_b / q_max
-        else:
-            soc_dot = -(self.eta_c * i_b) / q_max  # i_b negative -> soc_dot positive
-        self.soc = _clamp(self.soc + dt_s * soc_dot, self.soc_min, self.soc_max)
-
-        # Battery injects p_b_w on ESS bus
-        injections = [BusInjection(bus=self.bus, p_w=p_b_w)]
-        metrics = {
-            "p_cmd_pu": p_cmd_pu,
-            "p_bus_w": p_b_w,
-            "p_bus_pu": base.p_to_pu(p_b_w),
-            "soc": self.soc,
-            "soh": self.soh,
-            "v_ocv_v": v_ocv,
-            "v_b_v": v_b,
-            "i_b_a": i_b,
-            "vp_v": self.vp,
-            "p_loss_int_w": p_loss_int,
-            "p_r0_w": p_r0,
-            "p_rp_w": p_rp,
-            "sat_power": sat_power,
-            "c_rate": c_rate,
-            "c_rate_abs": abs(c_rate),
-            "q_max_ah": q_max_ah,
-            "i_dis_max_eff_a": i_dis_max_eff,
-            "i_chg_max_eff_a": i_chg_max_eff,
-            "i_unlimited_a": i_unlimited,
-            "i_after_current_limit_a": i_after_current_limit,
-            "current_limit_hit": 1.0 if current_limit_hit else 0.0,
-            "discharge_current_limit_hit": 1.0 if discharge_current_limit_hit else 0.0,
-            "charge_current_limit_hit": 1.0 if charge_current_limit_hit else 0.0,
-            "ramp_current_limit_hit": 1.0 if ramp_current_limit_hit else 0.0,
+    def commit(
+        self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
+    ) -> dict[str, float]:
+        c = self.cfg
+        p_b = -flows["dc"].p_w
+        i = self.current_of_power(p_b)
+        ocv, vp0 = self.ocv_v(self.soc), self.vp
+        i_dis, i_chg = self.current_limits()
+        tol = c.i_limit_hit_tol_a
+        q_ah = max(self.soh, 1e-6) * c.q_nom_ah
+        d = c.di_max_a_per_s * dt_s
+        extra = {
+            "V_ocv_V": ocv,
+            "V_b_V": ocv - c.r0_ohm * i - vp0,
+            "I_b_A": i,
+            "P_r0_W": c.r0_ohm * i * i,
+            "P_rp_W": vp0 * vp0 / c.rp_ohm,
+            "P_ocv_W": ocv * i,
+            "P_cap_W": vp0 * (i - vp0 / c.rp_ohm),
+            "c_rate": i / max(q_ah, 1e-9),
+            "I_dis_max_A": i_dis,
+            "I_chg_max_A": i_chg,
+            "flag_current_limit": float((p_b > 0.0 and i >= i_dis - tol)
+                                        or (p_b < 0.0 and i <= -i_chg + tol)),
+            "flag_ramp_limit": float(abs(i - self.i_prev) >= d - tol and d < 1.0e8),
         }
-        return StepResult(injections=injections, metrics=metrics)
+        ports_before = port_metrics(self, flows, ctx)
+        # State update (explicit Euler).
+        self.vp += dt_s * (-(vp0 / c.tau_p_s) + (c.rp_ohm / c.tau_p_s) * i)
+        q = max(self.soh, 1e-6) * c.q_nom_ah * 3600.0
+        soc_dot = -i / q if i >= 0.0 else -(c.eta_c * i) / q
+        self.soc = clamp(self.soc + dt_s * soc_dot, c.soc_min, c.soc_max)
+        self.i_prev = i
+        extra.update({"soc": self.soc, "soh": self.soh, "vp_V": self.vp})
+        return self.finish_metrics(ctx, flows, extra, ports_before)

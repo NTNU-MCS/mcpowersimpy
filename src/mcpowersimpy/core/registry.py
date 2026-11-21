@@ -45,7 +45,8 @@ class UnitType:
     def default_mode(self) -> Mode:
         return self.cls.default_mode
 
-    def port_kind(self, port: str) -> PortKind:
+    def port_kind(self, port: str) -> PortKind | None:
+        """Declared kind of a port (None: follows the bus kind)."""
         for spec in self.cls.ports:
             if spec.name == port:
                 return spec.kind
@@ -102,8 +103,15 @@ class UnitRegistry:
         return sorted(self._types)
 
 
-# Default registry; plant modules register their types here (WP1 step 4).
+# Default registry; plant modules register their types here with ``register_unit``.
 REGISTRY = UnitRegistry()
+
+
+def default_registry() -> UnitRegistry:
+    """The default registry with all plant unit types loaded."""
+    import mcpowersimpy.plant.catalog  # noqa: F401  (registers the unit types)
+
+    return REGISTRY
 
 
 def register_unit(params_model: type[BaseModel] = NoParams, name: str | None = None):

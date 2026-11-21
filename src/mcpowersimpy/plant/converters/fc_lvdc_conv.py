@@ -1,154 +1,102 @@
+"""Isolated DC/DC converter of the fuel-cell interface (v1 contract; D4.2 Sec. 4.3.2, L1).
+
+Ports ``dc_in`` (fuel-cell bus) and ``dc_out`` (LVDC). Two-port and efficiency axis as
+``DcDcConverter`` (default axis: power at dc_out, the v0.1 model). Limits at dc_out:
+
+    -p_max_pu * S_out <= P_dc_out <= -p_min_pu * S_out
+
+Modes (v0.1 names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current
+reference i_set_a with ramp i_ramp_a_per_s and limit i_max_a, P_dc_out = -V_out i),
+``Vdc`` (CV; regulates dc_out at v_ref clipped to [v_min_pu, v_max_pu]), ``standby``.
+The full CC/CV/CP behaviour of D4.2 is planned for WP3. ``docs/modules/fc_lvdc_conv.md``.
+"""
 
 from __future__ import annotations
 
-from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.units import BusInjection, StepResult
-from mcpowersimpy.plant.converters.converter_base import ConverterBase
+from collections.abc import Mapping
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from mcpowersimpy.core.contract import (
+    Category,
+    Mode,
+    PortCapability,
+    PortFlow,
+    PortKind,
+    PortSpec,
+    StepContext,
+    VoltageSetpoint,
+)
+from mcpowersimpy.core.registry import register_unit
+from mcpowersimpy.plant.common import INF, EtaTwoPortBase, clamp
+from mcpowersimpy.plant.converters.dcdc_converter import (
+    EfficiencyAxis,
+    check_axis_quantity,
+    two_port_metrics,
+)
+from mcpowersimpy.plant.efficiency_config import EfficiencySpec
 
 
-class FcLvdcConv(ConverterBase):
-    """Isolated LVDC converter for the fuel‑cell interface.
+class FcLvdcConvParams(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    efficiency: EfficiencySpec | None = None
+    efficiency_axis: EfficiencyAxis = Field(default_factory=EfficiencyAxis)
+    p_min_pu: float = -1.0
+    p_max_pu: float = 1.0
+    v_min_pu: float = Field(0.9, gt=0.0)
+    v_max_pu: float = Field(1.1, gt=0.0)
+    i_max_a: float = Field(1.0e12, gt=0.0)
+    i_ramp_a_per_s: float = Field(1.0e12, ge=0.0)
+    i_set_a: float = 0.0
 
-    Parameters (all optional, defaults are permissive):
-    ``mode``
-        ``"CC"`` – current control, ``"CV"`` – voltage control, ``"CP"`` –
-        power control (default).
-    ``p_min_pu`` / ``p_max_pu``
-        Power limits on the *out* bus base (per‑unit).
-    ``v_min_pu`` / ``v_max_pu``
-        Voltage window for the LVDC bus (per‑unit, used by CV mode).
-    ``i_max_a``
-        Absolute current limit for the LV side (used by CC mode).
-    ``i_ramp_a_per_s``
-        Maximum rate of change of the current reference.
-    ``i_set_a`` / ``v_set_pu``
-        Fixed references used when the converter operates in CC or CV mode.
-    """
+    @model_validator(mode="after")
+    def _checks(self) -> FcLvdcConvParams:
+        check_axis_quantity(self.efficiency, self.efficiency_axis.quantity)
+        if self.p_min_pu > self.p_max_pu:
+            raise ValueError("p_min_pu exceeds p_max_pu")
+        return self
 
-    # ---------------------------------------------------------------------
-    # Initialisation – load efficiency model and cache limits
-    # ---------------------------------------------------------------------
-    def initialize(self, ctx: SimulationContext) -> None:
-        """Initialise the converter.
 
-        The base class initialises the efficiency model (``self._eff``).  Here we
-        also read the operational limits and the selected control mode.
-        """
-        super().initialize(ctx)
+@register_unit(FcLvdcConvParams)
+class FcLvdcConv(EtaTwoPortBase):
+    category = Category.CONVERTER
+    ports = (PortSpec("dc_in", PortKind.DC), PortSpec("dc_out", PortKind.DC))
+    modes = frozenset({Mode.P, Mode.I, Mode.VDC, Mode.STANDBY})
+    default_mode = Mode.P
+    balancing_port = "dc_out"
+    reference_port = "dc_out"
+    in_port = "dc_in"
+    out_port = "dc_out"
+    extra_channels = ("eta", "I_in_A", "I_out_A", "V_in_V", "V_out_V")
 
-        # Control mode – default to power control (CP)
-        self.mode = str(self.params.get("mode", "CP")).upper()
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        c = self.cfg = FcLvdcConvParams.model_validate(self.params)
+        self.setup_efficiency(c.efficiency, c.efficiency_axis.port, c.efficiency_axis.quantity)
+        self.i_prev_a = 0.0
 
-        # Power limits (per‑unit on the *out* bus base)
-        self.p_min_pu = float(self.params.get("p_min_pu", -1.0))
-        self.p_max_pu = float(self.params.get("p_max_pu", 1.0))
+    def i_cmd_a(self, ctx: StepContext) -> float:
+        c = self.cfg
+        d = c.i_ramp_a_per_s * ctx.dt_s
+        return clamp(clamp(c.i_set_a, self.i_prev_a - d, self.i_prev_a + d), -c.i_max_a, c.i_max_a)
 
-        # Voltage window (per‑unit on the *out* bus base) – used by CV mode
-        self.v_min_pu = float(self.params.get("v_min_pu", 0.9))
-        self.v_max_pu = float(self.params.get("v_max_pu", 1.1))
-
-        # Current limit and ramp for CC mode
-        self.i_max_a = float(self.params.get("i_max_a", 1.0e12))
-        self.i_ramp_a_per_s = float(self.params.get("i_ramp_a_per_s", 1.0e12))
-        self._prev_i_a = 0.0
-
-    # ---------------------------------------------------------------------
-    @staticmethod
-    def _clamp(x: float, lo: float, hi: float) -> float:
-        """Clamp *x* between *lo* and *hi*."""
-        return max(lo, min(x, hi))
-
-    # ---------------------------------------------------------------------
-    def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
-        """Perform one simulation step.
-
-        The method determines the desired output power on the LV side according
-        to the selected control mode, applies efficiency, and returns the bus
-        injections together with diagnostic metrics.
-        """
-        in_bus = str(self.params["in_bus"])
-        out_bus = str(self.params["out_bus"])
-
-        base_in = ctx.buses[in_bus].base
-        base_out = ctx.buses[out_bus].base
-
-        # -----------------------------------------------------------------
-        # Determine the desired output power on the LV side (p_out_w)
-        # -----------------------------------------------------------------
-        if self.mode == "CC":
-            # Current reference supplied via parameter ``i_set_a``
-            i_ref_a = float(self.params.get("i_set_a", 0.0))
-            # Apply ramp‑rate limiting
-            max_delta = self.i_ramp_a_per_s * dt_s
-            i_ref_a = self._clamp(i_ref_a, self._prev_i_a - max_delta, self._prev_i_a + max_delta)
-            i_ref_a = self._clamp(i_ref_a, -self.i_max_a, self.i_max_a)
-            self._prev_i_a = i_ref_a
-            # LV bus voltage (nominal * pu)
-            v_lv = base_out.v_base_v * getattr(ctx.buses[out_bus], "v_pu", 1.0)
-            p_out_w = v_lv * i_ref_a
-            p_out_pu = base_out.p_to_pu(abs(p_out_w))
-        elif self.mode == "CV":
-            # Voltage reference supplied via ``v_set_pu`` – treat as a power
-            # set‑point that would be generated by a higher‑level controller.
-            v_ref_pu = float(self.params.get("v_set_pu", 1.0))
-            v_ref_pu = self._clamp(v_ref_pu, self.v_min_pu, self.v_max_pu)
-            v_lv = base_out.v_base_v * v_ref_pu
-            # Use the global power set‑point (if any) as a nominal magnitude
-            p_set_out_pu = float(ctx.setpoints_pu.get(self.name, 0.0))
-            p_set_out_pu = self._clamp(p_set_out_pu, self.p_min_pu, self.p_max_pu)
-            p_out_w = base_out.p_from_pu(p_set_out_pu)
-            # Adjust to the requested voltage (simple scaling, keeps sign)
-            if v_lv != 0:
-                p_out_w = (p_out_w / v_lv) * v_lv
-            p_out_pu = base_out.p_to_pu(abs(p_out_w))
-        else:  # Power control (default)
-            p_set_out_pu = float(ctx.setpoints_pu.get(self.name, 0.0))
-            p_set_out_pu = self._clamp(p_set_out_pu, self.p_min_pu, self.p_max_pu)
-            p_out_w = base_out.p_from_pu(p_set_out_pu)
-            p_out_pu = abs(p_set_out_pu)
-
-        # -----------------------------------------------------------------
-        # Efficiency handling – reuse the base class helper
-        # -----------------------------------------------------------------
-        eta = self.eta_at(ctx, p_out_pu)
-        eta = max(eta, 1e-9)  # safeguard against division by zero
-
-        # Input power on the fuel‑cell side (in_bus). Positive p_out_w means power
-        # flows from the fuel‑cell to the LVDC bus.
-        if p_out_w >= 0:
-            p_in_w = p_out_w / eta
-        else:
-            # Reverse direction – the converter draws power from the LV bus.
-            p_in_w = p_out_w * eta
-        p_loss_w = p_in_w - p_out_w
-
-        # -----------------------------------------------------------------
-        # Build bus injections (sign convention: positive injection = power into
-        # the bus). The ``in_bus`` receives negative power (drawn), the ``out_bus``
-        # receives positive power (delivered).
-        # -----------------------------------------------------------------
-        injections = [
-            BusInjection(bus=in_bus, p_w=-p_in_w),
-            BusInjection(bus=out_bus, p_w=+p_out_w),
-        ]
-
-        # -----------------------------------------------------------------
-        # Metrics for diagnostics and KPI collection
-        # -----------------------------------------------------------------
-        metrics = {
-            "mode": self.mode,
-            "p_out_w": p_out_w,
-            "p_in_w": p_in_w,
-            "p_loss_w": p_loss_w,
-            "eta": eta,
-            "p_out_pu": p_out_pu,
-            "p_in_pu": base_in.p_to_pu(p_in_w),
+    def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
+        s = self.bus_of(ctx, "dc_out").base.s_base_va
+        return {
+            "dc_in": PortCapability(-INF, INF),
+            "dc_out": PortCapability(-self.cfg.p_max_pu * s, -self.cfg.p_min_pu * s),
         }
-        # Include operating‑point details from the base class (voltage/current)
-        op = self._output_operating_point(ctx, p_out_w)
-        metrics.update({
-            "output_current_a": op["output_current_a"],
-            "output_voltage_v": op["output_voltage_v"],
-        })
 
-        return StepResult(injections=injections, metrics=metrics)
+    def reference(self, ctx: StepContext) -> PortFlow:
+        if self.mode is Mode.I:
+            return PortFlow(-self.bus_of(ctx, "dc_out").v_v * self.i_cmd_a(ctx))
+        return super().reference(ctx)
+
+    def voltage_setpoint(self) -> VoltageSetpoint:
+        return VoltageSetpoint(clamp(self.v_ref_pu, self.cfg.v_min_pu, self.cfg.v_max_pu))
+
+    def commit(
+        self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
+    ) -> dict[str, float]:
+        self.i_prev_a = -flows["dc_out"].p_w / max(self.bus_of(ctx, "dc_out").v_v, 1.0e-9)
+        return self.finish_metrics(ctx, flows, two_port_metrics(self, ctx, flows))

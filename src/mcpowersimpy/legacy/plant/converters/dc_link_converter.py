@@ -1,4 +1,4 @@
-from mcpowersimpy.plant.converters.converter_base import ConverterBase
+from mcpowersimpy.legacy.plant.converters.converter_base import ConverterBase
 
 
 # Keep the name used in YAML/registry

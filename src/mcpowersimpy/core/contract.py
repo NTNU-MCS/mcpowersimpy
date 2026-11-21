@@ -93,10 +93,14 @@ BALANCING_MODES: frozenset[Mode] = frozenset({Mode.VDC, Mode.VF, Mode.DROOP})
 
 @dataclass(frozen=True)
 class PortSpec:
-    """Declared port of a unit type."""
+    """Declared port of a unit type.
+
+    ``kind=None`` declares a bus-following port: its kind is the kind of the bus it is attached
+    to, resolved per instance (``Unit(..., port_kinds=...)``; the schema build passes it).
+    """
 
     name: str
-    kind: PortKind
+    kind: PortKind | None
 
 
 @dataclass(frozen=True)
@@ -304,6 +308,7 @@ class Unit(ABC):
         v_ref_pu: float = 1.0,
         f_ref_pu: float = 1.0,
         reference: PortFlow | None = None,
+        port_kinds: Mapping[str, PortKind | str] | None = None,
     ) -> None:
         declared = [p.name for p in self.ports]
         if len(set(declared)) != len(declared):
@@ -314,10 +319,24 @@ class Unit(ABC):
             )
         if self.default_mode not in self.modes:
             raise ValueError(f"{type(self).__name__}: default mode not in supported modes")
+        if any(p.kind is None for p in self.ports):
+            kinds = dict(port_kinds or {})
+            resolved = []
+            for p in self.ports:
+                if p.kind is not None:
+                    resolved.append(p)
+                elif p.name in kinds:
+                    resolved.append(PortSpec(p.name, PortKind(kinds[p.name])))
+                else:
+                    raise ValueError(f"unit '{name}': bus-following port '{p.name}' needs a kind")
+            # Instance-level ports shadow the class declaration.
+            self.ports = tuple(resolved)  # type: ignore[misc]
         self.name = name
         self.port_buses: dict[str, str] = dict(port_buses)
         self.params: dict[str, Any] = dict(params or {})
         self.lifecycle = lifecycle if lifecycle is not None else Lifecycle()
+        # Data files read by the unit: {"kind", "path", "sha256"} (for the run record).
+        self.provenance: list[dict[str, Any]] = []
         self.mode: Mode = self.default_mode
         self.limiting = False
         self.shed_priority = _non_negative_int("shed_priority", shed_priority)
@@ -391,19 +410,22 @@ class Unit(ABC):
             return self.ports[0].name
         raise ValueError(f"{type(self).__name__} must declare balancing_port")
 
-    def internal_power_w(self, flows: Mapping[str, PortFlow]) -> float:
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
         """Internal electrical source power P_int for these flows (W).
 
         Positive when the internal source delivers electrical power into the unit: genset
         air-gap power, battery OCV * i (negative when charging), fuel cell gross stack power
         v_fc * i_fc. Zero for converters and consumers. Chemical fuel or hydrogen power is not
-        included. Pure, no state change.
+        included. Pure, no state change. Units whose P_int depends on the bus state (for
+        example the stator loss of a generator set) require ``ctx``.
         """
         return 0.0
 
-    def loss_w(self, flows: Mapping[str, PortFlow]) -> float:
+    def loss_w(self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None) -> float:
         """Unit loss P_loss = sum of port powers + internal power (W)."""
-        return unit_loss_w(flows) + self.internal_power_w(flows)
+        return unit_loss_w(flows) + self.internal_power_w(flows, ctx)
 
     def ref_port(self) -> str:
         """Port at which a follower's reference applies."""
@@ -447,7 +469,10 @@ def unit_loss_w(flows: Mapping[str, PortFlow]) -> float:
 
 
 def check_port_flows(
-    unit: Unit, flows: Mapping[str, PortFlow], tol_w: float = 1.0e-6
+    unit: Unit,
+    flows: Mapping[str, PortFlow],
+    tol_w: float = 1.0e-6,
+    ctx: StepContext | None = None,
 ) -> list[str]:
     """Return contract violations of a set of port flows (empty list = valid).
 
@@ -471,7 +496,7 @@ def check_port_flows(
         elif unit.port_spec(port).kind is PortKind.DC and f.q_var != 0.0:
             problems.append(f"{unit.name}.{port}: reactive power {f.q_var:.6g} var on DC port")
     if finite and not missing:
-        loss = unit.loss_w({k: flows[k] for k in declared})
+        loss = unit.loss_w({k: flows[k] for k in declared}, ctx)
         if not math.isfinite(loss):
             problems.append(f"{unit.name}: non-finite loss {loss}")
         elif loss < -tol_w:
@@ -492,12 +517,12 @@ def port_channels(unit: Unit) -> list[str]:
 
 
 def port_metrics(
-    unit: Unit, flows: Mapping[str, PortFlow], buses: Mapping[str, BusState]
+    unit: Unit, flows: Mapping[str, PortFlow], ctx: StepContext
 ) -> dict[str, float]:
     """Values of ``port_channels(unit)`` for solved flows (per unit on each port's bus base)."""
     out: dict[str, float] = {}
     for spec in unit.ports:
-        bus = buses[unit.port_buses[spec.name]]
+        bus = ctx.buses[unit.port_buses[spec.name]]
         f = flows[spec.name]
         out[f"{spec.name}.P_W"] = f.p_w
         out[f"{spec.name}.p_pu"] = bus.p_to_pu(f.p_w)
@@ -505,7 +530,7 @@ def port_metrics(
             out[f"{spec.name}.Q_var"] = f.q_var
             out[f"{spec.name}.q_pu"] = bus.p_to_pu(f.q_var)
     own = {s.name: flows[s.name] for s in unit.ports}
-    p_int = unit.internal_power_w(own)
+    p_int = unit.internal_power_w(own, ctx)
     out["P_int_W"] = p_int
     out["P_loss_W"] = unit_loss_w(own) + p_int
     return out

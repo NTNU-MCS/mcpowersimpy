@@ -21,13 +21,18 @@ units, and the sources. One candidate balances alone (``Vdc`` on DC, ``Vf`` on A
 v0.1 voltage owner of a bus sets ``v_ref_pu`` and ``f_ref_pu`` of the balancing unit; an owner
 that is not balancing in v1 is noted.
 
-The type table ``V01_TYPE_MAP`` is completed when the unit types are ported (WP1 step 4).
+Per-type rules (``V01_TYPE_MAP``): port names, parameter drops and renames, the ``eta`` shortcut
+and efficiency or SFOC type aliases, voltage references moved to the unit field ``v_ref_pu``,
+and ``DCLinkConverter`` as a forward-only ``DcDcConverter`` (``p_reverse_max_pu: 0``). A v0.1
+``manual_setpoint`` makes the unit a ``P``-mode follower with the reference
+``-p_ref_pu * S_base`` at its output port; ``FcLvdcConv`` modes CC and CP become ``I`` and
+``P`` followers, CV a balancing candidate.
 """
 
 from __future__ import annotations
 
 import copy
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -41,6 +46,13 @@ V01_CONTROL_FLAGS = ("mode", "running", "connected")
 WIRING_KEYS = ("bus", "in_bus", "out_bus")
 
 
+# transform(params after drops and renames, original v0.1 params, notes)
+#   -> (v1 params, unit fields); unit fields may set "v_ref_pu" and the migration hints
+#   "_follower" (never balancing) and "_mode" (follower mode).
+Transform = Callable[[dict[str, Any], Mapping[str, Any], list[str]],
+                     tuple[dict[str, Any], dict[str, Any]]]
+
+
 @dataclass(frozen=True)
 class TypeMap:
     """How one v0.1 unit type maps to v1."""
@@ -51,10 +63,139 @@ class TypeMap:
     regulates: str | None = None  # v1 port regulated in a balancing mode (converters)
     drop_params: tuple[str, ...] = ()
     rename_params: Mapping[str, str] = field(default_factory=dict)
+    transform: Transform | None = None
 
 
-# Completed in WP1 step 4 together with the ported unit types.
-V01_TYPE_MAP: dict[str, TypeMap] = {}
+def _efficiency(params: dict[str, Any], notes: list[str], name: str,
+                axis: bool = False) -> None:
+    """v0.1 ``eta`` shortcut and efficiency type aliases to the v1 ``efficiency`` spec."""
+    from mcpowersimpy.plant.efficiency_config import V01_ALIASES
+
+    eta = params.pop("eta", None)
+    eff = params.get("efficiency")
+    if isinstance(eff, dict):
+        eff = dict(eff)
+        t = str(eff.get("type", "constant")).lower()
+        eff["type"] = V01_ALIASES.get(t, t)
+        params["efficiency"] = eff
+        if eta is not None:
+            notes.append(f"{name}: 'eta' ignored (efficiency curve given)")
+        if axis and eff["type"] == "current_csv_si":
+            params["efficiency_axis"] = {"port": "dc_out", "quantity": "current"}
+    elif eta is not None:
+        params["efficiency"] = {"type": "constant", "eta": float(eta)}
+
+
+def _setpoint_field(params: dict[str, Any], key: str, fields: dict[str, Any]) -> None:
+    v = params.pop(key, None)
+    if v is not None and float(v) != 1.0:
+        fields["v_ref_pu"] = float(v)
+
+
+def _t_dcdc(reverse: bool) -> Transform:
+    def t(params, v01, notes):
+        _efficiency(params, notes, "DC/DC converter", axis=True)
+        if not reverse:
+            params["p_reverse_max_pu"] = 0.0
+        return params, {}
+    return t
+
+
+def _t_afe(params, v01, notes):
+    _efficiency(params, notes, "AFE")
+    fields: dict[str, Any] = {}
+    _setpoint_field(params, "vdc_ref_pu", fields)
+    return params, fields
+
+
+def _t_dab(params, v01, notes):
+    _efficiency(params, notes, "DAB")
+    fields: dict[str, Any] = {}
+    _setpoint_field(params, "v_lv_ref_pu", fields)
+    return params, fields
+
+
+def _t_inverter(params, v01, notes):
+    _efficiency(params, notes, "inverter")
+    fields: dict[str, Any] = {}
+    _setpoint_field(params, "v_ac_ref_pu", fields)
+    return params, fields
+
+
+def _t_genset(params, v01, notes):
+    from mcpowersimpy.plant.producers.sfoc import V01_SFOC_TYPES
+
+    fields: dict[str, Any] = {}
+    _setpoint_field(params, "v_ref_pu", fields)
+    if "fuel_power_basis" in params:
+        basis = str(params["fuel_power_basis"]).lower()
+        params["fuel_power_basis"] = (
+            "p_internal" if basis in ("p_internal", "internal", "mechanical") else "p_out")
+    sfoc = params.get("sfoc")
+    if isinstance(sfoc, dict):
+        sfoc = dict(sfoc)
+        t = str(sfoc.get("type", "constant")).lower()
+        sfoc["type"] = V01_SFOC_TYPES.get(t, t)
+        if "value_g_per_kwh" in sfoc:
+            sfoc["value"] = sfoc.pop("value_g_per_kwh")
+        elif "value_kg_per_kwh" in sfoc:
+            sfoc["value"], sfoc["unit"] = sfoc.pop("value_kg_per_kwh"), "kg/kWh"
+        params["sfoc"] = sfoc
+    return params, fields
+
+
+def _t_fc_conv(params, v01, notes):
+    _efficiency(params, notes, "FC converter", axis=True)
+    fields: dict[str, Any] = {}
+    mode = str(v01.get("mode", "CP")).upper()
+    if mode == "CV":
+        _setpoint_field(params, "v_set_pu", fields)
+    else:
+        params.pop("v_set_pu", None)
+        fields["_follower"] = True
+        fields["_mode"] = "I" if mode == "CC" else "P"
+    return params, fields
+
+
+_PASSIVE_DROPS = ("ramp_p_pu_per_s", "ramp_q_pu_per_s", "p_init_pu", "q_init_pu", "q_ref_pu",
+                  "p_ref_pu", "i_limit_hit_tol_a")
+
+V01_TYPE_MAP: dict[str, TypeMap] = {
+    "ConstantPowerLoad": TypeMap("ConstantPowerLoad", "load", {"bus": "terminal"}),
+    "TimeSeriesLoad": TypeMap("TimeSeriesLoad", "load", {"bus": "terminal"}),
+    "DispatchablePowerSource": TypeMap("PowerSource", "source", {"bus": "terminal"}),
+    "DCLinkConverter": TypeMap("DcDcConverter", "converter",
+                               {"in_bus": "dc_in", "out_bus": "dc_out"}, regulates="dc_out",
+                               transform=_t_dcdc(reverse=False)),
+    "BidirDCLinkConverter": TypeMap("DcDcConverter", "converter",
+                                    {"in_bus": "dc_in", "out_bus": "dc_out"},
+                                    regulates="dc_out", transform=_t_dcdc(reverse=True)),
+    "AFEMvacMvdcConverter": TypeMap("AFEMvacMvdcConverter", "converter",
+                                    {"in_bus": "ac", "out_bus": "dc"}, regulates="dc",
+                                    drop_params=("p_ref_pu",), transform=_t_afe),
+    "DABMvdcLvdcConverter": TypeMap(
+        "DABMvdcLvdcConverter", "converter", {"in_bus": "mv", "out_bus": "lv"},
+        regulates="lv",
+        drop_params=("p_ref_pu", "kp_v_lv", "ki_v_lv", "p_ff_lv_pu", "xi_v_lv_init",
+                     "xi_v_lv_min", "xi_v_lv_max"),
+        transform=_t_dab),
+    "LvdcLvacInverter": TypeMap("LvdcLvacInverter", "converter",
+                                {"in_bus": "dc", "out_bus": "ac"}, regulates="ac",
+                                drop_params=("p_ref_pu", "f_ref_hz", "i_limit_hit_tol_a"),
+                                transform=_t_inverter),
+    "AcTransformer": TypeMap(
+        "AcTransformer", "passive", {"in_bus": "primary", "out_bus": "secondary"},
+        drop_params=_PASSIVE_DROPS,
+        rename_params={"i_in_max_a": "i_primary_max_a", "i_out_max_a": "i_secondary_max_a",
+                       "r_series_pu": "r_pu", "x_series_pu": "x_pu"}),
+    "ACGeneratorSet": TypeMap("ACGeneratorSet", "source", {"bus": "ac"},
+                              drop_params=("p_ref_pu",), rename_params={"r_stator_pu": "rs_pu"},
+                              transform=_t_genset),
+    "BatteryPack": TypeMap("BatteryPack", "storage", {"bus": "dc"}),
+    "FuelCell": TypeMap("FuelCell", "source", {"bus": "dc"}),
+    "FcLvdcConv": TypeMap("FcLvdcConv", "converter", {"in_bus": "dc_in", "out_bus": "dc_out"},
+                          regulates="dc_out", transform=_t_fc_conv),
+}
 
 
 class MigrationError(ValueError):
@@ -120,6 +261,7 @@ def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = Non
     # buses
     buses: list[dict[str, Any]] = []
     kinds: dict[str, str] = {}
+    bus_bases: dict[str, float] = {}
     for b in doc.get("buses") or []:
         extra = set(b) - V01_BUS_KEYS
         if extra:
@@ -127,6 +269,7 @@ def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = Non
         name = b["name"]
         kind = str(b.get("kind", "DC")).upper()
         kinds[name] = kind
+        bus_bases[name] = float(b.get("s_base_va", 1.0e6))
         v_base = float(b.get("v_base_v", 750.0))
         out: dict[str, Any] = {
             "name": name,
@@ -166,14 +309,35 @@ def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = Non
                 errors.append(f"module '{name}': missing '{key}'")
             else:
                 ports[port] = m[key]
-        params = copy.deepcopy(dict(m.get("params") or {}))
+        v01_params = copy.deepcopy(dict(m.get("params") or {}))
+        params = copy.deepcopy(v01_params)
+        manual = bool(params.pop("manual_setpoint", False))
+        p_ref_pu = params.get("p_ref_pu")
         dropped = {k: params.pop(k) for k in (*V01_CONTROL_FLAGS, *tm.drop_params) if k in params}
         if dropped:
             notes.append(f"unit '{name}': dropped v0.1 params {dropped}")
         for old, new in tm.rename_params.items():
             if old in params:
                 params[new] = params.pop(old)
+        fields: dict[str, Any] = {}
+        if tm.transform is not None:
+            params, fields = tm.transform(params, v01_params, notes)
         unit: dict[str, Any] = {"name": name, "type": tm.v1_type, "ports": ports}
+        if "v_ref_pu" in fields:
+            unit["v_ref_pu"] = fields["v_ref_pu"]
+        if manual:
+            # v0.1 manual setpoint: a follower with the reference at the regulated port
+            # (p_ref_pu > 0 delivers power there: port power -p_ref_pu * S_base).
+            if tm.regulates is None:
+                errors.append(f"module '{name}': manual_setpoint on a unit without output port")
+            else:
+                s_base = bus_bases.get(ports.get(tm.regulates, ""), 1.0e6)
+                unit["reference"] = {"p_w": -float(p_ref_pu or 0.0) * s_base}
+                fields["_follower"] = True
+                notes.append(f"unit '{name}': v0.1 manual setpoint becomes a P-mode reference")
+        if fields.get("_follower"):
+            unit["_follower"] = True
+            unit["_mode"] = fields.get("_mode", "P")
         if params:
             unit["params"] = params
         units.append(unit)
@@ -227,6 +391,8 @@ def _assign_balancing(
     for order, u in enumerate(units):
         role = roles[u["name"]]
         tm = maps[u["name"]]
+        if u.get("_follower"):
+            continue
         if role == "converter":
             if tm.regulates is None or tm.regulates not in u["ports"]:
                 continue
@@ -253,10 +419,12 @@ def _assign_balancing(
             if len(cands) > 1:
                 u["balance_priority"] = k
     for u in units:
+        mode = u.pop("_mode", "P")
+        u.pop("_follower", None)
         if roles[u["name"]] == "passive":
             u["mode"] = "passive"
         elif u["name"] not in balancing:
-            u["mode"] = "P"
+            u["mode"] = mode
 
     by_name = {u["name"]: u for u in units}
     covered = {island(b) for b in balancing.values()}

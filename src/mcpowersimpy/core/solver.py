@@ -542,7 +542,7 @@ class BalanceSolver:
         loss_problems: list[str] = []
         for u in net.units.values():
             uf = flows[u.name]
-            loss_problems += check_port_flows(u, uf, self.settings.loss_tol_w)
+            loss_problems += check_port_flows(u, uf, self.settings.loss_tol_w, prob.ctx)
             r = prob.roles[u.name]
             lim = False
             if r == "follower":

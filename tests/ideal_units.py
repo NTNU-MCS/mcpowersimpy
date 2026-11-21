@@ -45,7 +45,7 @@ class _Ideal(Unit):
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
-        return port_metrics(self, flows, ctx.buses)
+        return port_metrics(self, flows, ctx)
 
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         return {port: flow}
@@ -101,7 +101,9 @@ class IdealSource(_Ideal):
     def reference(self, ctx: StepContext) -> PortFlow:
         return PortFlow(-float(self.params.get("p_w", 0.0)))
 
-    def internal_power_w(self, flows: Mapping[str, PortFlow]) -> float:
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
         # Lossless: the internal source releases exactly what the port delivers.
         return -math.fsum(f.p_w for f in flows.values())
 

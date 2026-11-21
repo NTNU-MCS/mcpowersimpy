@@ -1,575 +1,213 @@
+"""AC generator set (v1 contract; averaged power port, L1). Not specified in D4.2; used by the
+SST vessel cases (DeWaTra type).
+
+Port ``ac`` (AC). Delivered power D = -P_ac, reactive Q_out = -Q_ac. Equations unchanged from
+v0.1 (``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base of the bus):
+
+    P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)          (v = bus voltage in pu)
+    P_fixed  = p_fixed_loss_w if D > 0 else 0
+    P_int    = D + P_stator + P_fixed      (air-gap power; P_loss = P_stator + P_fixed)
+    m_dot_fuel = SFOC(x / S_r, x / 1000) * x / 3.6e9 [kg/s],  x = D or P_int (fuel_power_basis)
+    m_dot_CO2 = co2_kg_per_kg_fuel * m_dot_fuel
+
+Window of D (pu of S_base) for one step: max(0, p_prev - rho_p dt) <= D <= min(p_max,
+p_prev + rho_p dt, D_cap), D_cap = min(sqrt(S_r^2 - Q^2), sqrt((sqrt(3) V I_max)^2 - Q^2)) with
+Q from q_cmd = q_prev + clip(q_ref - q_prev, +-rho_q dt) in [q_min, q_max]; the lower bound is
+raised to p_min when enforce_p_min_when_running is set. Reactive power: q_cmd in mode ``P``,
+the island balance in ``Vf`` and ``droop``. Droop metrics: f = f_nl - s_f/100 * D/P_r * f_ref,
+v = v_ref - s_v/100 * Q/Q_r. Modes ``Vf`` (default), ``droop``, ``P``, ``standby``, ``off``.
+"""
+
 from __future__ import annotations
 
-import csv
 import math
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Any
-
-import numpy as np
-
-from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.resources import register_provenance, resolve_data_path
-from mcpowersimpy.core.units import BusInjection, StepResult, Unit
-
-
-def _clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
-
-
-def _interp_with_optional_extrapolation(
-    x: float,
-    xs: np.ndarray,
-    ys: np.ndarray,
-    extrapolate_below_min: bool = False,
-    extrapolate_above_max: bool = False,
-) -> float:
-    if len(xs) < 2:
-        raise ValueError("interpolation requires at least two points")
-
-    if x < xs[0]:
-        if extrapolate_below_min:
-            return float(ys[0] + (x - xs[0]) * (ys[1] - ys[0]) / (xs[1] - xs[0]))
-        return float(ys[0])
-
-    if x > xs[-1]:
-        if extrapolate_above_max:
-            return float(ys[-2] + (x - xs[-2]) * (ys[-1] - ys[-2]) / (xs[-1] - xs[-2]))
-        return float(ys[-1])
-
-    return float(np.interp(x, xs, ys))
-
-
-class SfocModel:
-    """Interface for SFOC models returning g/kWh."""
-
-    def sfoc_g_per_kwh(self, load_pu: float, power_kw: float | None = None) -> float:
-        raise NotImplementedError
-
-
-@dataclass(frozen=True)
-class ConstantSfoc(SfocModel):
-    value_g_per_kwh: float
-
-    def sfoc_g_per_kwh(self, load_pu: float, power_kw: float | None = None) -> float:
-        return max(0.0, float(self.value_g_per_kwh))
-
-
-@dataclass(frozen=True)
-class LoadPuCsvSfoc(SfocModel):
-    points: tuple[tuple[float, float], ...]
-    extrapolate_below_min: bool = False
-    extrapolate_above_max: bool = False
-
-    def sfoc_g_per_kwh(self, load_pu: float, power_kw: float | None = None) -> float:
-        x = float(max(0.0, load_pu))
-        xp = np.array([p[0] for p in self.points], dtype=float)
-        yp = np.array([p[1] for p in self.points], dtype=float)
-        return max(
-            0.0,
-            _interp_with_optional_extrapolation(
-                x,
-                xp,
-                yp,
-                self.extrapolate_below_min,
-                self.extrapolate_above_max,
-            ),
-        )
-
-
-@dataclass(frozen=True)
-class PowerCsvSfoc(SfocModel):
-    points_kw: tuple[tuple[float, float], ...]
-    extrapolate_below_min: bool = False
-    extrapolate_above_max: bool = False
-
-    def sfoc_g_per_kwh(self, load_pu: float, power_kw: float | None = None) -> float:
-        if power_kw is None:
-            raise ValueError("PowerCsvSfoc requires power_kw")
-        x = float(max(0.0, power_kw))
-        xp = np.array([p[0] for p in self.points_kw], dtype=float)
-        yp = np.array([p[1] for p in self.points_kw], dtype=float)
-        return max(
-            0.0,
-            _interp_with_optional_extrapolation(
-                x,
-                xp,
-                yp,
-                self.extrapolate_below_min,
-                self.extrapolate_above_max,
-            ),
-        )
-
-
-def _normalize_sfoc_value(value: float, unit: str) -> float:
-    """
-    Return SFOC in g/kWh.
-
-    Accepted units:
-      - g/kWh
-      - kg/kWh
-    """
-    u = unit.strip().lower()
-
-    if u in ("g/kwh", "g_per_kwh", "g_per_kw_h"):
-        return float(value)
-
-    if u in ("kg/kwh", "kg_per_kwh", "kg_per_kw_h"):
-        return 1000.0 * float(value)
-
-    raise ValueError(f"Unsupported SFOC unit '{unit}'. Use g/kWh or kg/kWh.")
-
-
-def _load_csv_points(
-    file_path: str,
-    base_dir: Path,
-    provenance_list: list[dict[str, Any]],
-    x_col: str,
-    y_col: str,
-    x_scale: float,
-    sfoc_unit: str,
-    kind: str,
-) -> tuple[tuple[float, float], ...]:
-    path = resolve_data_path(file_path, base_dir)
-    register_provenance(provenance_list, path, kind=kind)
-
-    points: list[tuple[float, float]] = []
-
-    with path.open("r", newline="") as f:
-        reader = csv.DictReader(f)
-
-        if reader.fieldnames is None:
-            raise ValueError(f"CSV file '{path}' has no header")
-
-        if x_col not in reader.fieldnames:
-            raise ValueError(f"CSV file '{path}' is missing column '{x_col}'")
-
-        if y_col not in reader.fieldnames:
-            raise ValueError(f"CSV file '{path}' is missing column '{y_col}'")
-
-        for row in reader:
-            x = float(row[x_col]) * float(x_scale)
-            y = _normalize_sfoc_value(float(row[y_col]), sfoc_unit)
-            points.append((x, y))
-
-    if len(points) < 2:
-        raise ValueError(f"SFOC CSV '{path}' must contain at least two data rows")
-
-    points.sort(key=lambda p: p[0])
-    return tuple(points)
-
-
-def build_sfoc_model(
-    cfg: dict[str, Any] | None,
-    base_dir: Path,
-    provenance_list: list[dict[str, Any]],
-) -> SfocModel:
-    if not cfg:
-        return ConstantSfoc(200.0)
-
-    t = str(cfg.get("type", "constant")).lower()
-
-    if t == "constant":
-        if "value_g_per_kwh" in cfg:
-            return ConstantSfoc(float(cfg["value_g_per_kwh"]))
-
-        if "value_kg_per_kwh" in cfg:
-            return ConstantSfoc(1000.0 * float(cfg["value_kg_per_kwh"]))
-
-        if "value" in cfg:
-            return ConstantSfoc(
-                _normalize_sfoc_value(
-                    float(cfg["value"]),
-                    str(cfg.get("unit", "g/kWh")),
-                )
-            )
-
-        return ConstantSfoc(200.0)
-
-    if t in ("points", "pwl", "pwl_load_pu"):
-        raw_points = cfg.get("points", [])
-        sfoc_unit = str(cfg.get("unit", "g/kWh"))
-
-        points = tuple(
-            sorted(
-                (
-                    (float(p[0]), _normalize_sfoc_value(float(p[1]), sfoc_unit))
-                    for p in raw_points
-                ),
-                key=lambda p: p[0],
-            )
-        )
-
-        if len(points) < 2:
-            raise ValueError("SFOC points model requires at least two [load_pu, sfoc] points")
-
-        return LoadPuCsvSfoc(
-            points=points,
-            extrapolate_below_min=bool(cfg.get("extrapolate_below_min", False)),
-            extrapolate_above_max=bool(cfg.get("extrapolate_above_max", False)),
-        )
-
-    if t in ("csv", "csv_load_pu", "load_pu_csv"):
-        file_path = cfg.get("file")
-        if not file_path:
-            raise ValueError("csv_load_pu SFOC model requires 'file'")
-
-        return LoadPuCsvSfoc(
-            points=_load_csv_points(
-                file_path=str(file_path),
-                base_dir=base_dir,
-                provenance_list=provenance_list,
-                x_col=str(cfg.get("load_col", "load_pu")),
-                y_col=str(cfg.get("sfoc_col", "sfoc_g_per_kwh")),
-                x_scale=float(cfg.get("load_scale", 1.0)),
-                sfoc_unit=str(cfg.get("unit", "g/kWh")),
-                kind="sfoc_csv_load_pu",
-            ),
-            extrapolate_below_min=bool(cfg.get("extrapolate_below_min", False)),
-            extrapolate_above_max=bool(cfg.get("extrapolate_above_max", False)),
-        )
-
-    if t in ("csv_power", "power_csv", "power_kw_csv"):
-        file_path = cfg.get("file")
-        if not file_path:
-            raise ValueError("power_csv SFOC model requires 'file'")
-
-        return PowerCsvSfoc(
-            points_kw=_load_csv_points(
-                file_path=str(file_path),
-                base_dir=base_dir,
-                provenance_list=provenance_list,
-                x_col=str(cfg.get("power_col", "power_kw")),
-                y_col=str(cfg.get("sfoc_col", "sfoc_g_per_kwh")),
-                x_scale=float(cfg.get("power_scale_to_kw", 1.0)),
-                sfoc_unit=str(cfg.get("unit", "g/kWh")),
-                kind="sfoc_csv_power_kw",
-            ),
-            extrapolate_below_min=bool(cfg.get("extrapolate_below_min", False)),
-            extrapolate_above_max=bool(cfg.get("extrapolate_above_max", False)),
-        )
-
-    raise ValueError(f"Unsupported SFOC model type '{t}'")
-
-
-class ACGeneratorSet(Unit):
-    """
-    Averaged AC diesel-genset / synchronous-generator power-port model.
-
-    Current simulator alignment:
-      - active power is injected into the AC bus
-      - reactive power is bookkeeping for apparent power, stator loss, and current limits
-      - frequency and voltage droop are logged as functional metrics
-      - no Thevenin/switchboard solver, breaker synchronization, or AVR dynamics yet
-
-    Sign convention:
-      - positive p_out means electrical power delivered to the bus
-    """
-
-    def initialize(self, ctx: SimulationContext) -> None:
-        self.p_prev_pu = float(self.params.get("p_init_pu", 0.0))
-        self.q_prev_pu = float(self.params.get("q_init_pu", self.params.get("q_ref_pu", 0.0)))
-
-        self.fuel_kg = float(self.params.get("fuel_init_kg", 0.0))
-        self.co2_kg = float(self.params.get("co2_init_kg", 0.0))
-        self.energy_out_kwh = float(self.params.get("energy_out_init_kwh", 0.0))
-        self.energy_internal_kwh = float(self.params.get("energy_internal_init_kwh", 0.0))
-
-        self._sfoc = build_sfoc_model(
-            self.params.get("sfoc", None),
-            base_dir=ctx.base_dir,
-            provenance_list=ctx.provenance,
-        )
-
-    # ----------------------------
-    # Helpers
-    # ----------------------------
-
-    def _port_voltage_pu(self, ctx: SimulationContext) -> float:
-        bus = ctx.buses[self.bus]
-        return max(1.0e-9, float(getattr(bus, "v_pu", 1.0)))
-
-    def _port_voltage_v(self, ctx: SimulationContext) -> float:
-        bus = ctx.buses[self.bus]
-        v_base_v = float(getattr(bus.base, "v_base_v", getattr(bus, "nominal_v", 1.0)))
-        return max(1.0e-9, self._port_voltage_pu(ctx) * v_base_v)
-
-    def _s_rating_va(self, ctx: SimulationContext) -> float:
-        return float(self.params.get("s_rating_va", ctx.buses[self.bus].base.s_base_va))
-
-    def _p_limits_pu(self) -> tuple[float, float]:
-        return (
-            max(0.0, float(self.params.get("p_min_pu", 0.0))),
-            max(0.0, float(self.params.get("p_max_pu", 1.0))),
-        )
-
-    def _q_limits_pu(self) -> tuple[float, float]:
-        return (
-            float(self.params.get("q_min_pu", -1.0e9)),
-            float(self.params.get("q_max_pu", +1.0e9)),
-        )
-
-    def _current_a(self, p_w: float, q_var: float, v_ll_v: float) -> float:
-        s_va = math.sqrt(max(0.0, p_w * p_w + q_var * q_var))
-        return s_va / max(math.sqrt(3.0) * v_ll_v, 1.0e-9)
-
-    def _q_ref_pu(self) -> float:
-        return float(self.params.get("q_ref_pu", 0.0))
-
-    def _power_caps_w(self, ctx: SimulationContext, q_pu: float | None = None) -> dict[str, float]:
-        base = ctx.buses[self.bus].base
-        s_rating_va = self._s_rating_va(ctx)
-        _, p_max_pu = self._p_limits_pu()
-
-        p_static_cap_w = max(0.0, base.p_from_pu(p_max_pu))
-
-        q_use_pu = self._q_ref_pu() if q_pu is None else float(q_pu)
-        q_var = base.p_from_pu(abs(q_use_pu))
-
-        # Apparent-power cap from generator rating.
-        p_cap_srating_w = math.sqrt(max(0.0, s_rating_va * s_rating_va - q_var * q_var))
-
-        # Optional terminal current cap.
-        v_ll_v = self._port_voltage_v(ctx)
-        i_ac_max_a = float(self.params.get("i_ac_max_a", 1.0e12))
-        s_current_cap_va = math.sqrt(3.0) * v_ll_v * i_ac_max_a
-        p_cap_current_w = math.sqrt(max(0.0, s_current_cap_va * s_current_cap_va - q_var * q_var))
-
-        p_cap_total_w = min(p_static_cap_w, p_cap_srating_w, p_cap_current_w)
-
+from collections.abc import Mapping
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from mcpowersimpy.core.contract import (
+    Category,
+    Mode,
+    PortCapability,
+    PortFlow,
+    PortKind,
+    PortSpec,
+    StepContext,
+)
+from mcpowersimpy.core.registry import register_unit
+from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_window
+from mcpowersimpy.plant.producers.sfoc import SfocSpec, build_sfoc
+
+SQ3 = math.sqrt(3.0)
+
+
+class ACGeneratorSetParams(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    p_min_pu: float = Field(0.0, ge=0.0)
+    p_max_pu: float = Field(1.0, ge=0.0)
+    enforce_p_min_when_running: bool = False
+    q_ref_pu: float = 0.0
+    q_min_pu: float = -1.0e9
+    q_max_pu: float = 1.0e9
+    ramp_p_pu_per_s: float = Field(1.0e12, ge=0.0)
+    ramp_q_pu_per_s: float = Field(1.0e12, ge=0.0)
+    s_rating_va: float | None = Field(None, gt=0.0)
+    i_ac_max_a: float = Field(1.0e12, gt=0.0)
+    rs_pu: float = Field(0.0, ge=0.0)
+    p_fixed_loss_w: float = Field(0.0, ge=0.0)
+    sfoc: SfocSpec | None = None
+    fuel_power_basis: Literal["p_out", "p_internal"] = "p_out"
+    co2_kg_per_kg_fuel: float = Field(0.0, ge=0.0)
+    f_ref_hz: float = Field(50.0, gt=0.0)
+    f_no_load_hz: float | None = Field(None, gt=0.0)
+    speed_droop_percent: float = Field(0.0, ge=0.0)
+    p_rated_for_droop_w: float | None = Field(None, gt=0.0)
+    voltage_droop_percent: float = Field(0.0, ge=0.0)
+    q_rated_for_droop_var: float | None = Field(None, gt=0.0)
+    p_init_pu: float = Field(0.0, ge=0.0)
+    q_init_pu: float | None = None
+    fuel_init_kg: float = Field(0.0, ge=0.0)
+    co2_init_kg: float = Field(0.0, ge=0.0)
+    energy_out_init_kwh: float = 0.0
+    energy_internal_init_kwh: float = 0.0
+    i_limit_hit_tol_a: float = Field(0.5, ge=0.0)
+    s_limit_hit_tol_va: float = Field(10.0, ge=0.0)
+
+
+@register_unit(ACGeneratorSetParams)
+class ACGeneratorSet(PlantUnit):
+    category = Category.PRODUCER
+    ports = (PortSpec("ac", PortKind.AC),)
+    modes = frozenset({Mode.VF, Mode.DROOP, Mode.P, Mode.STANDBY, Mode.OFF})
+    default_mode = Mode.VF
+    extra_channels = (
+        "P_stator_W", "P_fixed_W", "S_VA", "I_ac_A", "pf", "load_pu_on_rating",
+        "sfoc_g_per_kwh", "fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg",
+        "energy_out_kwh", "energy_internal_kwh", "f_cmd_hz", "v_cmd_pu", "p_cap_pu",
+        "flag_current_limit", "flag_srating_limit",
+    )
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        c = self.cfg = ACGeneratorSetParams.model_validate(self.params)
+        self._sfoc = build_sfoc(c.sfoc, self.provenance)
+        self.p_prev_pu = c.p_init_pu
+        self.q_prev_pu = c.q_ref_pu if c.q_init_pu is None else c.q_init_pu
+        self.fuel_kg = c.fuel_init_kg
+        self.co2_kg = c.co2_init_kg
+        self.energy_out_kwh = c.energy_out_init_kwh
+        self.energy_internal_kwh = c.energy_internal_init_kwh
+
+    # -- helpers -------------------------------------------------------------------------------
+
+    def s_base(self, ctx: StepContext) -> float:
+        return self.bus_of(ctx, "ac").base.s_base_va
+
+    def s_rating(self, ctx: StepContext) -> float:
+        return self.cfg.s_rating_va if self.cfg.s_rating_va is not None else self.s_base(ctx)
+
+    def q_cmd_pu(self, ctx: StepContext) -> float:
+        c = self.cfg
+        lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.dt_s)
+        return clamp(clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi),
+                     c.q_min_pu, c.q_max_pu)
+
+    def cap_w(self, ctx: StepContext, q_var: float) -> float:
+        c = self.cfg
+        p_static = max(0.0, c.p_max_pu * self.s_base(ctx))
+        s_r = self.s_rating(ctx)
+        p_srating = math.sqrt(max(0.0, s_r * s_r - q_var * q_var))
+        s_i = SQ3 * self.bus_of(ctx, "ac").v_v * c.i_ac_max_a
+        p_current = math.sqrt(max(0.0, s_i * s_i - q_var * q_var))
+        return min(p_static, p_srating, p_current)
+
+    def losses_w(self, ctx: StepContext, d_w: float, q_out: float) -> tuple[float, float]:
+        s_r = self.s_rating(ctx)
+        v = max(self.bus_of(ctx, "ac").v_pu, 1.0e-9)
+        stator = max(0.0, self.cfg.rs_pu * (d_w * d_w + q_out * q_out) / (s_r * s_r) / (v * v)
+                     * s_r)
+        fixed = self.cfg.p_fixed_loss_w if d_w > 0.0 else 0.0
+        return stator, fixed
+
+    # -- contract ------------------------------------------------------------------------------
+
+    def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
+        c = self.cfg
+        s = self.s_base(ctx)
+        q = abs(self.q_cmd_pu(ctx)) * s
+        lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.dt_s)
+        hi = min(c.p_max_pu, hi_r, self.cap_w(ctx, q) / s)
+        lo = max(0.0, lo_r)
+        if c.enforce_p_min_when_running:
+            lo = max(lo, c.p_min_pu)
+        lo = min(lo, hi)
         return {
-            "p_static_cap_w": p_static_cap_w,
-            "p_cap_srating_w": p_cap_srating_w,
-            "p_cap_current_w": p_cap_current_w,
-            "p_cap_total_w": p_cap_total_w,
+            "ac": PortCapability(
+                -hi * s, -lo * s, -c.q_max_pu * s, -c.q_min_pu * s,
+                s_max_va=self.s_rating(ctx), i_max_a=c.i_ac_max_a,
+            )
         }
 
-    def available_output_power_pu(self, ctx: SimulationContext, q_pu: float | None = None) -> float:
-        base = ctx.buses[self.bus].base
-        caps = self._power_caps_w(ctx, q_pu=q_pu)
-        return max(0.0, base.p_to_pu(caps["p_cap_total_w"]))
+    def reference(self, ctx: StepContext) -> PortFlow:
+        return PortFlow(super().reference(ctx).p_w, -self.q_cmd_pu(ctx) * self.s_base(ctx))
 
-    def _stator_loss_w(self, ctx: SimulationContext, p_out_w: float, q_var: float) -> float:
-        """
-        Stator copper loss using:
+    def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
+        return {"ac": flow}
 
-            p_scl_pu = r_s * (p^2 + q^2) / v_ll^2
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
+        """Air-gap power D + P_stator + P_fixed (needs ctx: bus voltage and rating base)."""
+        if ctx is None:
+            raise ValueError(f"unit '{self.name}': internal power needs the step context")
+        d, q_out = -flows["ac"].p_w, -flows["ac"].q_var
+        stator, fixed = self.losses_w(ctx, d, q_out)
+        return d + stator + fixed
 
-        on generator rating base.
-        """
-        s_rating_va = self._s_rating_va(ctx)
-        rs_pu = float(self.params.get("rs_pu", self.params.get("r_stator_pu", 0.0)))
-        v_pu = self._port_voltage_pu(ctx)
-
-        p_tr_pu = p_out_w / max(s_rating_va, 1.0e-9)
-        q_tr_pu = q_var / max(s_rating_va, 1.0e-9)
-
-        p_scl_pu = rs_pu * (p_tr_pu * p_tr_pu + q_tr_pu * q_tr_pu) / max(v_pu * v_pu, 1.0e-9)
-        return max(0.0, p_scl_pu * s_rating_va)
-
-    # ----------------------------
-    # Main step
-    # ----------------------------
-
-    def step(self, t_s: float, dt_s: float, ctx: SimulationContext) -> StepResult:
-        base = ctx.buses[self.bus].base
-
-        mode = str(self.params.get("mode", "run")).lower()
-        connected = bool(self.params.get("connected", True))
-        running = bool(self.params.get("running", True))
-
-        p_min_pu, p_max_pu = self._p_limits_pu()
-        q_min_pu, q_max_pu = self._q_limits_pu()
-
-        if mode in ("off", "standby", "idle") or not running or not connected:
-            p_req_pu = 0.0
-            q_req_pu = 0.0
-        else:
-            p_req_pu = float(ctx.setpoints_pu.get(self.name, self.params.get("p_ref_pu", 0.0)))
-            p_req_pu = _clamp(p_req_pu, 0.0, p_max_pu)
-
-            # Optional minimum stable load.
-            # Disabled at zero request unless enforce_p_min_when_running = true.
-            enforce_min = bool(self.params.get("enforce_p_min_when_running", False))
-            if p_req_pu > 0.0 or enforce_min:
-                p_req_pu = max(p_req_pu, p_min_pu)
-
-            q_req_pu = _clamp(self._q_ref_pu(), q_min_pu, q_max_pu)
-
-        # Ramps.
-        rho_p = float(self.params.get("ramp_p_pu_per_s", 1.0e12))
-        rho_q = float(self.params.get("ramp_q_pu_per_s", 1.0e12))
-
-        dp_allow = max(0.0, rho_p) * dt_s
-        dq_allow = max(0.0, rho_q) * dt_s
-
-        p_cmd_pu = self.p_prev_pu + _clamp(p_req_pu - self.p_prev_pu, -dp_allow, +dp_allow)
-        q_cmd_pu = self.q_prev_pu + _clamp(q_req_pu - self.q_prev_pu, -dq_allow, +dq_allow)
-        q_cmd_pu = _clamp(q_cmd_pu, q_min_pu, q_max_pu)
-
-        # Static/apparent/current caps.
-        caps = self._power_caps_w(ctx, q_pu=q_cmd_pu)
-        p_cap_pu = max(0.0, base.p_to_pu(caps["p_cap_total_w"]))
-        p_out_pu = _clamp(p_cmd_pu, 0.0, min(p_max_pu, p_cap_pu))
-
-        self.p_prev_pu = p_out_pu
-        self.q_prev_pu = q_cmd_pu
-
-        # Electrical terminal values.
-        p_out_w = base.p_from_pu(p_out_pu)
-        q_var = base.p_from_pu(q_cmd_pu)
-
-        s_va = math.sqrt(max(0.0, p_out_w * p_out_w + q_var * q_var))
-        pf = p_out_w / max(s_va, 1.0e-9) if s_va > 1.0e-12 else 1.0
-
-        v_ll_v = self._port_voltage_v(ctx)
-        v_ll_pu = self._port_voltage_pu(ctx)
-        i_ac_a = self._current_a(p_w=p_out_w, q_var=q_var, v_ll_v=v_ll_v)
-
-        s_rating_va = self._s_rating_va(ctx)
-        load_pu_on_rating = p_out_w / max(s_rating_va, 1.0e-9)
-        apparent_load_pu_on_rating = s_va / max(s_rating_va, 1.0e-9)
-
-        # Generator electrical loss and internal generated power.
-        p_stator_loss_w = self._stator_loss_w(ctx, p_out_w=p_out_w, q_var=q_var)
-        p_fixed_loss_w = max(0.0, float(self.params.get("p_fixed_loss_w", 0.0))) if p_out_w > 0.0 else 0.0
-
-        p_loss_w = p_stator_loss_w + p_fixed_loss_w
-        p_internal_w = p_out_w + p_loss_w
-
-        eta_electrical = p_out_w / max(p_internal_w, 1.0e-9) if p_out_w > 1.0e-12 else 1.0
-
-        # Fuel consumption.
-        # Default basis follows common genset terminal-output SFOC curves.
-        fuel_basis = str(self.params.get("fuel_power_basis", "p_out")).lower()
-
-        if fuel_basis in ("p_internal", "internal", "mechanical"):
-            p_fuel_basis_w = p_internal_w
-        else:
-            p_fuel_basis_w = p_out_w
-
-        p_fuel_basis_kw = p_fuel_basis_w / 1000.0
-        load_for_sfoc = p_fuel_basis_w / max(s_rating_va, 1.0e-9)
-
-        sfoc_g_per_kwh = self._sfoc.sfoc_g_per_kwh(
-            load_pu=load_for_sfoc,
-            power_kw=p_fuel_basis_kw,
-        )
-
-        fuel_flow_kg_s = (sfoc_g_per_kwh * p_fuel_basis_kw) / (1000.0 * 3600.0)
-        fuel_flow_kg_h = fuel_flow_kg_s * 3600.0
-
-        co2_kg_per_kg_fuel = float(self.params.get("co2_kg_per_kg_fuel", 0.0))
-        co2_flow_kg_s = fuel_flow_kg_s * co2_kg_per_kg_fuel
-        co2_flow_kg_h = co2_flow_kg_s * 3600.0
-
-        self.fuel_kg += fuel_flow_kg_s * dt_s
-        self.co2_kg += co2_flow_kg_s * dt_s
-        self.energy_out_kwh += (p_out_w / 1000.0) * dt_s / 3600.0
-        self.energy_internal_kwh += (p_internal_w / 1000.0) * dt_s / 3600.0
-
-        # Functional frequency and voltage droop metrics only.
-        f_ref_hz = float(self.params.get("f_ref_hz", 50.0))
-        f_no_load_hz = float(self.params.get("f_no_load_hz", f_ref_hz))
-
-        speed_droop_percent = float(self.params.get("speed_droop_percent", 0.0))
-        p_rated_for_droop_w = float(self.params.get("p_rated_for_droop_w", s_rating_va))
-        p_droop_pu = p_out_w / max(p_rated_for_droop_w, 1.0e-9)
-
-        f_cmd_hz = f_no_load_hz - (speed_droop_percent / 100.0) * p_droop_pu * f_ref_hz
-        omega_cmd_rad_per_s = 2.0 * math.pi * f_cmd_hz
-
-        v_ref_pu = float(self.params.get("v_ref_pu", 1.0))
-        voltage_droop_percent = float(self.params.get("voltage_droop_percent", 0.0))
-        q_rated_for_droop_var = float(self.params.get("q_rated_for_droop_var", s_rating_va))
-        q_droop_pu = q_var / max(q_rated_for_droop_var, 1.0e-9)
-
-        v_cmd_pu = v_ref_pu - (voltage_droop_percent / 100.0) * q_droop_pu
-        v_cmd_v = v_cmd_pu * float(base.v_base_v)
-
-        # Flags.
-        i_tol_a = float(self.params.get("i_limit_hit_tol_a", 0.5))
-        i_ac_max_a = float(self.params.get("i_ac_max_a", 1.0e12))
-
-        current_limit_hit = (
-            i_ac_max_a < 1.0e11 and
-            i_ac_a >= i_ac_max_a - i_tol_a
-        )
-
-        s_tol_va = max(1.0, float(self.params.get("s_limit_hit_tol_va", 10.0)))
-        srating_limit_hit = s_va >= s_rating_va - s_tol_va
-
-        output_clipped = abs(p_out_pu - p_cmd_pu) > 1.0e-9
-
-        injections = [
-            BusInjection(bus=self.bus, p_w=+p_out_w),
-        ]
-
-        metrics = {
-            "mode_run": 1.0 if mode not in ("off", "standby", "idle") and running else 0.0,
-            "connected": 1.0 if connected else 0.0,
-            "running": 1.0 if running else 0.0,
-
-            "p_req_pu": p_req_pu,
-            "p_cmd_pu": p_cmd_pu,
-            "p_out_pu": p_out_pu,
-            "p_out_w": p_out_w,
-
-            "q_req_pu": q_req_pu,
-            "q_cmd_pu": q_cmd_pu,
-            "q_out_pu": q_cmd_pu,
-            "q_out_var": q_var,
-
-            "s_va": s_va,
-            "s_rating_va": s_rating_va,
-            "pf": pf,
-            "load_pu_on_rating": load_pu_on_rating,
-            "apparent_load_pu_on_rating": apparent_load_pu_on_rating,
-
-            "v_ll_v": v_ll_v,
-            "v_ll_pu": v_ll_pu,
-            "i_ac_a": i_ac_a,
-            "i_ac_max_a": i_ac_max_a,
-
-            "p_stator_loss_w": p_stator_loss_w,
-            "p_fixed_loss_w": p_fixed_loss_w,
-            "p_loss_w": p_loss_w,
-            "p_internal_w": p_internal_w,
-            "eta_electrical": eta_electrical,
-            "rs_pu": float(self.params.get("rs_pu", self.params.get("r_stator_pu", 0.0))),
-
-            "sfoc_g_per_kwh": sfoc_g_per_kwh,
-            "fuel_flow_kg_s": fuel_flow_kg_s,
-            "fuel_flow_kg_h": fuel_flow_kg_h,
+    def commit(
+        self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
+    ) -> dict[str, float]:
+        c = self.cfg
+        s, s_r = self.s_base(ctx), self.s_rating(ctx)
+        bus = self.bus_of(ctx, "ac")
+        d, q_out = -flows["ac"].p_w, -flows["ac"].q_var
+        stator, fixed = self.losses_w(ctx, d, q_out)
+        p_int = d + stator + fixed
+        x = p_int if c.fuel_power_basis == "p_internal" else d
+        sfoc = self._sfoc.sfoc_g_per_kwh(x / max(s_r, 1.0e-9), x / 1000.0)
+        fuel_flow = sfoc * (x / 1000.0) / 3.6e6
+        co2_flow = fuel_flow * c.co2_kg_per_kg_fuel
+        self.fuel_kg += fuel_flow * dt_s
+        self.co2_kg += co2_flow * dt_s
+        self.energy_out_kwh += d / 1000.0 * dt_s / 3600.0
+        self.energy_internal_kwh += p_int / 1000.0 * dt_s / 3600.0
+        s_va = math.hypot(d, q_out)
+        i_a = bus.current_a(flows["ac"])
+        f_nl = c.f_no_load_hz if c.f_no_load_hz is not None else c.f_ref_hz
+        p_r = c.p_rated_for_droop_w if c.p_rated_for_droop_w is not None else s_r
+        q_r = c.q_rated_for_droop_var if c.q_rated_for_droop_var is not None else s_r
+        extra = {
+            "P_stator_W": stator,
+            "P_fixed_W": fixed,
+            "S_VA": s_va,
+            "I_ac_A": i_a,
+            "pf": d / s_va if s_va > 1.0e-12 else 1.0,
+            "load_pu_on_rating": d / s_r,
+            "sfoc_g_per_kwh": sfoc,
+            "fuel_flow_kg_s": fuel_flow,
             "fuel_kg": self.fuel_kg,
-
-            "co2_flow_kg_s": co2_flow_kg_s,
-            "co2_flow_kg_h": co2_flow_kg_h,
+            "co2_flow_kg_s": co2_flow,
             "co2_kg": self.co2_kg,
-
             "energy_out_kwh": self.energy_out_kwh,
             "energy_internal_kwh": self.energy_internal_kwh,
-
-            "f_cmd_hz": f_cmd_hz,
-            "omega_cmd_rad_per_s": omega_cmd_rad_per_s,
-            "speed_droop_percent": speed_droop_percent,
-
-            "v_cmd_pu": v_cmd_pu,
-            "v_cmd_v": v_cmd_v,
-            "voltage_droop_percent": voltage_droop_percent,
-
-            "p_static_cap_w": caps["p_static_cap_w"],
-            "p_cap_srating_w": caps["p_cap_srating_w"],
-            "p_cap_current_w": caps["p_cap_current_w"],
-            "p_cap_total_w": caps["p_cap_total_w"],
-            "p_cap_pu": p_cap_pu,
-
-            "current_limit_hit": 1.0 if current_limit_hit else 0.0,
-            "srating_limit_hit": 1.0 if srating_limit_hit else 0.0,
-            "output_clipped": 1.0 if output_clipped else 0.0,
-
-            "ramp_p_limit_hit": 1.0 if abs(p_req_pu - p_cmd_pu) > 1.0e-12 else 0.0,
-            "ramp_q_limit_hit": 1.0 if abs(q_req_pu - q_cmd_pu) > 1.0e-12 else 0.0,
+            "f_cmd_hz": f_nl - c.speed_droop_percent / 100.0 * d / p_r * c.f_ref_hz,
+            "v_cmd_pu": self.v_ref_pu - c.voltage_droop_percent / 100.0 * q_out / q_r,
+            "p_cap_pu": self.cap_w(ctx, abs(q_out)) / s,
+            "flag_current_limit": float(c.i_ac_max_a < 1.0e11
+                                        and i_a >= c.i_ac_max_a - c.i_limit_hit_tol_a),
+            "flag_srating_limit": float(s_va >= s_r - max(1.0, c.s_limit_hit_tol_va)),
         }
-
-        return StepResult(injections=injections, metrics=metrics)
+        self.p_prev_pu = d / s
+        self.q_prev_pu = q_out / s
+        return self.finish_metrics(ctx, flows, extra)

@@ -36,12 +36,36 @@ All notable changes to this project are documented in this file. The format foll
   topology check (`config/build.py`) (`docs/modules/scenario_schema.md`).
 - Scenario overlays (`config/overlay.py`): `extends` chains with deep merge; units, buses and
   ties merged by name and removed with `remove: true`.
-- v0.1 migration rules and tool (`config/migrate_v01.py`, `tools/migrate_v01.py`); the per-type
-  table follows with the ported unit types.
+- v0.1 migration rules and tool (`config/migrate_v01.py`, `tools/migrate_v01.py`) with the
+  per-type table of all plant units.
+- Plant units on the v1 contract with strict `Params` models and module pages
+  (`docs/modules/<unit>.md`): `ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`,
+  `DcDcConverter` (efficiency axis selectable by port and quantity), `AFEMvacMvdcConverter`,
+  `DABMvdcLvdcConverter`, `LvdcLvacInverter`, `AcTransformer` (passive), `ACGeneratorSet`,
+  `BatteryPack`, `FuelCell`, `FcLvdcConv`; strict efficiency and SFOC curve specs; bus-following
+  ports (kind from the bus). Contract test suite over the registry and golden tests against the
+  v0.1 classes. Not yet used by the scenario runtime.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to
   `plant/{producers,converters,consumers,storage}`; the battery pack is an energy storage device.
+- The v0.1 plant classes moved to `mcpowersimpy.legacy.plant` (used by the v0.1 engine until it
+  is removed); `plant/` holds the v1 units.
+- `DispatchablePowerSource` is renamed `PowerSource`; `DCLinkConverter` and
+  `BidirDCLinkConverter` are merged into `DcDcConverter` (`p_reverse_max_pu: 0` for the former).
+- Behaviour changes of the v1 units relative to the v0.1 classes (results may differ):
+  - `BatteryPack`: the terminal voltage uses the polarization voltage at the start of the step,
+    so the delivered power equals the dispatched power (v0.1 used the updated value and left an
+    ESS bus residual of i times the polarization change). P_int = OCV i - P_C with P_C the power
+    into the RC capacitor, so P_loss = r0 i^2 + v_p^2 / r_p; P_C is logged as `P_cap_W` and
+    OCV i as `P_ocv_W`.
+  - `FuelCell`: the stack current follows exactly from the port power (v0.1 used
+    P_ref / v_fc(i_prev)); a negative balance-of-plant fit is clipped at 0.
+  - `DABMvdcLvdcConverter`: the v0.1 LV voltage PI mode is replaced by mode `Vdc`; at L1 the bus
+    is held at its setpoint, so the PI error was always zero.
+  - `ACGeneratorSet`: without `enforce_p_min_when_running`, `p_min_pu` no longer raises non-zero
+    requests below p_min to p_min (a dead band that a per-step power window cannot express).
+  - `AcTransformer` (passive): current limits are reported as violations and not enforced.
 - Scenarios reorganised into `scenarios/generic/{units,subsystems,systems}`; `meta.name` equals
   the file name.
 - Generic scenario plant parameters: 1000 kVA dry-type transformer losses from EU Regulation
@@ -52,6 +76,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Removed
 - Project-specific data and scenarios (now kept outside the repository).
+- `ConstantPowerSource` (unregistered, could not run); `PowerSource` in mode `P` covers it.
 - Duplicate and superseded scenario variants.
 
 ### Fixed
