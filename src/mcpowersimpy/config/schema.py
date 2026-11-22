@@ -79,6 +79,9 @@ class Runtime(Strict):
     steps: PosInt
     seed: int = 1
     fidelity: Literal["L1"] = "L1"
+    # steady_state: step 0 is solved without ramp limits, so units start at the operating point
+    # of the first step (D4.2 initialization); "none" (default) starts from the initial states.
+    initialization: Literal["none", "steady_state"] = "none"
     solver: SolverSpec = Field(default_factory=SolverSpec)
 
     @property
@@ -342,6 +345,13 @@ class Scenario(Strict):
                     errors.append(f"{where}: reactive reference needs an AC port")
 
         if self.supervisor is not None:
+            from mcpowersimpy.control.supervisor_factory import SUPERVISORS
+
+            if self.supervisor.type not in SUPERVISORS:
+                errors.append(
+                    f"unknown supervisor type '{self.supervisor.type}' "
+                    f"(known: {sorted(SUPERVISORS)})"
+                )
             for role, name in self.supervisor.units.items():
                 if name not in units:
                     errors.append(f"supervisor unit role '{role}': unknown unit '{name}'")

@@ -260,12 +260,15 @@ def test_timeline_events_parse_and_cross_check() -> None:
 
 def test_supervisor_references() -> None:
     doc = base_doc()
-    doc["supervisor"] = {"type": "X", "units": {"dab": "conv"}, "bus_roles": {"lvdc": "LV"}}
+    doc["supervisor"] = {"type": "RuleBasedPmsEems", "units": {"dab": "conv"},
+                         "bus_roles": {"lvdc": "LV"}}
     assert validate(doc).supervisor.every_n_steps == 1
     doc["supervisor"]["units"]["battery"] = "nope"
     doc["supervisor"]["bus_roles"]["lvac"] = "NOPE"
     rejects(doc, "unknown unit 'nope'")
     rejects(doc, "unknown bus 'NOPE'")
+    doc["supervisor"] = {"type": "X"}
+    rejects(doc, "unknown supervisor type 'X'")
 
 
 def test_logging_spec() -> None:

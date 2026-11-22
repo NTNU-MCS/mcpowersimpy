@@ -68,10 +68,26 @@ warm-started from the previous step. The Jacobian is reused while the topology k
 and the step reduces the residual by at least one half; otherwise it is rebuilt. Convergence:
 max_I |r_I| / S_base <= 1e-9 pu.
 
-## Saturation: shedding, curtailment, unserved power
+## Saturation: routing, shedding, curtailment, unserved power
 
 D4.2 Sec. 2.2.1 requires a controlled shortfall variable and load shedding with explicit
 priorities.
+
+Routing comes first. If island I has a deficit and balancing units of other islands draw power
+from I (their non-regulated port is on a bus of I, delivery D_u > 0), their delivery limits are
+set to f * D_u with one factor f in [0, 1], found with the Illinois method on the excess of I.
+The other balancing units of their islands take over in priority order. A surplus is treated in
+the same way for units that feed power into I (D_u < 0, limit f * D_u from below). If f = 0
+leaves an excess in I, the feeders deliver nothing and shedding follows.
+
+Example (`tests/integration/test_engine.py`, generic `subsystems/bess_split`): an LVDC bus with
+the balancing set (DC link from MVDC, priority 1; BESS converter, priority 2) and a 200 kW load;
+the MVDC source delivers at most 40 kW. Without routing, the DC link would take 50 kW (its own
+limit) and MVDC a deficit of 50 / 0.98 - 40 = 11.0 kW. With routing, the DC link delivers
+0.98 * 40 = 39.2 kW and the BESS converter 160.8 kW; no power is unserved. The v0.1 dispatcher
+left this deficit as an MVDC residual.
+
+Shedding and curtailment:
 
 - Deficit of island I: x_I > X_max,I (sum of the set's delivery limits).
   Candidates: followers with `shed_priority` >= 1 that consume and are attached to I or to an
@@ -82,6 +98,9 @@ priorities.
   If f = 0 is not enough, the whole group is shed and the next group follows.
 - Remaining deficit is unserved power, remaining surplus is curtailed power, both booked at the
   root bus (`IslandResult.unserved_w`, `curtailed_w`).
+
+Commanded limits of a supervisor (`Unit.set_limit`) enter through `Unit.limited_capability`
+before the solution (`docs/modules/unit_contract.md`).
 
 ## Results (`Solution`)
 
@@ -99,7 +118,8 @@ from `check_port_flows`; Newton iterations and convergence.
 transformer and rectifier, ties open, closed, switched mid-run and in a ring, parallel converters,
 circulation loop, reverse flow into storage, droop, reactive sharing, shedding including
 downstream shedding through a converter, unserved power, curtailment, units outside RUN,
-validation errors, multi-step warm start). Each case checks convergence, bus residual < 1e-6 pu,
+validation errors, multi-step warm start) and `tests/integration/test_engine.py` (routing of a
+deficit and of a surplus). Each case checks convergence, bus residual < 1e-6 pu,
 loss closure per unit and a hand calculation. `tests/unit/test_sharing.py` covers the sharing
 rules.
 

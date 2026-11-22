@@ -129,9 +129,9 @@ class DABMvdcLvdcConverter(EtaTwoPortBase):
     def window_pu(self, ctx: StepContext) -> tuple[float, float]:
         c = self.cfg
         g = self._gain(ctx)
-        d_lo, d_hi = ramp_window(self.delta_prev_rad, c.ramp_delta_rad_per_s, ctx.dt_s)
+        d_lo, d_hi = ramp_window(self.delta_prev_rad, c.ramp_delta_rad_per_s, ctx.ramp_dt_s)
         d_lo, d_hi = max(d_lo, -c.delta_max_rad), min(d_hi, c.delta_max_rad)
-        p_lo_r, p_hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.dt_s)
+        p_lo_r, p_hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.ramp_dt_s)
         hi = min(c.p_max_pu, self.forward_cap_pu(ctx), p_hi_r, g * phi(d_hi))
         lo = max(c.p_min_pu, -self.reverse_cap_pu(ctx), p_lo_r, g * phi(d_lo))
         return min(lo, hi), hi

@@ -66,6 +66,12 @@ the active-power balance. It enters the port limits:
 i_max. Ramp limits, SoC and C-rate envelopes enter through these ranges. `violations()` lists the
 limits a flow exceeds.
 
+Commanded limits: a supervisor may restrict the active-power range of a port for the present
+step (`set_limit(port, p_min_w, p_max_w)`, cleared by the engine before the next supervisor run).
+The solver uses `limited_capability(ctx)`, the capability intersected with the commanded window;
+if the window lies outside the physical range, the range collapses to the nearest physical bound
+(`PortCapability.restrict`). Commands never change unit parameters.
+
 Hand check (test `test_ac_current_and_apparent_power_hand_calculation`): P = 300 kW,
 Q = 400 kvar at 690 V gives S = 500 kVA and I = 500e3 / (sqrt(3) 690) = 418.37 A.
 
@@ -111,6 +117,7 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 | Method | Purpose |
 |---|---|
 | `capability(ctx)` | admissible region of every port for this step |
+| `set_limit()`, `clear_limits()`, `limited_capability(ctx)` | commanded active-power windows |
 | `transfer(ctx, port, flow)` | flows at all ports given the flow at one port, through the loss model; pure |
 | `commit(ctx, flows, dt)` | advance internal states (SoC, fuel, ramps) and return SI metrics |
 | `channels()` | metric names declared before the run |
@@ -155,8 +162,8 @@ configured otherwise. Interlocks at transitions and start/stop sequences are pla
 
 ## Tests
 
-`tests/unit/test_contract.py`, `tests/unit/test_lifecycle.py`; ideal test units in
-`tests/ideal_units.py`.
+`tests/unit/test_contract.py`, `tests/unit/test_lifecycle.py`, `tests/unit/test_commands.py`;
+ideal test units in `tests/ideal_units.py`.
 
 ## References
 

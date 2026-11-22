@@ -47,7 +47,7 @@ from mcpowersimpy.core.contract import (
 )
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.core.resources import register_provenance
-from mcpowersimpy.plant.common import PlantUnit, clamp
+from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_span
 
 
 class OcvCsv(BaseModel):
@@ -139,8 +139,9 @@ class BatteryPack(PlantUnit):
         return (min(c.i_discharge_max_a, c.c_discharge_max * q_ah),
                 min(c.i_charge_max_a, c.c_charge_max * q_ah))
 
-    def window_w(self, ctx: StepContext) -> tuple[float, float]:
-        """Admissible battery power p_b (discharge positive) for this step."""
+    def power_range_w(self, ctx: StepContext) -> tuple[float, float]:
+        """Battery power range p_b from the power, SoC and current limits, without the current
+        ramp (v0.1 ``available_p_range_pu``; used by supervisors)."""
         c = self.cfg
         s = self.bus_of(ctx, "dc").base.s_base_va
         pmin, pmax = c.p_min_pu * s, c.p_max_pu * s
@@ -151,7 +152,14 @@ class BatteryPack(PlantUnit):
         i_dis, i_chg = self.current_limits()
         pmax = min(pmax, max(0.0, self.power_of_current(i_dis)))
         pmin = max(pmin, min(0.0, self.power_of_current(-i_chg)))
-        d = c.di_max_a_per_s * ctx.dt_s
+        return pmin, pmax
+
+    def window_w(self, ctx: StepContext) -> tuple[float, float]:
+        """Admissible battery power p_b (discharge positive) for this step."""
+        c = self.cfg
+        pmin, pmax = self.power_range_w(ctx)
+        i_dis, i_chg = self.current_limits()
+        d = ramp_span(c.di_max_a_per_s, ctx.ramp_dt_s)
         i_lo = max(-i_chg, self.i_prev - d)
         i_hi = min(i_dis, self.i_prev + d)
         if i_lo <= i_hi:
@@ -188,7 +196,7 @@ class BatteryPack(PlantUnit):
         i_dis, i_chg = self.current_limits()
         tol = c.i_limit_hit_tol_a
         q_ah = max(self.soh, 1e-6) * c.q_nom_ah
-        d = c.di_max_a_per_s * dt_s
+        d = ramp_span(c.di_max_a_per_s, ctx.ramp_dt_s)
         extra = {
             "V_ocv_V": ocv,
             "V_b_V": ocv - c.r0_ohm * i - vp0,

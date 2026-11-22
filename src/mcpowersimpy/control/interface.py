@@ -1,0 +1,192 @@
+"""Supervisor interface of the v1 engine (WP1 decision D5).
+
+A supervisor (PMS/EEMS) runs every ``every_n_steps`` plant steps, before the network balance. It
+reads the plant through a ``SupervisorView`` and acts only through commands:
+
+- ``limit_output(unit, p_max_pu)``: cap the power a converter delivers at its output port
+  (regulated port), p_max_pu on the S_base of that port's bus;
+- ``follow_output(unit, p_pu)``: make the unit a ``P``-mode follower delivering p_pu at its output
+  port (p_pu < 0 reverses the flow); the island of that port is then balanced by the other units
+  of its balancing set;
+- ``follow(unit, p_w)``: ``P``-mode follower with the port-power reference p_w at ``ref_port``.
+
+Commands hold until the next supervisor run; the engine then restores the configured modes,
+references and limits before the supervisor acts again. Unit parameters are never changed.
+
+Units and buses are addressed by role: ``units`` maps a role (for example ``dab``) to a unit
+name and ``bus_roles`` maps a role (for example ``lvdc``) to a bus name, both from the scenario.
+No bus or unit name is fixed in the supervisor code.
+
+Supervisory estimates (read-only):
+
+    demand_w(bus) = sum of the load references at the bus, clipped at 0 (v0.1 base demand)
+    eta_at(unit, p_pu) = efficiency of a two-port at |p_pu| on its efficiency axis
+    battery_range_w(battery) = (p_min, p_max) of the battery power from its power, SoC and
+                               current limits, without the current ramp
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import Any
+
+from mcpowersimpy.core.contract import Category, Mode, PortFlow, StepContext, Unit
+from mcpowersimpy.core.network import Network
+
+
+@dataclass
+class Commands:
+    """Commands of one supervisor run: references and limits per unit."""
+
+    references: dict[str, PortFlow] = field(default_factory=dict)
+    limits: dict[str, list[tuple[str, float, float]]] = field(default_factory=dict)
+
+    def follow(self, unit: Unit, p_w: float, q_var: float = 0.0) -> None:
+        if not (math.isfinite(p_w) and math.isfinite(q_var)):
+            raise ValueError(f"unit '{unit.name}': non-finite reference command")
+        if Mode.P not in unit.modes:
+            raise ValueError(f"unit '{unit.name}' has no mode P for a reference command")
+        self.references[unit.name] = PortFlow(float(p_w), float(q_var))
+
+    def limit(
+        self, unit: Unit, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf
+    ) -> None:
+        unit.port_spec(port)
+        self.limits.setdefault(unit.name, []).append((port, float(p_min_w), float(p_max_w)))
+
+    def __bool__(self) -> bool:
+        return bool(self.references or self.limits)
+
+
+class SupervisorView:
+    """Read access to the plant for one supervisor run, plus the command methods."""
+
+    def __init__(
+        self,
+        network: Network,
+        ctx: StepContext,
+        unit_roles: Mapping[str, str],
+        bus_roles: Mapping[str, str],
+        commands: Commands,
+    ) -> None:
+        self.net = network
+        self.ctx = ctx
+        self.t_s = ctx.t_s
+        self.dt_s = ctx.dt_s
+        self.unit_roles = dict(unit_roles)
+        self.bus_roles = dict(bus_roles)
+        self.commands = commands
+        demand: dict[str, float] = {b: 0.0 for b in network.buses}
+        for u in network.units.values():
+            if u.category is not Category.CONSUMER or not u.is_running:
+                continue
+            if u.mode in (Mode.OFF, Mode.STANDBY):
+                continue
+            port = u.ref_port()
+            demand[u.port_buses[port]] += u.reference(ctx).p_w
+        self.demand_w_by_bus = {b: max(0.0, p) for b, p in demand.items()}
+
+    # -- lookup ------------------------------------------------------------------------------
+
+    def unit(self, role: str, default: str | None = None) -> Unit | None:
+        """Unit of a role (``units`` mapping), else the unit named ``default``, else None."""
+        name = self.unit_roles.get(role, default)
+        return self.net.units.get(name) if name is not None else None
+
+    def bus(self, role: str) -> str | None:
+        return self.bus_roles.get(role)
+
+    def demand_w(self, bus: str | None) -> float:
+        return self.demand_w_by_bus.get(bus, 0.0) if bus is not None else 0.0
+
+    def s_base(self, bus: str) -> float:
+        return self.net.buses[bus].base.s_base_va
+
+    @staticmethod
+    def output_port(unit: Unit) -> str:
+        return unit.regulated_port()
+
+    @staticmethod
+    def input_port(unit: Unit) -> str:
+        out = unit.regulated_port()
+        others = [p.name for p in unit.ports if p.name != out]
+        if len(others) != 1:
+            raise ValueError(f"unit '{unit.name}' is not a two-port")
+        return others[0]
+
+    def output_bus(self, unit: Unit) -> str:
+        return unit.port_buses[self.output_port(unit)]
+
+    def input_bus(self, unit: Unit) -> str:
+        return unit.port_buses[self.input_port(unit)]
+
+    # -- supervisory estimates ---------------------------------------------------------------
+
+    @staticmethod
+    def p_max_pu(unit: Unit, default: float = 1.0) -> float:
+        """Configured static output limit (parameter ``p_max_pu``)."""
+        v = unit.params.get("p_max_pu", default)
+        return float(default if v is None else v)
+
+    def eta_at(self, unit: Unit | None, p_pu: float) -> float:
+        """Efficiency of a two-port at |p_pu| (per unit on its efficiency-axis bus)."""
+        if unit is None:
+            return 1.0
+        eta_axis = getattr(unit, "eta_axis", None)
+        if eta_axis is None:
+            return 1.0
+        s = unit.port_buses[unit.axis_port]  # type: ignore[attr-defined]
+        eta = float(eta_axis(self.ctx, abs(p_pu) * self.s_base(s)))
+        return max(1.0e-6, min(eta, 1.0))
+
+    def battery_range_w(self, battery: Unit) -> tuple[float, float]:
+        rng = getattr(battery, "power_range_w", None)
+        if rng is None:
+            cap = battery.capability(self.ctx)[battery.regulated_port()]
+            return -cap.p_max_w, -cap.p_min_w
+        return rng(self.ctx)
+
+    def battery_discharge_w(self, battery: Unit) -> float:
+        return max(0.0, self.battery_range_w(battery)[1])
+
+    def battery_charge_w(self, battery: Unit) -> float:
+        return max(0.0, -self.battery_range_w(battery)[0])
+
+    @staticmethod
+    def soc(battery: Unit | None, default: float = 1.0) -> float:
+        return float(getattr(battery, "soc", default)) if battery is not None else default
+
+    def reverse_cap_pu(self, unit: Unit) -> float:
+        """Reverse-flow output magnitude limit of a converter (per unit on its output bus)."""
+        fn = getattr(unit, "reverse_cap_pu", None)
+        if fn is not None:
+            return max(0.0, float(fn(self.ctx)))
+        cap = unit.capability(self.ctx)[self.output_port(unit)]
+        return max(0.0, cap.p_max_w) / self.s_base(self.output_bus(unit))
+
+    # -- commands ----------------------------------------------------------------------------
+
+    def limit_output(self, unit: Unit, p_max_pu: float) -> None:
+        """Cap the delivered output power at p_max_pu * S_base (forward direction)."""
+        s = self.s_base(self.output_bus(unit))
+        self.commands.limit(unit, self.output_port(unit), p_min_w=-max(0.0, p_max_pu) * s)
+
+    def follow_output(self, unit: Unit, p_pu: float) -> None:
+        """P-mode reference: deliver p_pu at the output port (p_pu < 0: draw from that bus)."""
+        if unit.ref_port() != self.output_port(unit):
+            raise ValueError(f"unit '{unit.name}': reference port is not the output port")
+        self.commands.follow(unit, -p_pu * self.s_base(self.output_bus(unit)))
+
+    def follow(self, unit: Unit, p_w: float) -> None:
+        self.commands.follow(unit, p_w)
+
+
+def merged_config(spec: Any) -> dict[str, Any]:
+    """Supervisor settings as one dict: ``config`` plus ``type`` and ``units``."""
+    cfg = dict(spec.config)
+    cfg["type"] = spec.type
+    cfg["units"] = dict(spec.units)
+    cfg.setdefault("enabled", True)
+    return cfg

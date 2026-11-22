@@ -22,6 +22,14 @@ Solution. Newton on r(x, y) = 0 with a finite-difference Jacobian, warm-started 
 previous step; the Jacobian is reused while the topology is unchanged and the step contracts.
 Convergence: max_I |r_I| / S_base <= tol_pu.
 
+Routing. While an island I has a deficit (surplus) beyond the limits of its balancing set, the
+balancing units of other islands that draw power from I (feed power into I) are reduced first:
+their delivery limits become f * D_u with one factor f in [0, 1], found by the Illinois method
+on the excess of I. The other balancing units of their islands take over in priority order
+(for example the storage path of an LVDC bus when the DC link from a saturated MVDC bus is
+reduced). If even f = 0 leaves an excess in I, the feeders deliver nothing and the excess of I
+is handled below.
+
 Saturation. While an island has a deficit (surplus), followers with ``shed_priority`` >= 1
 (``curtail_priority`` >= 1) attached to the island or downstream of it are reduced, highest
 priority first. A priority group shares one factor f in [0, 1], found by the Illinois method on
@@ -183,7 +191,7 @@ class _Problem:
         self.ctx = ctx
         self.roles = {u.name: role(u) for u in net.units.values()}
         self.caps: dict[str, dict[str, PortCapability]] = {
-            u.name: u.capability(ctx)
+            u.name: u.limited_capability(ctx)
             for u in net.units.values()
             if self.roles[u.name] != "off"
         }
@@ -310,11 +318,12 @@ class BalanceSolver:
         self._z_prev: dict[tuple[str, str], float] = {}
         self._jac: tuple[tuple, np.ndarray] | None = None
 
-    def solve(self, t_s: float, dt_s: float) -> Solution:
+    def solve(self, t_s: float, dt_s: float, ramp_free: bool = False) -> Solution:
+        """Balance at t_s; ``ramp_free`` lifts the ramp limits (steady-state initialization)."""
         s = self.settings
         topo = self.net.topology()
         self.net.apply_bus_voltages(topo)
-        ctx = StepContext(t_s, dt_s, self.net.buses)
+        ctx = StepContext(t_s, dt_s, self.net.buses, ramp_free)
         prob = _Problem(self.net, topo, ctx)
         z0 = np.array([self._z_prev.get(v, 0.0) for v in prob.vars], dtype=float)
 
@@ -323,11 +332,21 @@ class BalanceSolver:
         total_iters = iters
         direction_of: dict[str, str] = {}
         exhausted: set[tuple[str, str]] = set()
+        routed: set[tuple[str, str]] = set()
         for _ in range(s.max_shed_rounds):
             pick = self._worst_excess(prob, ev, exhausted)
             if pick is None:
                 break
             isl, direction = pick
+            if (isl.name, direction) not in routed:
+                routed.add((isl.name, direction))
+                feeders = self._feeders(prob, ev, isl, direction)
+                if feeders:
+                    z, ev, n_it, conv = self._reduce_feeders(
+                        prob, isl, direction, feeders, ev, scales, z
+                    )
+                    total_iters += n_it
+                    continue
             group = self._candidates(prob, isl, direction, scales)
             if not group:
                 exhausted.add((isl.name, direction))
@@ -415,6 +434,81 @@ class BalanceSolver:
                 if e > self.settings.slack_tol_pu and (best is None or e > best[0]):
                     best = (e, isl, direction)
         return None if best is None else (best[1], best[2])
+
+    def _feeders(
+        self, prob: _Problem, ev: _Eval, isl: Island, direction: str
+    ) -> list[tuple[Unit, float]]:
+        """Balancing units of other islands that draw from ``isl`` (deficit) or feed into it
+        (surplus), with their present delivery D."""
+        out: list[tuple[Unit, float]] = []
+        buses = set(isl.buses)
+        for other in prob.topo.islands:
+            if other.name == isl.name:
+                continue
+            for u in other.balancing:
+                reg = u.regulated_port()
+                if not any(u.port_buses[p.name] in buses for p in u.ports if p.name != reg):
+                    continue
+                d = ev.d.get(u.name, 0.0)
+                eps = 1.0e-9 * prob.base[prob.ip[other.name]]
+                if (direction == "shed" and d > eps) or (direction == "curtail" and d < -eps):
+                    out.append((u, d))
+        return out
+
+    def _reduce_feeders(
+        self,
+        prob: _Problem,
+        isl: Island,
+        direction: str,
+        feeders: list[tuple[Unit, float]],
+        ev: _Eval,
+        scales: dict[str, float],
+        z: np.ndarray,
+    ) -> tuple[np.ndarray, _Eval, int, bool]:
+        """Reduce the delivery of the feeders by one factor f in [0, 1] (Illinois method) until
+        the excess of ``isl`` vanishes; their islands' other balancing units take over."""
+        s = self.settings
+        orig = {u.name: prob.lim[u.name] for u, _ in feeders}
+        tol_w = 0.1 * s.slack_tol_pu * prob.base[prob.ip[isl.name]]
+        foll = prob.follower_flows(scales)
+        iters = 0
+
+        def run(f: float) -> tuple[float, np.ndarray, _Eval, bool]:
+            nonlocal iters
+            for u, d0 in feeders:
+                lo, hi = orig[u.name]
+                if direction == "shed":
+                    prob.lim[u.name] = (lo, max(lo, min(hi, f * d0)))
+                else:
+                    prob.lim[u.name] = (min(hi, max(lo, f * d0)), hi)
+            zf, evf, it, conv = self._newton(prob, foll, z)
+            iters += it
+            return self._excess(prob, evf, isl, direction), zf, evf, conv
+
+        e0, z0, ev0, conv0 = run(0.0)
+        if e0 >= -tol_w:
+            return z0, ev0, iters, conv0
+        e1, z1, ev1, conv1 = run(1.0)
+        a, ea, b, eb = 0.0, e0, 1.0, e1
+        best = (z1, ev1, conv1)
+        side = 0
+        for _ in range(s.max_shed_iter):
+            f = (a * eb - b * ea) / (eb - ea)
+            ef, zf, evf, convf = run(f)
+            best = (zf, evf, convf)
+            if abs(ef) <= tol_w:
+                break
+            if ef > 0.0:
+                b, eb = f, ef
+                if side == -1:
+                    ea *= 0.5
+                side = -1
+            else:
+                a, ea = f, ef
+                if side == 1:
+                    eb *= 0.5
+                side = 1
+        return best[0], best[1], iters, best[2]
 
     def _candidates(
         self, prob: _Problem, isl: Island, direction: str, scales: dict[str, float]

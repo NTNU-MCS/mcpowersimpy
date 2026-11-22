@@ -42,7 +42,7 @@ from mcpowersimpy.core.contract import (
 )
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.core.resources import register_provenance
-from mcpowersimpy.plant.common import PlantUnit, clamp, solve_increasing
+from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_span, solve_increasing
 
 
 class CsvRef(BaseModel):
@@ -132,7 +132,7 @@ class FuelCell(PlantUnit):
         return max(0.0, self.v_fc(i) * i - self.p_bop(i))
 
     def current_window(self, dt_s: float) -> tuple[float, float]:
-        d = self.cfg.di_max_a_per_s * dt_s
+        d = ramp_span(self.cfg.di_max_a_per_s, dt_s)
         return max(0.0, self.i_fc - d), min(self.cfg.i_max_a, self.i_fc + d)
 
     def current_of_net_power(self, p_net: float, dt_s: float) -> float:
@@ -148,7 +148,7 @@ class FuelCell(PlantUnit):
     # -- contract ------------------------------------------------------------------------------
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
-        lo_i, hi_i = self.current_window(ctx.dt_s)
+        lo_i, hi_i = self.current_window(ctx.ramp_dt_s)
         hi = min(self.p_net(max(hi_i, lo_i)), self.cfg.p_rated_w)
         lo = min(self.p_net(lo_i), hi)
         return {"dc": PortCapability(-hi, -lo)}
@@ -159,7 +159,7 @@ class FuelCell(PlantUnit):
     def internal_power_w(
         self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
     ) -> float:
-        dt = ctx.dt_s if ctx is not None else 0.0
+        dt = ctx.ramp_dt_s if ctx is not None else 0.0
         i = self.current_of_net_power(-flows["dc"].p_w, dt)
         return self.v_fc(i) * i
 
@@ -168,7 +168,7 @@ class FuelCell(PlantUnit):
     ) -> dict[str, float]:
         ports_before = port_metrics(self, flows, ctx)
         p_net = -flows["dc"].p_w
-        i = self.current_of_net_power(p_net, dt_s)
+        i = self.current_of_net_power(p_net, ctx.ramp_dt_s)
         v = self.v_fc(i)
         load = clamp(p_net / self.cfg.p_max_w, 0.0, 1.0)
         t_life = float(np.interp(load, self._life_load, self._life_h))

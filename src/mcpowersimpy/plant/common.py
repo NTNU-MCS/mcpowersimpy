@@ -36,9 +36,16 @@ def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
+def ramp_span(rate_per_s: float, dt_s: float) -> float:
+    """Change reachable within ``dt_s`` at a ramp rate (rate < 0 as 0; infinite if dt_s is)."""
+    if math.isinf(dt_s):
+        return math.inf
+    return max(0.0, rate_per_s) * dt_s
+
+
 def ramp_window(prev: float, rate_per_s: float, dt_s: float) -> tuple[float, float]:
     """Values reachable from ``prev`` within one step at a ramp rate (rate < 0 treated as 0)."""
-    d = max(0.0, rate_per_s) * dt_s
+    d = ramp_span(rate_per_s, dt_s)
     return prev - d, prev + d
 
 

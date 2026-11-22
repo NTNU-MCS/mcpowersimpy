@@ -1,6 +1,7 @@
 """Regression: DeWaTra 2026 paper cases C1 to C3 (local case pack; skipped when absent).
 
-Two references:
+The v1 scenario files are the migration of the v0.1 paper inputs (kept under
+``scenarios/STEESMAT/legacy_v01``). Two references:
 1. Full-precision v0.1 KPIs (reference/dewatra_paper_v0_1.json, 0.1 % tolerance).
 2. The published values of the paper, Table 3 (rounded to one decimal; checked to rounding).
 
@@ -13,11 +14,22 @@ from __future__ import annotations
 import json
 
 import pytest
-from _kpis import CASE_SETS, REFERENCE_DIR, REPO_ROOT, compute_kpis, kpi_mismatches
+import yaml
+from _kpis import (
+    CASE_SETS,
+    REFERENCE_DIR,
+    REPO_ROOT,
+    compute_kpis,
+    kpi_mismatches,
+    legacy_path,
+    migrated_document,
+)
 from helpers import run_clean_problems, run_in_memory
 
 REF_FILE, CASES = CASE_SETS["dewatra_paper"]
-PACK_PRESENT = all((REPO_ROOT / p).is_file() for p in CASES.values())
+PACK_PRESENT = all(
+    (REPO_ROOT / p).is_file() and (REPO_ROOT / legacy_path(p)).is_file() for p in CASES.values()
+)
 
 pytestmark = [
     pytest.mark.slow,
@@ -40,7 +52,11 @@ PAPER_TABLE_3 = {
 
 @pytest.mark.parametrize("case_id", sorted(CASES))
 def test_dewatra_paper_kpis(case_id: str) -> None:
-    scenario, outputs = run_in_memory(REPO_ROOT / CASES[case_id])
+    path = REPO_ROOT / CASES[case_id]
+    assert yaml.safe_load(path.read_text(encoding="utf-8")) == migrated_document(
+        REPO_ROOT / legacy_path(CASES[case_id])
+    )
+    scenario, outputs = run_in_memory(path)
     assert run_clean_problems(outputs) == []
     kpis = compute_kpis(scenario, outputs)
 

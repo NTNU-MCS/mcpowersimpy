@@ -1,0 +1,101 @@
+meta:
+  name: genset_transformer
+  description: ACGeneratorSet feeding MVAC load through 440V/3300V transformer
+
+runtime:
+  dt: 0.1
+  steps: 20
+  seed: 1
+
+buses:
+  - name: GEN_AC
+    kind: AC
+    nominal_v: 440.0
+    v_base_v: 440.0
+    s_base_va: 1000000.0
+
+  - name: MVAC
+    kind: AC
+    nominal_v: 3300.0
+    v_base_v: 3300.0
+    s_base_va: 1000000.0
+
+modules:
+  - name: mvac_load
+    type: ConstantPowerLoad
+    category: power_consumers
+    bus: MVAC
+    params:
+      p_w: 750000
+
+  - name: genset1
+    type: ACGeneratorSet
+    category: power_producers
+    bus: GEN_AC
+    params:
+      mode: run
+      connected: true
+      running: true
+
+      p_min_pu: 0.0
+      p_max_pu: 1.2
+
+      q_ref_pu: 0.0
+      q_min_pu: -0.5
+      q_max_pu: 0.5
+
+      ramp_p_pu_per_s: 10.0
+      ramp_q_pu_per_s: 10.0
+
+      s_rating_va: 1000000.0
+      i_ac_max_a: 1400.0
+
+      rs_pu: 0.01
+      p_fixed_loss_w: 0.0
+
+      f_ref_hz: 50.0
+      f_no_load_hz: 50.0
+      speed_droop_percent: 4.0
+
+      v_ref_pu: 1.0
+      voltage_droop_percent: 2.5
+
+      sfoc:
+        type: constant
+        value_g_per_kwh: 200.0
+
+      co2_kg_per_kg_fuel: 3.206
+
+  - name: tr1
+    type: AcTransformer
+    category: power_converters
+    in_bus: GEN_AC
+    out_bus: MVAC
+    params:
+      mode: run
+
+      p_min_pu: 0.0
+      p_max_pu: 1.0
+
+      q_ref_pu: 0.0
+      q_min_pu: -0.5
+      q_max_pu: 0.5
+
+      ramp_p_pu_per_s: 10.0
+      ramp_q_pu_per_s: 10.0
+
+      s_rating_va: 1000000.0
+
+      core_loss_w: 1395.0      # EU 548/2014 Annex I Table I.2, dry-type 1000 kVA, Tier 2 Po
+      r_pu: 0.00786           # Pk 9000 W (Table I.2, Tier 2) at 120 C, referred to the 75 C model reference
+      x_pu: 0.0593            # sqrt(uk^2 - r120^2), uk = 6 %
+
+      i_in_max_a: 1330.0     
+      i_out_max_a: 176.0      
+
+      tap_index: 0
+      tap_step_pu: 0.025
+      phase_shift_deg: 30.0
+
+      winding_temp_c: 120.0    # dry-type class F reference temperature
+      include_core_loss_when_idle: true

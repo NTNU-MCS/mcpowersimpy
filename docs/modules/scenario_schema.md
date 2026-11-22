@@ -50,7 +50,7 @@ types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
 |---|---|
 | `schema_version` | required, `1` |
 | `meta` | `name`, `description`, `operation_case` |
-| `runtime` | `dt_s` (> 0), `steps` (>= 1), `seed`, `fidelity` (`L1`), `solver` (`tol_pu`, `max_iter`, `slack_tol_pu`) |
+| `runtime` | `dt_s` (> 0), `steps` (>= 1), `seed`, `fidelity` (`L1`), `initialization` (`none`, `steady_state`), `solver` (`tol_pu`, `max_iter`, `slack_tol_pu`) |
 | `buses` | at least one bus |
 | `ties` | bus tie breakers |
 | `units` | plant units |
@@ -88,11 +88,14 @@ validated value is the absolute path.
 
 ## Supervisor, timeline, logging
 
-Supervisor: `type`, `every_n_steps` (>= 1), `units` (role to unit), `bus_roles` (role to bus),
-`config` (supervisor-specific, validated by the supervisor). Roles must name existing units and
+Supervisor: `type` (`RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms`, `SocChargePlan`;
+`docs/modules/supervisors.md`), `every_n_steps` (>= 1), `units` (role to unit), `bus_roles`
+(role to bus), `config` (settings of the supervisor type). Roles must name existing units and
 buses.
 
-Timeline events (`at_s` >= 0 and not after the end of the run), selected by `action`:
+Timeline events (`at_s` >= 0 and not after the end of the run), selected by `action`. An event
+applies at the first step with t_k >= `at_s`; events of the same step apply in their order
+(`docs/modules/engine.md`):
 
 | `action` | Keys |
 |---|---|
@@ -152,5 +155,33 @@ to the strict v1 specs, voltage references (`vdc_ref_pu`, `v_lv_ref_pu`, `v_ac_r
 `v_ref_pu`, `v_set_pu`) to the unit field `v_ref_pu`, and `DCLinkConverter` as a forward-only
 `DcDcConverter` (`p_reverse_max_pu: 0`). A v0.1 `manual_setpoint` makes the unit a `P`-mode
 follower with the reference `-p_ref_pu * S_base` at its output port. `FcLvdcConv` modes CC and CP
-become `I` and `P` followers; CV is a balancing candidate. The generic scenarios and the local
-case pack are migrated in WP1 step 5.
+becomes an `I` follower; CP and CV, which followed the v0.1 dispatcher setpoint, are balancing
+candidates. `FuelCell` CSV references drop `type: csv`.
+
+Step 5 rules:
+
+- The v0.1 battery charging plan (battery parameters `charge_enable`, `soc_ref`, `charge_via`,
+  `k_charge`, `p_charge_max_pu`) becomes a supervisor `SocChargePlan` with the roles `battery`
+  and `bess_converter`; an inactive plan is dropped with a note. A plan together with an enabled
+  supervisor is an error.
+- An enabled supervisor keeps its `type` (the average-fuel modes of v0.1 select
+  `AverageFuelStrategicLoadingPms`), its `units` roles and its other keys as `config`. The bus
+  roles are derived from the units: `lvdc` is the LV port bus of the `dab` (else the output bus
+  of the `bess_converter`), `lvac` the AC bus of an inverter fed from `lvdc`. `enabled` defaults
+  to false, as in v0.1.
+- The top-level key `controls`, which v0.1 did not read, is dropped with a note.
+
+The tool carries trailing comments of unit parameter lines (`key: value  # comment`) over to the
+same, possibly renamed, parameter and starts the file with a header line; other comments are not
+carried.
+
+## Scenario files
+
+`scenarios/generic/{units,subsystems,systems}` hold the schema v1 scenarios, migrated in WP1 step
+5 from the v0.1 files kept in `scenarios/legacy_v01/generic` (used by the v0.1 engine, the parity
+tests and the reference checks; removed in WP1 step 7). `tests/unit/test_migrated_scenarios.py`
+checks that every v1 file equals the migration of its v0.1 file; one file was edited after
+migration: `units/dab_reverse.yaml` (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB
+in mode `P` does not regulate) and `subsystems/genset_transformer_afe_dab.yaml` (DAB
+`i_lv_max_a` 1300 A and LVDC load 900 kW: the chain of 1 MW units with about 5 % losses cannot
+serve 1 MW at LVDC).

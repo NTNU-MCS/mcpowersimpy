@@ -138,7 +138,7 @@ def test_voltage_owners_ac_island_and_setpoints() -> None:
     assert u["gen"]["mode"] == "Vf" and u["gen"]["v_ref_pu"] == 1.02
     assert u["tr"]["mode"] == "passive" and u["afe"]["mode"] == "Vdc"
     assert doc["supervisor"] == {"type": "RuleBasedPmsEems", "units": {"genset": "gen"},
-                                 "config": {"bess": {"soc_target": 0.5}}}
+                                 "bus_roles": {}, "config": {"bess": {"soc_target": 0.5}}}
     text = "\n".join(res.notes)
     assert "bus 'MVAC': v0.1 owner 'gen' balances it through a passive unit" in text
     assert "bus 'MVDC': v0.1 owner 'load' is not balancing in v1" in text
@@ -230,4 +230,131 @@ def test_cli_reports_unmapped_types(tmp_path: Path, capsys) -> None:
                    encoding="utf-8")
     assert _tool().main([str(src)]) == 2
     assert "v0.1 type 'Gizmo' is not mapped" in capsys.readouterr().err
+    sys.modules.pop("migrate_v01_tool", None)
+
+
+# -- WP1 step 5 rules (real v0.1 type table) -------------------------------------------------
+
+DC = {"kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e6}
+
+
+def _chain(**battery_params: Any) -> dict[str, Any]:
+    return {
+        "runtime": {"dt": 1.0, "steps": 2},
+        "buses": [{"name": "LV", **DC}, {"name": "ESS", **DC}],
+        "modules": [
+            {"name": "src", "type": "DispatchablePowerSource", "bus": "LV"},
+            {"name": "conv", "type": "BidirDCLinkConverter", "in_bus": "ESS", "out_bus": "LV",
+             "params": {"eta": 0.97}},
+            {"name": "bat", "type": "BatteryPack", "bus": "ESS",
+             "params": {"soc_init": 0.4, **battery_params}},
+        ],
+    }
+
+
+def test_charging_plan_becomes_soc_charge_plan_supervisor() -> None:
+    res = migrate(_chain(charge_enable=True, soc_ref=0.8, charge_via="conv", k_charge=2.0))
+    sup = res.document["supervisor"]
+    assert sup == {"type": "SocChargePlan", "units": {"battery": "bat", "bess_converter": "conv"},
+                   "config": {"soc_ref": 0.8, "k_charge": 2.0, "p_charge_max_pu": 0.0}}
+    bat = next(u for u in res.document["units"] if u["name"] == "bat")
+    assert bat["params"] == {"soc_init": 0.4}
+    # Inactive plan: dropped with a note, no supervisor.
+    res = migrate(_chain(charge_enable=False, soc_ref=0.8))
+    assert "supervisor" not in res.document
+    assert any("inactive v0.1 charging plan" in n for n in res.notes)
+    with pytest.raises(MigrationError, match="charge_via"):
+        migrate(_chain(charge_enable=True, soc_ref=0.8, charge_via="nope"))
+    both = _chain(charge_enable=True, soc_ref=0.8, charge_via="conv")
+    both["supervisor"] = {"enabled": True, "type": "RuleBasedPmsEems"}
+    with pytest.raises(MigrationError, match="together with a supervisor"):
+        migrate(both)
+
+
+def test_supervisor_type_roles_and_enabled_default() -> None:
+    v01 = {
+        "runtime": {"dt": 1.0, "steps": 2},
+        "buses": [{"name": "MV", "kind": "DC", "v_base_v": 5000.0, "s_base_va": 1.0e6},
+                  {"name": "LVX", **DC},
+                  {"name": "ACX", "kind": "AC", "v_base_v": 690.0, "s_base_va": 1.0e6}],
+        "modules": [
+            {"name": "src", "type": "DispatchablePowerSource", "bus": "MV"},
+            {"name": "d", "type": "DABMvdcLvdcConverter", "in_bus": "MV", "out_bus": "LVX"},
+            {"name": "inv", "type": "LvdcLvacInverter", "in_bus": "LVX", "out_bus": "ACX"},
+            {"name": "l", "type": "ConstantPowerLoad", "bus": "ACX", "params": {"p_w": 1e3}},
+        ],
+        "supervisor": {"enabled": True, "type": "RuleBasedPmsEems",
+                       "mode": "average_fuel_strategic_loading", "units": {"dab": "d"},
+                       "bess": {"soc_target": 0.5}},
+    }
+    res = migrate(v01)
+    sup = res.document["supervisor"]
+    assert sup["type"] == "AverageFuelStrategicLoadingPms"  # v0.1 selected by mode
+    assert sup["bus_roles"] == {"lvdc": "LVX", "lvac": "ACX"}
+    assert sup["config"] == {"mode": "average_fuel_strategic_loading",
+                             "bess": {"soc_target": 0.5}}
+    assert any("unit role 'battery' not set" in n for n in res.notes)
+    validate_scenario(res.document)
+    del v01["supervisor"]["enabled"]  # v0.1 default: disabled
+    assert "supervisor" not in migrate(v01).document
+
+
+def test_controls_key_dropped_and_fc_converter_modes(tmp_path: Path) -> None:
+    def fc(mode: str) -> dict[str, Any]:
+        return {
+            "runtime": {"dt": 1.0, "steps": 2},
+            "controls": {"setpoints_pu": {"c": 0.5}},
+            "buses": [{"name": "FC", **DC}, {"name": "LV", **DC}],
+            "modules": [{"name": "c", "type": "FcLvdcConv", "in_bus": "FC", "out_bus": "LV",
+                         "params": {"mode": mode, "v_set_pu": 1.02, "i_set_a": 5.0}}],
+        }
+
+    res = migrate(fc("CP"))
+    assert "controls" not in res.document
+    assert any("'controls' dropped" in n for n in res.notes)
+    c = res.document["units"][0]
+    assert c["mode"] == "Vdc" and c["v_ref_pu"] == 1.02  # v0.1 CP carried the LV demand
+    assert migrate(fc("CV")).document["units"][0]["mode"] == "Vdc"
+    cc = migrate(fc("CC")).document["units"][0]
+    assert cc["mode"] == "I" and "v_set_pu" not in cc["params"] and "v_ref_pu" not in cc
+
+
+def test_fuel_cell_csv_references_drop_type() -> None:
+    from mcpowersimpy.config.migrate_v01 import _t_fuel_cell
+
+    params = {"electrical_performance": {"type": "csv", "file": "a.csv"}, "p_max_w": 1.0}
+    out, fields = _t_fuel_cell(params, {}, [])
+    assert out["electrical_performance"] == {"file": "a.csv"} and fields == {}
+
+
+def test_cli_carries_trailing_parameter_comments(tmp_path: Path) -> None:
+    src = tmp_path / "v01.yaml"
+    src.write_text(
+        "runtime: {dt: 1.0, steps: 2}\n"
+        "buses:\n"
+        "  - {name: A, kind: AC, v_base_v: 690.0, s_base_va: 1.0e6}  # not carried\n"
+        "  - {name: B, kind: AC, v_base_v: 400.0, s_base_va: 1.0e6}\n"
+        "modules:\n"
+        "  - name: g\n"
+        "    type: ACGeneratorSet\n"
+        "    bus: A\n"
+        "    params:\n"
+        "      # block comment, not carried\n"
+        "      r_stator_pu: 0.01   # stator resistance from a datasheet\n"
+        "  - name: t\n"
+        "    type: AcTransformer\n"
+        "    in_bus: A\n"
+        "    out_bus: B\n"
+        "    params:\n"
+        "      core_loss_w: 100.0  # EU 548/2014 example\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "v1.yaml"
+    assert _tool().main([str(src), "-o", str(out)]) == 0
+    text = out.read_text(encoding="utf-8")
+    assert text.startswith("# Schema v1 scenario, migrated from v0.1")
+    assert "rs_pu: 0.01  # stator resistance from a datasheet" in text  # renamed parameter
+    assert "core_loss_w: 100.0  # EU 548/2014 example" in text
+    assert "not carried" not in text
+    assert yaml.safe_load(text)["units"][0]["params"]["rs_pu"] == 0.01
     sys.modules.pop("migrate_v01_tool", None)

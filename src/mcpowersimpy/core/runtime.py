@@ -6,13 +6,13 @@ from typing import Any, Dict, List
 
 import numpy as np
 
-from mcpowersimpy.control.supervisor_factory import apply_supervisor
 from mcpowersimpy.core.buses import DCBus
 from mcpowersimpy.core.context import SimulationContext
 from mcpowersimpy.core.dispatch import dispatch_load_driven_network
 from mcpowersimpy.core.per_unit import PUBase
 from mcpowersimpy.core.units import Unit
 from mcpowersimpy.core.voltage_ownership import apply_voltage_ownership
+from mcpowersimpy.legacy.control.supervisor_factory import apply_supervisor
 from mcpowersimpy.registry import UNIT_REGISTRY
 
 

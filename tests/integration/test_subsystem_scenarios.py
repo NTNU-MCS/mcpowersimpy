@@ -7,11 +7,8 @@ from pathlib import Path
 import pytest
 from helpers import GENERIC_SCENARIOS, run_clean_problems, run_in_memory, scenario_params
 
-# Pre-existing v0.1 defects, planned to be resolved by the WP1 network balance.
-KNOWN_ISSUES = {
-    "bess_split": "v0.1: ESS_DC/LVDC residual up to 5.5e-3 pu and 0.006 kWh unserved",
-    "genset_transformer_afe_dab": "v0.1: LVDC residual 0.44 pu and 0.244 kWh unserved",
-}
+# Pre-existing defects (strict xfails; remove an entry when its scenario passes).
+KNOWN_ISSUES: dict[str, str] = {}
 
 
 @pytest.mark.parametrize(

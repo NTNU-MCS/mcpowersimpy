@@ -85,7 +85,7 @@ class LvdcLvacInverter(EtaTwoPortBase):
 
     def q_cmd_pu(self, ctx: StepContext) -> float:
         c = self.cfg
-        lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.dt_s)
+        lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.ramp_dt_s)
         return clamp(clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi),
                      c.q_min_pu, c.q_max_pu)
 
@@ -105,7 +105,7 @@ class LvdcLvacInverter(EtaTwoPortBase):
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
         c = self.cfg
         s = self.bus_of(ctx, "ac").base.s_base_va
-        lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.dt_s)
+        lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.ramp_dt_s)
         hi = min(c.p_max_pu, hi_r, self.forward_cap_pu(ctx))
         lo = min(max(c.p_min_pu, lo_r), hi)
         return {

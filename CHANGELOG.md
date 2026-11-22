@@ -28,7 +28,7 @@ All notable changes to this project are documented in this file. The format foll
   ties, islands over passive two-ports, balancing sets with single, priority or droop sharing,
   bus voltage held at the balancing setpoint, Newton solution with warm start, priority load
   shedding and surplus curtailment, unserved and curtailed power, tie flows and per-bus
-  residuals (`docs/modules/network_balance.md`). Not yet used by the scenario runtime.
+  residuals (`docs/modules/network_balance.md`).
 - Strict scenario schema v1 (`config/schema.py`): unknown keys and non-finite numbers rejected,
   per-type `Params` models from the unit type registry (`core/registry.py`), cross-checks of
   ports, bus kinds, modes, droop laws, ties, timeline, supervisor roles and data files;
@@ -44,13 +44,48 @@ All notable changes to this project are documented in this file. The format foll
   `DABMvdcLvdcConverter`, `LvdcLvacInverter`, `AcTransformer` (passive), `ACGeneratorSet`,
   `BatteryPack`, `FuelCell`, `FcLvdcConv`; strict efficiency and SFOC curve specs; bus-following
   ports (kind from the bus). Contract test suite over the registry and golden tests against the
-  v0.1 classes. Not yet used by the scenario runtime.
+  v0.1 classes.
+- v1 engine (`core/engine.py`, `core/timebase.py`, `docs/modules/engine.md`): fixed-step
+  timebase with multi-rate supervisor and time-ordered timeline events (mode, reference,
+  lifecycle, tie), commands held until the next supervisor run, topology check per step, L1
+  balance, commit; run KPIs (unserved and curtailed energy, residuals, solver convergence, unit
+  flow problems). Command line option `--engine auto|v1|v0.1` (`auto` selects by
+  `schema_version`). Opt-in `runtime.initialization: steady_state`: step 0 is solved without
+  ramp limits, so units start at the operating point of the first step (default `none`
+  unchanged).
+- Supervisor interface (`control/interface.py`, `docs/modules/supervisors.md`): read-only view
+  with unit and bus roles, commands `limit_output`, `follow_output`, `follow`; commanded port
+  limits in the unit contract (`Unit.set_limit`, `limited_capability`). Supervisor type
+  `SocChargePlan` and the charge command (`control/charging.py`).
+- Routing in the network balance: a deficit (surplus) of an island first reduces the balancing
+  units of other islands that draw from (feed into) it, so that their islands' other balancing
+  units take over, before loads are shed.
+- Tests: engine and charging integration tests, parity tests of the v1 and v0.1 engines on the
+  generic scenarios, migration consistency of the generic scenarios.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to
   `plant/{producers,converters,consumers,storage}`; the battery pack is an energy storage device.
 - The v0.1 plant classes moved to `mcpowersimpy.legacy.plant` (used by the v0.1 engine until it
   is removed); `plant/` holds the v1 units.
+- Generic scenarios migrated to schema v1 in place (`scenarios/generic`); the v0.1 files moved to
+  `scenarios/legacy_v01/generic` for the v0.1 engine and the parity and reference checks (removed
+  in WP1 step 7). `units/dab_reverse.yaml` gets a `PowerSource` in mode `Vdc` on MVDC;
+  `subsystems/genset_transformer_afe_dab.yaml` gets DAB `i_lv_max_a` 1300 A (was 700 A, 560 kW
+  at 800 V) and an LVDC load of 900 kW (was 1 MW, more than the chain of 1 MW units delivers
+  after its losses).
+- `RuleBasedPmsEems` and `AverageFuelStrategicLoadingPms` issue commands instead of writing unit
+  parameters and read bus demand through the bus roles `lvdc` and `lvac` instead of the literal
+  bus names; units are addressed by role only (no default unit names). The v0.1 versions moved
+  to `mcpowersimpy.legacy.control` for the v0.1 engine.
+- Migration (`tools/migrate_v01.py`): v0.1 battery charging plan to supervisor `SocChargePlan`;
+  supervisor bus roles derived from the units, `enabled` defaults to false as in v0.1, the v0.1
+  average-fuel modes select `AverageFuelStrategicLoadingPms`; top-level `controls` (not read by
+  v0.1) dropped; `FcLvdcConv` modes CP and CV are balancing candidates (they followed the v0.1
+  dispatcher setpoint); `FuelCell` CSV references drop `type: csv`; trailing comments of unit
+  parameter lines are carried over.
+- SFOC curve interpolation without numpy per call (same values; the average-fuel strategy
+  evaluates it about 10^6 times per 6 h mission).
 - `DispatchablePowerSource` is renamed `PowerSource`; `DCLinkConverter` and
   `BidirDCLinkConverter` are merged into `DcDcConverter` (`p_reverse_max_pu: 0` for the former).
 - Behaviour changes of the v1 units relative to the v0.1 classes (results may differ):
@@ -80,24 +115,27 @@ All notable changes to this project are documented in this file. The format foll
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- `systems/hybrid_bess_support` logs every unit channel at every step on the v1 engine (v0.1
+  omitted the battery and converter setpoint channels after t = 6 s).
+- `subsystems/bess_split` balances on the v1 engine (routing; v0.1: residual up to 5.5e-3 pu and
+  0.006 kWh unserved) and `subsystems/genset_transformer_afe_dab` runs clean with the corrected
+  data (v0.1: LVDC residual 0.44 pu, 0.244 kWh unserved); their known-issue entries are removed.
+- Case-pack test: scenarios with a physical shortfall are checked for balance and their expected
+  unserved energy (listed in the pack's `known_issues.yaml`) instead of being strict xfails.
 - Circular import when `mcpowersimpy.registry` was imported first (`core/__init__.py` no
   longer re-exports `run_scenario`).
 - Stale scenario paths in the tests.
 - Unused imports and variables reported by ruff.
 
 ### Known issues
-Pre-existing in v0.1; planned to be resolved by the WP1 network balance and component work.
-- `subsystems/bess_split`: bus residual up to 5.5e-3 pu and 0.006 kWh unserved (strict xfail).
-- `subsystems/genset_transformer_afe_dab`: LVDC residual 0.44 pu and 0.244 kWh unserved
-  (strict xfail).
-- `systems/hybrid_bess_support`: battery and converter setpoint channels are missing from the
-  log after t = 6 s.
+Pre-existing in v0.1.
 - `systems/sst_vessel_bess_avg_fuel_duration`: the duration-based average-fuel rule never
   dispatches the BESS with the generic SFOC curve.
 - The transformer model refers `r_pu` to 75 °C (fixed in the code); dry-type data at 120 °C are
   converted in the scenario.
-- Load-driven tree dispatch cannot represent power circulation, bus ties, parallel paths or
-  general bidirectional flow.
+- The v0.1 engine (load-driven tree dispatch, still selectable with `--engine v0.1` on v0.1
+  files) cannot represent power circulation, bus ties, parallel paths or general bidirectional
+  flow; the v1 engine can.
 
 ## [0.1.0] - 2026-11-06
 

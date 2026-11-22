@@ -1,83 +1,41 @@
+"""Supervisor types of the v1 engine.
+
+The scenario selects a supervisor by ``supervisor.type``:
+
+- ``RuleBasedPmsEems``: genset-cap peak shaving and low-load recharge
+  (``control.rule_based_pms_eems``);
+- ``AverageFuelStrategicLoadingPms``: strategic loading after Miyazaki et al. (2016)
+  (``control.average_fuel_strategy``);
+- ``SocChargePlan``: charging towards a SoC reference through a converter
+  (``control.charging``).
+
+A supervisor is a function ``f(view, settings) -> metrics``; it acts only through the commands
+of the ``SupervisorView`` and returns float metrics logged as ``supervisor.<name>``.
+"""
+
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from mcpowersimpy.control.average_fuel_strategy import (
-    apply_average_fuel_strategic_loading_pms,
-)
+from mcpowersimpy.control.average_fuel_strategy import apply_average_fuel_strategic_loading_pms
+from mcpowersimpy.control.charging import apply_soc_charge_plan
+from mcpowersimpy.control.interface import SupervisorView
 from mcpowersimpy.control.rule_based_pms_eems import apply_rule_based_pms_eems
-from mcpowersimpy.core.context import SimulationContext
-from mcpowersimpy.core.units import Unit
+
+SupervisorFn = Callable[[SupervisorView, dict[str, Any]], dict[str, float]]
+
+SUPERVISORS: dict[str, SupervisorFn] = {
+    "RuleBasedPmsEems": apply_rule_based_pms_eems,
+    "AverageFuelStrategicLoadingPms": apply_average_fuel_strategic_loading_pms,
+    "SocChargePlan": apply_soc_charge_plan,
+}
 
 
-def _get(cfg: Any, key: str, default: Any = None) -> Any:
-    if cfg is None:
-        return default
-    if isinstance(cfg, dict):
-        return cfg.get(key, default)
-    return getattr(cfg, key, default)
-
-
-def apply_supervisor(
-    ctx: SimulationContext,
-    units: list[Unit],
-    base_demand_w_by_bus: dict[str, float],
-    supervisor: Any,
-) -> dict[str, float]:
-    """
-    Dispatch to the selected PMS/EEMS strategy.
-
-    This keeps plant models unchanged and lets scenarios choose the supervisor:
-
-      supervisor:
-        type: RuleBasedPmsEems
-
-    or:
-
-      supervisor:
-        type: AverageFuelStrategicLoadingPms
-    """
-
-    if supervisor is None:
-        return {"enabled": 0.0}
-
-    enabled = bool(_get(supervisor, "enabled", False))
-    if not enabled:
-        return {"enabled": 0.0}
-
-    sup_type = str(_get(supervisor, "type", "RuleBasedPmsEems")).lower().strip()
-    mode = str(_get(supervisor, "mode", "transit")).lower().strip()
-
-    if sup_type in (
-        "averagefuelstrategicloadingpms",
-        "average_fuel_strategic_loading_pms",
-        "average_fuel_strategy",
-        "strategic_loading_pms",
-    ) or mode in (
-        "average_fuel_strategic_loading",
-        "avg_fuel_strategic_loading",
-        "strategic_loading",
-        "average_fuel",
-    ):
-        return apply_average_fuel_strategic_loading_pms(
-            ctx=ctx,
-            units=units,
-            base_demand_w_by_bus=base_demand_w_by_bus,
-            supervisor=supervisor,
-        )
-
-    if sup_type in (
-        "rulebasedpmseems",
-        "rule_based_pms_eems",
-        "rule_based",
-    ):
-        return apply_rule_based_pms_eems(
-            ctx=ctx,
-            units=units,
-            base_demand_w_by_bus=base_demand_w_by_bus,
-            supervisor=supervisor,
-        )
-
-    raise ValueError(
-        f"Unknown supervisor type/mode: type='{sup_type}', mode='{mode}'"
-    )
+def get_supervisor(type_name: str) -> SupervisorFn:
+    try:
+        return SUPERVISORS[type_name]
+    except KeyError:
+        raise ValueError(
+            f"unknown supervisor type '{type_name}' (known: {sorted(SUPERVISORS)})"
+        ) from None

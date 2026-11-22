@@ -7,9 +7,7 @@ from pathlib import Path
 import pytest
 from helpers import GENERIC_SCENARIOS, run_clean_problems, run_in_memory, scenario_params
 
-# Pre-existing v0.1 defects, planned to be resolved in WP1. (hybrid_bess_support omits
-# setpoint keys after t = 6 s; this is a logging gap, not a run defect, and is tracked for
-# the WP1 logging rework.)
+# Pre-existing defects (strict xfails).
 KNOWN_ISSUES: dict[str, str] = {}
 # 6 h missions.
 SLOW = frozenset({"sst_vessel_bess_avg_fuel_duration"})

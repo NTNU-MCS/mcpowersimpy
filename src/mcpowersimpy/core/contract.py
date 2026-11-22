@@ -35,11 +35,16 @@ Bus voltage at L1. Each bus is held at the setpoint (v_ref, and f_ref for AC) of
 unit (``Unit.voltage_setpoint``). The network writes it into ``BusState.v_pu`` and
 ``BusState.f_pu``; units use it for currents and current limits.
 
+Commanded limits. A supervisor may restrict the active-power range of a port for the present
+step (``Unit.set_limit``); the solver uses ``Unit.limited_capability``, the intersection of the
+physical capability with the commanded window. Unit parameters are never changed by commands.
+
 Lower-case quantities are per unit on the bus base (S_base, V_base, f_base); upper-case are SI.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
@@ -185,6 +190,17 @@ class PortCapability:
         """Clip an active power to ``[p_min_w, p_max_w]``."""
         return min(max(p_w, self.p_min_w), self.p_max_w)
 
+    def restrict(self, p_min_w: float = -math.inf, p_max_w: float = math.inf) -> PortCapability:
+        """Intersect the active-power range with a commanded window ``[p_min_w, p_max_w]``.
+
+        The physical range always holds: if the windows do not overlap, the range collapses to
+        the physical bound nearest to the command.
+        """
+        lo, hi = max(self.p_min_w, p_min_w), min(self.p_max_w, p_max_w)
+        if lo > hi:
+            lo = hi = self.p_min_w if p_max_w < self.p_min_w else self.p_max_w
+        return dataclasses.replace(self, p_min_w=lo, p_max_w=hi)
+
     def violations(self, flow: PortFlow, bus: BusState, tol: float = 1.0e-9) -> list[str]:
         """Return the violated limits of ``flow`` (empty list = admissible).
 
@@ -231,11 +247,22 @@ class StatusFlags:
 
 @dataclass
 class StepContext:
-    """Information a unit receives for one step."""
+    """Information a unit receives for one step.
+
+    ``ramp_free``: the step is a steady-state initialization (``runtime.initialization:
+    steady_state``, step 0 only): ramp limits do not apply, so units use ``ramp_dt_s`` (infinite)
+    instead of ``dt_s`` for their ramp windows. State integration always uses ``dt_s``.
+    """
 
     t_s: float
     dt_s: float
     buses: Mapping[str, BusState]
+    ramp_free: bool = False
+
+    @property
+    def ramp_dt_s(self) -> float:
+        """Time available for ramping in this step (infinite in a ramp-free step)."""
+        return math.inf if self.ramp_free else self.dt_s
 
 
 @dataclass(frozen=True)
@@ -339,6 +366,8 @@ class Unit(ABC):
         self.provenance: list[dict[str, Any]] = []
         self.mode: Mode = self.default_mode
         self.limiting = False
+        # Commanded active-power windows per port (W), see ``set_limit``.
+        self.limits: dict[str, tuple[float, float]] = {}
         self.shed_priority = _non_negative_int("shed_priority", shed_priority)
         self.curtail_priority = _non_negative_int("curtail_priority", curtail_priority)
         self.balance_priority = (
@@ -378,6 +407,26 @@ class Unit(ABC):
         """Names of the metrics ``commit`` returns, declared before the run."""
 
     # -- common behaviour -----------------------------------------------------------------
+
+    def set_limit(
+        self, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf
+    ) -> None:
+        """Command an active-power window at ``port`` (W, port-power sign) until cleared."""
+        self.port_spec(port)
+        if math.isnan(p_min_w) or math.isnan(p_max_w) or p_min_w > p_max_w:
+            raise ValueError(f"unit '{self.name}': invalid limit [{p_min_w}, {p_max_w}]")
+        lo, hi = self.limits.get(port, (-math.inf, math.inf))
+        self.limits[port] = (max(lo, float(p_min_w)), min(hi, float(p_max_w)))
+
+    def clear_limits(self) -> None:
+        self.limits.clear()
+
+    def limited_capability(self, ctx: StepContext) -> dict[str, PortCapability]:
+        """Physical capability restricted by the commanded windows (used by the solver)."""
+        caps = self.capability(ctx)
+        for port, (lo, hi) in self.limits.items():
+            caps[port] = caps[port].restrict(lo, hi)
+        return caps
 
     def port_spec(self, port: str) -> PortSpec:
         for spec in self.ports:
@@ -438,6 +487,11 @@ class Unit(ABC):
         if q_var != 0.0 and self.port_spec(self.ref_port()).kind is PortKind.DC:
             raise ValueError(f"unit '{self.name}': reactive reference on a DC port")
         self._reference = PortFlow(float(p_w), float(q_var))
+
+    @property
+    def reference_setpoint(self) -> PortFlow:
+        """Reference set by ``set_reference`` (before profiles of ``reference``)."""
+        return self._reference
 
     def reference(self, ctx: StepContext) -> PortFlow:
         """Follower reference for this step. Units with profiles override this."""

@@ -188,9 +188,22 @@ class Network:
         t = self.ties[name]
         self.ties[name] = Tie(t.name, t.bus_a, t.bus_b, bool(closed))
 
+    def state_key(self) -> tuple:
+        """Tie states, modes and roles: the topology is a pure function of this key."""
+        return (
+            tuple(sorted(t.name for t in self.ties.values() if t.closed)),
+            tuple((u.name, u.mode.value, role(u)) for u in self.units.values()),
+        )
+
     def topology(self) -> Topology:
-        """Build the topology for the present tie states, modes and lifecycle states."""
-        return _build(self)
+        """Topology for the present tie states, modes and lifecycle states (cached by key)."""
+        key = self.state_key()
+        cached = getattr(self, "_topo_cache", None)
+        if cached is not None and cached.key == key:
+            return cached
+        topo = _build(self)
+        self._topo_cache = topo
+        return topo
 
     def check(self) -> Topology:
         """Build the topology and raise ``TopologyError`` listing all problems."""
@@ -379,12 +392,8 @@ def _build(net: Network) -> Topology:
                 if src != isl.name:
                     downstream[src].add(isl.name)
 
-    key = (
-        tuple(sorted(t.name for t in closed)),
-        tuple((u.name, u.mode.value, roles[u.name]) for u in net.units.values()),
-    )
     return Topology(
-        key=key,
+        key=net.state_key(),
         node_of_bus=node_of_bus,
         nodes={n: tuple(b) for n, b in nodes.items()},
         islands=islands,

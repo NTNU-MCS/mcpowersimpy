@@ -28,7 +28,7 @@ from mcpowersimpy.core.contract import (
     VoltageSetpoint,
 )
 from mcpowersimpy.core.registry import register_unit
-from mcpowersimpy.plant.common import INF, EtaTwoPortBase, clamp
+from mcpowersimpy.plant.common import INF, EtaTwoPortBase, clamp, ramp_span
 from mcpowersimpy.plant.converters.dcdc_converter import (
     EfficiencyAxis,
     check_axis_quantity,
@@ -77,7 +77,7 @@ class FcLvdcConv(EtaTwoPortBase):
 
     def i_cmd_a(self, ctx: StepContext) -> float:
         c = self.cfg
-        d = c.i_ramp_a_per_s * ctx.dt_s
+        d = ramp_span(c.i_ramp_a_per_s, ctx.ramp_dt_s)
         return clamp(clamp(c.i_set_a, self.i_prev_a - d, self.i_prev_a + d), -c.i_max_a, c.i_max_a)
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:

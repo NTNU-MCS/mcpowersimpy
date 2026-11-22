@@ -1,148 +1,100 @@
+# Schema v1 scenario, migrated from v0.1 by tools/migrate_v01.py (WP1).
+schema_version: 1
 meta:
   name: conventional_ac_baseline
-  description: >
-    Conventional diesel-electric AC baseline. The diesel genset supplies propulsion on the main
-    AC bus and the hotel load through an AC transformer. Uses the 30 min DeWaTra-type load
-    profile.
-
+  description: Conventional diesel-electric AC baseline. The diesel genset supplies propulsion on the
+    main AC bus and the hotel load through an AC transformer. Uses the 30 min DeWaTra-type load profile.
+  operation_case: dewatra_conventional_ac_diesel_electric
 runtime:
-  dt: 1.0
+  dt_s: 1.0
   steps: 1801
   seed: 1
-  dispatch_max_iter: 12
-  residual_tol_w: 100.0
-
-control:
-  operation_case: dewatra_conventional_ac_diesel_electric
-  strict_voltage_ownership: true
-  bus_voltage_owners:
-    AC_MAIN:
-      unit: genset1
-      variable: ac_voltage_frequency
-      v_ref_pu: 1.0
-      f_ref_hz: 50.0
-      enforce_stiff: true
-      note: Main AC bus voltage/frequency is owned by the diesel genset.
-    LVAC_HOTEL:
-      unit: hotel_tr
-      variable: ac_voltage_frequency
-      v_ref_pu: 1.0
-      f_ref_hz: 50.0
-      enforce_stiff: true
-      note: Conventional hotel transformer provides the lower-voltage hotel/auxiliary AC bus.
-
 buses:
-  - name: AC_MAIN
-    kind: AC
-    nominal_v: 690.0
-    v_base_v: 690.0
-    s_base_va: 1000000.0
-
-  - name: LVAC_HOTEL
-    kind: AC
-    nominal_v: 440.0
-    v_base_v: 440.0
-    s_base_va: 1000000.0
-
-modules:
-  - name: prop_load_ac
-    type: TimeSeriesLoad
-    category: power_consumers
-    bus: AC_MAIN
-    params:
-      file: data/generic/load_profiles/dewatra_prop_hotel_profile.csv
-      time_col: t_s
-      p_col: p_prop_w
-      power_scale_to_w: 1.0
-      interpolation: linear
-      hold_before_start: true
-      hold_after_end: true
-
-  - name: hotel_load_lvac
-    type: TimeSeriesLoad
-    category: power_consumers
-    bus: LVAC_HOTEL
-    params:
-      file: data/generic/load_profiles/dewatra_prop_hotel_profile.csv
-      time_col: t_s
-      p_col: p_hotel_w
-      power_scale_to_w: 1.0
-      interpolation: linear
-      hold_before_start: true
-      hold_after_end: true
-
-  - name: genset1
-    type: ACGeneratorSet
-    category: power_producers
-    bus: AC_MAIN
-    params:
-      mode: run
-      connected: true
-      running: true
-
-      p_min_pu: 0.0
-      p_max_pu: 1.2
-
-      q_ref_pu: 0.0
-      q_min_pu: -0.5
-      q_max_pu: 0.5
-
-      ramp_p_pu_per_s: 10.0
-      ramp_q_pu_per_s: 10.0
-
-      s_rating_va: 1000000.0
-      i_ac_max_a: 1000.0
-
-      rs_pu: 0.01
-      p_fixed_loss_w: 0.0
-
-      f_ref_hz: 50.0
-      f_no_load_hz: 50.0
-      speed_droop_percent: 4.0
-
-      v_ref_pu: 1.0
-      voltage_droop_percent: 2.5
-
-      sfoc:
-        type: load_pu_csv
-        file: data/generic/genset/sfoc_curve_generic.csv
-        load_col: load_pu
-        sfoc_col: sfoc_g_per_kwh
-        extrapolate_below_min: true
-        extrapolate_above_max: false
-
-      co2_kg_per_kg_fuel: 3.206
-
-  - name: hotel_tr
-    type: AcTransformer
-    category: power_converters
-    in_bus: AC_MAIN
-    out_bus: LVAC_HOTEL
-    params:
-      mode: run
-
-      p_min_pu: 0.0
-      p_max_pu: 0.40
-
-      q_ref_pu: 0.0
-      q_min_pu: -0.2
-      q_max_pu: 0.2
-
-      ramp_p_pu_per_s: 10.0
-      ramp_q_pu_per_s: 10.0
-
-      s_rating_va: 400000.0
-
-      core_loss_w: 800.0
-      r_pu: 0.006
-      x_pu: 0.04
-
-      i_in_max_a: 500.0
-      i_out_max_a: 600.0
-
-      tap_index: 0
-      tap_step_pu: 0.025
-      phase_shift_deg: 0.0
-
-      winding_temp_c: 75.0
-      include_core_loss_when_idle: true
+- name: AC_MAIN
+  kind: AC
+  v_base_v: 690.0
+  s_base_va: 1000000.0
+  f_base_hz: 50.0
+- name: LVAC_HOTEL
+  kind: AC
+  v_base_v: 440.0
+  s_base_va: 1000000.0
+  f_base_hz: 50.0
+units:
+- name: prop_load_ac
+  type: TimeSeriesLoad
+  ports:
+    terminal: AC_MAIN
+  mode: P
+  params:
+    file: data/generic/load_profiles/dewatra_prop_hotel_profile.csv
+    time_col: t_s
+    p_col: p_prop_w
+    power_scale_to_w: 1.0
+    interpolation: linear
+    hold_before_start: true
+    hold_after_end: true
+- name: hotel_load_lvac
+  type: TimeSeriesLoad
+  ports:
+    terminal: LVAC_HOTEL
+  mode: P
+  params:
+    file: data/generic/load_profiles/dewatra_prop_hotel_profile.csv
+    time_col: t_s
+    p_col: p_hotel_w
+    power_scale_to_w: 1.0
+    interpolation: linear
+    hold_before_start: true
+    hold_after_end: true
+- name: genset1
+  type: ACGeneratorSet
+  ports:
+    ac: AC_MAIN
+  mode: Vf
+  params:
+    p_min_pu: 0.0
+    p_max_pu: 1.2
+    q_ref_pu: 0.0
+    q_min_pu: -0.5
+    q_max_pu: 0.5
+    ramp_p_pu_per_s: 10.0
+    ramp_q_pu_per_s: 10.0
+    s_rating_va: 1000000.0
+    i_ac_max_a: 1000.0
+    rs_pu: 0.01
+    p_fixed_loss_w: 0.0
+    f_ref_hz: 50.0
+    f_no_load_hz: 50.0
+    speed_droop_percent: 4.0
+    voltage_droop_percent: 2.5
+    sfoc:
+      type: load_pu_csv
+      file: data/generic/genset/sfoc_curve_generic.csv
+      load_col: load_pu
+      sfoc_col: sfoc_g_per_kwh
+      extrapolate_below_min: true
+      extrapolate_above_max: false
+    co2_kg_per_kg_fuel: 3.206
+- name: hotel_tr
+  type: AcTransformer
+  ports:
+    primary: AC_MAIN
+    secondary: LVAC_HOTEL
+  mode: passive
+  params:
+    p_min_pu: 0.0
+    p_max_pu: 0.4
+    q_min_pu: -0.2
+    q_max_pu: 0.2
+    s_rating_va: 400000.0
+    core_loss_w: 800.0
+    r_pu: 0.006
+    x_pu: 0.04
+    tap_index: 0
+    tap_step_pu: 0.025
+    phase_shift_deg: 0.0
+    winding_temp_c: 75.0
+    include_core_loss_when_idle: true
+    i_primary_max_a: 500.0
+    i_secondary_max_a: 600.0

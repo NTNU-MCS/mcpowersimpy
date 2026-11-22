@@ -10,27 +10,33 @@ optional linear extrapolation at either end, results clipped at 0. Fuel flow:
 from __future__ import annotations
 
 import csv
+from bisect import bisect_right
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
 from mcpowersimpy.config.schema import DataFile
 from mcpowersimpy.core.resources import register_provenance
 
 
-def _interp(x: float, xs: np.ndarray, ys: np.ndarray, below: bool, above: bool) -> float:
+def _interp(x: float, xs: tuple[float, ...], ys: tuple[float, ...], below: bool, above: bool
+            ) -> float:
+    """Piecewise-linear interpolation on sorted ``xs`` (scalar; numpy.interp inside the range)."""
     if x < xs[0]:
         if below:
-            return float(ys[0] + (x - xs[0]) * (ys[1] - ys[0]) / (xs[1] - xs[0]))
-        return float(ys[0])
-    if x > xs[-1]:
-        if above:
-            return float(ys[-2] + (x - xs[-2]) * (ys[-1] - ys[-2]) / (xs[-1] - xs[-2]))
-        return float(ys[-1])
-    return float(np.interp(x, xs, ys))
+            return ys[0] + (x - xs[0]) * (ys[1] - ys[0]) / (xs[1] - xs[0])
+        return ys[0]
+    if x >= xs[-1]:
+        if above and x > xs[-1]:
+            return ys[-2] + (x - xs[-2]) * (ys[-1] - ys[-2]) / (xs[-1] - xs[-2])
+        return ys[-1]
+    j = bisect_right(xs, x) - 1
+    dx = xs[j + 1] - xs[j]
+    if dx <= 0.0:
+        return ys[j + 1]
+    return (ys[j + 1] - ys[j]) / dx * (x - xs[j]) + ys[j]
 
 
 @dataclass(frozen=True)
@@ -49,8 +55,7 @@ class SfocCurve:
         x = max(0.0, load_pu if self.axis == "load_pu" else power_kw)
         return max(
             0.0,
-            _interp(x, np.asarray(self.xs), np.asarray(self.ys),
-                    self.extrapolate_below_min, self.extrapolate_above_max),
+            _interp(x, self.xs, self.ys, self.extrapolate_below_min, self.extrapolate_above_max),
         )
 
 

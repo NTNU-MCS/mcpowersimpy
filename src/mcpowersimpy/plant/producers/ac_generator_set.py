@@ -109,7 +109,7 @@ class ACGeneratorSet(PlantUnit):
 
     def q_cmd_pu(self, ctx: StepContext) -> float:
         c = self.cfg
-        lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.dt_s)
+        lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.ramp_dt_s)
         return clamp(clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi),
                      c.q_min_pu, c.q_max_pu)
 
@@ -136,7 +136,7 @@ class ACGeneratorSet(PlantUnit):
         c = self.cfg
         s = self.s_base(ctx)
         q = abs(self.q_cmd_pu(ctx)) * s
-        lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.dt_s)
+        lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.ramp_dt_s)
         hi = min(c.p_max_pu, hi_r, self.cap_w(ctx, q) / s)
         lo = max(0.0, lo_r)
         if c.enforce_p_min_when_running:
