@@ -3,7 +3,7 @@
 Port ``terminal`` (kind follows the bus). Follower (mode ``P``):
 
     P_terminal = p_w >= 0          (reference; shedding scales it down)
-    P_loss = P_terminal            (consumed power leaves the electrical system)
+    P_useful = P_terminal,  P_int = -P_useful,  P_loss = P_terminal + P_int = 0
 
 Equations: ``docs/modules/constant_power_load.md``.
 """
@@ -23,7 +23,7 @@ from mcpowersimpy.core.contract import (
     StepContext,
 )
 from mcpowersimpy.core.registry import register_unit
-from mcpowersimpy.plant.common import INF, PlantUnit
+from mcpowersimpy.plant.common import INF, IdealConsumer
 
 
 class ConstantPowerLoadParams(BaseModel):
@@ -32,7 +32,7 @@ class ConstantPowerLoadParams(BaseModel):
 
 
 @register_unit(ConstantPowerLoadParams)
-class ConstantPowerLoad(PlantUnit):
+class ConstantPowerLoad(IdealConsumer):
     category = Category.CONSUMER
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.OFF})

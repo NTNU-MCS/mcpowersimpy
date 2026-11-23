@@ -137,6 +137,19 @@ class PlantUnit(Unit):
         return ctx.buses[self.port_buses[port]]
 
 
+class IdealConsumer(PlantUnit):
+    """Consumer that turns all consumed electrical power into useful power.
+
+    P_int = -P_useful = -(sum of port powers), so P_loss = 0. Loads with a drive or other
+    conversion model are planned to set P_useful = eta * P (loss = drive loss, WP2).
+    """
+
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
+        return -math.fsum(f.p_w for f in flows.values())
+
+
 class EtaTwoPortBase(PlantUnit):
     """Two-port with an efficiency curve evaluated at the axis port (see module docstring)."""
 

@@ -1,0 +1,92 @@
+# Logging, output files and run record
+
+Modules: `mcpowersimpy.io.timeseries`, `mcpowersimpy.io.writers`, `mcpowersimpy.io.run_record`.
+Scenario key: `logging` (`docs/modules/scenario_schema.md`). WP1 decision D4.
+
+## Channels
+
+The v1 engine declares every channel before the run (`docs/modules/engine.md`):
+
+- `unit.<u>.<channel>` for the channels of each unit (`Unit.channels`): port powers in W with
+  per-unit mirrors (`<port>.P_W`, `<port>.p_pu`; `Q_var`, `q_pu` on AC ports), `P_int_W`,
+  `P_loss_W` and the unit metrics; `unit.<u>.flag_limiting`; `P_shed_W`, `P_curtailed_W` for
+  units with a shedding or curtailment priority. A unit must return exactly its declared
+  channels at every step; otherwise the run stops.
+- `bus.<b>.{v_pu, f_pu (AC), p_residual_w, p_residual_pu, unserved_w, curtailed_w}`,
+  `tie.<t>.p_w`, `system.{unserved_power_w, curtailed_power_w, max_abs_bus_residual_pu}`,
+  `solver.{iterations, converged}`, `k`, `t_s`.
+- `supervisor.<metric>`: the metrics returned by the supervisor. The present supervisors return
+  some metrics only in some branches; such a channel is added when it first appears and is NaN
+  at the rows where it was not returned. Declared supervisor channels are planned for WP5.
+
+Values are float64 in SI units (lower-case per-unit mirrors on the S_base of the port's bus).
+
+## Profiles
+
+Each profile contains the previous one:
+
+| Profile | Channels |
+|---|---|
+| `kpi` | `k`, `t_s`; port active powers `unit.<u>.<port>.P_W`; `P_loss_W`; the KPI channels of the unit type (below); `bus.<b>.{p_residual_pu, unserved_w, curtailed_w}`; `system.*`; `solver.converged` |
+| `standard` (default) | + per-unit mirrors, `Q_var`, `P_int_W`, all other unit metrics including `flag_limiting`, `P_shed_W`, `P_curtailed_W`; `bus.<b>.{v_pu, f_pu}`; `tie.*`; `supervisor.*` |
+| `full` | + `bus.<b>.p_residual_w`, `solver.iterations` |
+
+KPI channels by unit type (`Unit.kpi_channels`): `ACGeneratorSet` `fuel_flow_kg_s`, `fuel_kg`,
+`co2_flow_kg_s`, `co2_kg`; `BatteryPack` `soc`, `soh`; `FuelCell` `sfc_g_per_kwh`, `damage`;
+`TimeSeriesLoad` `P_demand_W`.
+
+`logging.channels` adds the channels matching shell-style patterns to the profile, for example
+`["unit.genset1.*", "bus.*.p_residual_w"]`. `logging.decimation` = n records the steps with
+k mod n = 0; the run KPIs of the engine still integrate every step.
+
+## Storage and files
+
+The engine stores the selected channels in a preallocated float64 buffer of
+ceil(steps / decimation) rows (`io.timeseries.TimeSeries`; `column(name)` returns a column,
+`ts[k]` a row as a dict). The command line writes the output folder of a run:
+
+| File | Content |
+|---|---|
+| `timeseries.parquet` (default) or `timeseries.csv` | one float64 column per channel; CSV with 17 significant digits (exact round trip with `float_precision="round_trip"`), `nan` for a supervisor metric not returned |
+| `run.json` | run record (below) |
+
+The format follows `logging.format`; `mcpowersimpy-run --format csv` overrides it.
+
+## Run record
+
+| Key | Content |
+|---|---|
+| `record_version` | 1 |
+| `created_utc`, `wall_time_s` | time of writing (ISO 8601, UTC), run time |
+| `software` | package, Python, numpy, pydantic and pyarrow versions, platform |
+| `git` | commit and `dirty` flag of the source checkout, or null |
+| `scenario` | name, schema version, the scenario file and the bases it extends with SHA-256 over the text with LF line endings |
+| `runtime` | dt, steps, seed, fidelity, initialization, solver settings |
+| `logging` | profile, format, decimation, channel and row counts, time-series file name |
+| `units` | name, type, category, configured mode, ports and output port of every unit |
+| `provenance` | data files read by the units: unit, kind, path, SHA-256 |
+| `kpis`, `events`, `lifecycle_events` | run KPIs and event logs of the engine |
+
+Paths below the working directory are stored relative to it.
+
+## Report
+
+`mcpowersimpy-report RUN_DIR` reads either a v1 folder (`run.json` with the Parquet or CSV time
+series) or a v0.1 folder (`summary.json`, `timeseries.csv`). The report still uses the v0.1
+channel names; for v1 runs it derives them from the port channels (consumer `p_w`, producer and
+storage `p_out_w`, storage `p_bus_w`, two-port `p_in_w` and `p_out_w`, `p_loss_w` of every
+unit). Its rework is planned for WP5.
+
+## Performance
+
+Generic SST vessel missions, 6 h at dt = 1 s (21 601 steps), `standard` profile, one Windows 11
+workstation: C1 12 s (139 channels, 24 MB buffer, 160 MB process peak), C2 15 s (235 channels),
+C3 27 s (293 channels, 51 MB buffer, 199 MB process peak); Parquet files 10 to 16 MB, written in
+0.5 s. The v0.1 engine kept a list of row dicts (about 1.2 GB for the same mission).
+
+## Verification
+
+`tests/unit/test_timeseries.py` (profile tiers, patterns, buffer, late channels),
+`tests/integration/test_logging.py` (nested profiles, decimation with unchanged KPIs, declared
+channels enforced, exact Parquet and CSV round trip, run record with an overlay chain and CRLF
+input, report on a v1 run), `tests/system/test_cli_smoke.py`.

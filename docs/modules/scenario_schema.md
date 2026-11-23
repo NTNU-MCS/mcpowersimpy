@@ -105,7 +105,7 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 | `tie` | `tie`, `closed` |
 
 Logging: `profile` (`kpi`, `standard`, `full`), `format` (`parquet`, `csv`), `decimation` (>= 1),
-`channels` (additional channel patterns). The writers follow in WP1 step 6.
+`channels` (additional channel patterns); see `docs/modules/logging.md`.
 
 ## Topology check
 
@@ -178,10 +178,9 @@ carried.
 ## Scenario files
 
 `scenarios/generic/{units,subsystems,systems}` hold the schema v1 scenarios, migrated in WP1 step
-5 from the v0.1 files kept in `scenarios/legacy_v01/generic` (used by the v0.1 engine, the parity
-tests and the reference checks; removed in WP1 step 7). `tests/unit/test_migrated_scenarios.py`
-checks that every v1 file equals the migration of its v0.1 file; one file was edited after
-migration: `units/dab_reverse.yaml` (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB
+5 from the v0.1 files with `tools/migrate_v01.py` (the v0.1 files and the v0.1 engine were
+removed in WP1 step 7; the regression references record the SHA-256 of both versions). Two files
+were edited after migration: `units/dab_reverse.yaml` (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB
 in mode `P` does not regulate) and `subsystems/genset_transformer_afe_dab.yaml` (DAB
 `i_lv_max_a` 1300 A and LVDC load 900 kW: the chain of 1 MW units with about 5 % losses cannot
 serve 1 MW at LVDC).

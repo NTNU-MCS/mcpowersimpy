@@ -24,8 +24,8 @@ pip install -e ".[dev]"
 # Run the fast test tiers (plain `pytest -q` also runs the slow regression missions)
 pytest -q -m "not slow"
 
-# Run a 6 h generic SST vessel mission and write summary.json and timeseries.csv
-# (schema v1 scenario: v1 engine; --engine v0.1 runs the legacy engine on v0.1 files)
+# Run a 6 h generic SST vessel mission and write run.json and timeseries.parquet
+# (--format csv for CSV; v0.1 scenario files are converted with tools/migrate_v01.py)
 mcpowersimpy-run scenarios/generic/systems/sst_vessel_c1_no_bess.yaml --out outputs/c1
 
 # Generate plots and a KPI report for that run
@@ -36,19 +36,16 @@ mcpowersimpy-report outputs/c1
 
 ```
 src/mcpowersimpy/
-  core/        unit contract, lifecycle, network balance, v1 engine and timebase
-               (v0.1: runtime, buses, dispatch)
+  core/        unit contract, lifecycle, network topology and balance, engine, timebase
   plant/       producers/, converters/, consumers/, storage/
   control/     supervisory (PMS/EEMS) strategies and their command interface
   config/      scenario schema v1, overlays, network build, v0.1 migration
-  legacy/      v0.1 plant models and supervisors (until the v0.1 engine is removed)
-  adapters/    output export
+  io/          columnar time series, Parquet and CSV writers, run record
   reporting/   plots and KPI report
 scenarios/generic/   schema v1 scenarios
   units/       one unit between ideal source and load
   subsystems/  two to four units
   systems/     complete systems, including the generic SST vessel cases C1 to C3
-scenarios/legacy_v01/generic/  the v0.1 originals (parity and reference checks)
 data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
 tests/         unit/, integration/, system/, regression/
 ```

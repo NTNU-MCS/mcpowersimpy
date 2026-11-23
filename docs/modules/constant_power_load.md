@@ -13,9 +13,9 @@ Modes: `P` (default), `off`.
 ## Equations
 
     P_terminal = p_w (reference, >= 0; shedding reduces it)
-    P_loss = P_terminal
+    P_useful = P_terminal,  P_int = -P_useful,  P_loss = P_terminal + P_int = 0
 
-The consumed power leaves the electrical system, so it is booked as the unit loss.
+The consumed power leaves the electrical system as useful power (ideal load, no losses).
 
 ## Parameters
 
@@ -29,7 +29,7 @@ A negative `p_w` was turned positive (`abs`); v1 rejects it.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points, removed with the v0.1 engine).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
 
 ## References
 

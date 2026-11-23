@@ -6,8 +6,9 @@ Port ``terminal`` (kind follows the bus). Follower (mode ``P``) with reference
 
 where P_csv is the CSV power (``p_col``, or the sum of ``p_cols``) times ``power_scale_to_w``
 at CSV time times ``time_scale_to_s``, interpolated ``previous`` (zero-order hold) or
-``linear``, held or zero outside the profile. P_terminal = P_demand unless shed;
-P_loss = P_terminal. Equations unchanged from v0.1: ``docs/modules/time_series_load.md``.
+``linear``, held or zero outside the profile. P_terminal = P_demand unless shed; all of it is
+useful power: P_int = -P_terminal, P_loss = 0. Equations unchanged from v0.1:
+``docs/modules/time_series_load.md``.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from mcpowersimpy.core.contract import (
 )
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.core.resources import register_provenance
-from mcpowersimpy.plant.common import INF, PlantUnit
+from mcpowersimpy.plant.common import INF, IdealConsumer
 
 
 class TimeSeriesLoadParams(BaseModel):
@@ -53,11 +54,12 @@ class TimeSeriesLoadParams(BaseModel):
 
 
 @register_unit(TimeSeriesLoadParams)
-class TimeSeriesLoad(PlantUnit):
+class TimeSeriesLoad(IdealConsumer):
     category = Category.CONSUMER
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.OFF})
     default_mode = Mode.P
+    kpi_channels = ("P_demand_W",)
     extra_channels = ("P_demand_W",)
 
     def __init__(self, *args, **kwargs) -> None:

@@ -34,10 +34,14 @@ negative and P_int positive:
 | Generator set | air-gap power | > 0 when generating |
 | Battery | OCV * i - P_C | > 0 when discharging, < 0 when charging |
 | Fuel cell | gross stack power v_fc * i_fc | >= 0 |
-| Converters, loads | 0 | |
+| Load (consumer) | -P_useful, the useful power leaving the electrical domain | <= 0 |
+| Converters | 0 | |
 
 Chemical fuel and hydrogen energy are not part of loss closure; they enter the fuel KPIs. For
-converters and loads the loss is the plain sum of port powers. P_int is logged as channel
+converters the loss is the plain sum of port powers. A load's useful power (propulsion shaft,
+hotel service) leaves the electrical domain: an ideal load (`ConstantPowerLoad`,
+`TimeSeriesLoad`) has P_useful = P_port and loss 0; a load with a drive model is planned to have
+P_useful = eta_drv P_port, so that its loss is the drive loss (D4.2 p_loss,drv, WP2). P_int is logged as channel
 `P_int_W` next to `P_loss_W`. For the battery, P_C = v_p (i - v_p / r_p) is the power stored in
 the polarization capacitor, so that P_loss = r0 i^2 + v_p^2 / r_p stays non-negative when the
 current reverses; P_C is logged as `P_cap_W` and OCV * i as `P_ocv_W` (`battery_pack.md`).
@@ -125,6 +129,10 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 | `reference(ctx)`, `set_reference()` | follower reference at `ref_port()` |
 | `internal_power_w(flows, ctx)`, `loss_w(flows, ctx)` | internal source power and unit loss |
 | `flags()` | READY, RUN, FAULT, LIMITING, GFM_ROLE, GFL_ROLE |
+
+Class attribute `kpi_channels`: unit metrics recorded in the `kpi` log profile besides the port
+powers and the loss (`docs/modules/logging.md`). `commit` must return exactly the metrics named
+by `channels()`; the engine stops a run otherwise.
 
 `port_channels` and `port_metrics` give the standard metrics: `<port>.P_W` and `<port>.p_pu`
 (per unit on the S_base of the port's bus), `<port>.Q_var` and `<port>.q_pu` on AC ports,

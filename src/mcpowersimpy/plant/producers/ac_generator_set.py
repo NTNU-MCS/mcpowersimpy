@@ -81,6 +81,7 @@ class ACGeneratorSet(PlantUnit):
     ports = (PortSpec("ac", PortKind.AC),)
     modes = frozenset({Mode.VF, Mode.DROOP, Mode.P, Mode.STANDBY, Mode.OFF})
     default_mode = Mode.VF
+    kpi_channels = ("fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg")
     extra_channels = (
         "P_stator_W", "P_fixed_W", "S_VA", "I_ac_A", "pf", "load_pu_on_rating",
         "sfoc_g_per_kwh", "fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg",

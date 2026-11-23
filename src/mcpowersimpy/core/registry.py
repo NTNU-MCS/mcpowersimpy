@@ -3,8 +3,6 @@
 Every unit type registers its class (category, ports, modes from the class) and a pydantic
 ``Params`` model with ``extra="forbid"``, so the scenario schema rejects unknown or mistyped
 parameters. The category is derived from the class (taxonomy only).
-
-The legacy v0.1 registry (``mcpowersimpy.registry``) is removed with the v0.1 engine (WP1 step 7).
 """
 
 from __future__ import annotations

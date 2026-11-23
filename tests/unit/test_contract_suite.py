@@ -68,7 +68,8 @@ def test_every_type_has_a_sample(fc_dir: Path) -> None:
 
 @pytest.mark.parametrize(("type_name", "mode"), cases())
 def test_sweep_sign_loss_and_finite(type_name: str, mode: str, fc_dir: Path) -> None:
-    """Sweep the drive port over its capability: loss >= 0, finite flows, sign of P_int."""
+    """Sweep the drive port over its capability: loss >= 0, finite flows, sign of P_int
+    (converters 0, producers > 0 when delivering, ideal consumers -P_useful with loss 0)."""
     probe = make(type_name, fc_dir, mode=mode)
     c = ctx()
     port = drive_port(probe)
@@ -83,8 +84,11 @@ def test_sweep_sign_loss_and_finite(type_name: str, mode: str, fc_dir: Path) -> 
         assert check_port_flows(unit, flows, 1e-6, c) == [], (p, flows)
         p_int = unit.internal_power_w(flows, c)
         assert math.isfinite(p_int)
-        if unit.category in (Category.CONVERTER, Category.CONSUMER):
+        if unit.category is Category.CONVERTER:
             assert p_int == 0.0
+        if unit.category is Category.CONSUMER:  # useful power: P_int = -P_useful, loss 0
+            assert p_int == pytest.approx(-sum(f.p_w for f in flows.values()), abs=1e-9)
+            assert unit.loss_w(flows, c) == pytest.approx(0.0, abs=1e-9)
         if unit.category is Category.PRODUCER and p < -1.0:
             assert p_int > 0.0
         metrics = unit.commit(c, flows, c.dt_s)

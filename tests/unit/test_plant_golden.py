@@ -1,67 +1,48 @@
 """Golden tests: v1 plant units against their v0.1 classes at fixed operating points.
 
-Each case steps the v0.1 class once with a setpoint and drives the v1 unit with the resulting
-port power. Removed with the v0.1 engine (WP1 step 7)."""
+Each case drives the v1 unit with the port power that the v0.1 class produced when stepped once
+with a setpoint, and compares flows and metrics. The v0.1 results were captured from the v0.1
+classes before their removal (WP1 step 7) and are stored in
+``reference/plant_golden_v0_1.json``, keyed by the v0.1 type, bus, parameters (file paths as
+base names), setpoint, dt, t and the converter buses.
+"""
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 
 import pytest
-from plant_samples import POWER_CSV, G, buses, ctx, make, write_fuel_cell_tables
+from plant_samples import POWER_CSV, G, ctx, make, write_fuel_cell_tables
 
-from mcpowersimpy.core.buses import DCBus
-from mcpowersimpy.core.context import SimulationContext
 from mcpowersimpy.core.contract import PortFlow
-from mcpowersimpy.core.per_unit import PUBase
-from mcpowersimpy.legacy.plant.consumers.constant_power_load import (
-    ConstantPowerLoad as V01Load,
-)
-from mcpowersimpy.legacy.plant.consumers.time_series_load import TimeSeriesLoad as V01Ts
-from mcpowersimpy.legacy.plant.converters.ac_transformer import AcTransformer as V01Tr
-from mcpowersimpy.legacy.plant.converters.afe_mvac_mvdc_converter import (
-    AFEMvacMvdcConverter as V01Afe,
-)
-from mcpowersimpy.legacy.plant.converters.bidir_dc_link_converter import (
-    BidirDCLinkConverter as V01Bidir,
-)
-from mcpowersimpy.legacy.plant.converters.dab_mvdc_lvdc_converter import (
-    DABMvdcLvdcConverter as V01Dab,
-)
-from mcpowersimpy.legacy.plant.converters.dc_link_converter import DCLinkConverter as V01Dcl
-from mcpowersimpy.legacy.plant.converters.fc_lvdc_conv import FcLvdcConv as V01FcConv
-from mcpowersimpy.legacy.plant.converters.lvdc_lvac_inverter import LvdcLvacInverter as V01Inv
-from mcpowersimpy.legacy.plant.producers.ac_generator_set import ACGeneratorSet as V01Gen
-from mcpowersimpy.legacy.plant.producers.dispatchable_power_source import (
-    DispatchablePowerSource as V01Src,
-)
-from mcpowersimpy.legacy.plant.producers.fuel_cell import FuelCell as V01Fc
-from mcpowersimpy.legacy.plant.storage.battery_pack import BatteryPack as V01Bat
 
 REL = 1e-9
-
-
-def v01_ctx() -> SimulationContext:
-    b = buses()
-    return SimulationContext(
-        buses={n: DCBus(n, s.base.v_base_v, PUBase(s.base.s_base_va, s.base.v_base_v))
-               for n, s in b.items()},
-        base_dir=Path("."),
+REFERENCE = json.loads(
+    (Path(__file__).resolve().parent / "reference" / "plant_golden_v0_1.json").read_text(
+        encoding="utf-8"
     )
+)["cases"]
 
 
-def v01_step(cls, bus: str, params: dict, setpoint: float, dt: float = 1.0, t: float = 1.0,
-             in_bus: str | None = None, out_bus: str | None = None):
-    c = v01_ctx()
-    p = dict(params)
-    if in_bus is not None:
-        p.update(in_bus=in_bus, out_bus=out_bus)
-    unit = cls(name="u", bus=bus, params=p)
-    unit.initialize(c)
-    c.setpoints_pu["u"] = setpoint
-    res = unit.step(t, dt, c)
-    return {inj.bus: inj.p_w for inj in res.injections}, res.metrics, unit
+def golden_key(cls_name, bus, params, setpoint, dt, t, in_bus, out_bus) -> str:
+    def norm(v):
+        if isinstance(v, dict):
+            return {k: norm(x) for k, x in v.items()}
+        if isinstance(v, str) and ("/" in v or "\\" in v):
+            return Path(v).name
+        return v
+
+    return json.dumps([cls_name, bus, norm(params), setpoint, dt, t, in_bus, out_bus],
+                      sort_keys=True)
+
+
+def v01_step(cls_name: str, bus: str, params: dict, setpoint: float, dt: float = 1.0,
+             t: float = 1.0, in_bus: str | None = None, out_bus: str | None = None):
+    """Bus injections (W, positive into the bus) and metrics of the v0.1 class (stored)."""
+    case = REFERENCE[golden_key(cls_name, bus, params, setpoint, dt, t, in_bus, out_bus)]
+    return case["injections_w"], case["metrics"], None
 
 
 @pytest.fixture(scope="module")
@@ -73,7 +54,7 @@ def fc_dir(tmp_path_factory) -> Path:
 
 
 def test_constant_power_load(fc_dir: Path) -> None:
-    inj, _, _ = v01_step(V01Load, "DC1", {"p_w": 50e3}, 0.0)
+    inj, _, _ = v01_step("ConstantPowerLoad", "DC1", {"p_w": 50e3}, 0.0)
     assert make("ConstantPowerLoad", fc_dir).reference(ctx()).p_w == -inj["DC1"]
 
 
@@ -82,14 +63,14 @@ def test_constant_power_load(fc_dir: Path) -> None:
 def test_time_series_load(interp: str, t: float, fc_dir: Path) -> None:
     params = {"file": f"{G}/load_profiles/dewatra_prop_hotel_profile_6h.csv", "p_col": "p_prop_w",
               "interpolation": interp, "t_offset_s": 0.5, "p_scale": 1.1}
-    inj, _, _ = v01_step(V01Ts, "AC1", params, 0.0, t=t)
+    inj, _, _ = v01_step("TimeSeriesLoad", "AC1", params, 0.0, t=t)
     v1 = make("TimeSeriesLoad", fc_dir, **params)
     assert v1.reference(ctx(t_s=t)).p_w == pytest.approx(-inj["AC1"], rel=REL)
 
 
 @pytest.mark.parametrize("setpoint", [0.5, 1.0])
 def test_power_source(setpoint: float, fc_dir: Path) -> None:
-    inj, _, _ = v01_step(V01Src, "DC2", {"p_max_pu": 0.8}, setpoint)
+    inj, _, _ = v01_step("DispatchablePowerSource", "DC2", {"p_max_pu": 0.8}, setpoint)
     cap = make("PowerSource", fc_dir).capability(ctx())["terminal"]
     assert cap.clip_p(-setpoint * 1e6) == pytest.approx(-inj["DC2"], rel=REL)
 
@@ -103,13 +84,17 @@ def _current_csv(folder: Path) -> str:
     return str(path)
 
 
+BESS_EFF = dict(POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv")
+
+
 @pytest.mark.parametrize(
     ("v01_cls", "setpoint", "eff"),
     [
-        (V01Dcl, 0.3, {"type": "pwl_csv_1d", "file": f"{G}/efficiency/pwl_example.csv"}),
-        (V01Bidir, 0.3, dict(POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv")),
-        (V01Bidir, -0.2, dict(POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv")),
-        (V01Bidir, 0.25, {"type": "quadratic_loss", "a0_w": 500.0, "a1": 0.01,
+        ("DCLinkConverter", 0.3,
+         {"type": "pwl_csv_1d", "file": f"{G}/efficiency/pwl_example.csv"}),
+        ("BidirDCLinkConverter", 0.3, BESS_EFF),
+        ("BidirDCLinkConverter", -0.2, BESS_EFF),
+        ("BidirDCLinkConverter", 0.25, {"type": "quadratic_loss", "a0_w": 500.0, "a1": 0.01,
                           "a2_per_w": 1e-8}),
     ],
 )
@@ -123,7 +108,7 @@ def test_dcdc_converter(v01_cls, setpoint: float, eff: dict, fc_dir: Path) -> No
 
 def test_dcdc_current_axis_matches_v01_output_current(tmp_path: Path, fc_dir: Path) -> None:
     eff = {"type": "current_csv_si", "file": _current_csv(tmp_path)}
-    inj, _, _ = v01_step(V01Bidir, "DC1", {"p_max_pu": 0.5, "efficiency": eff}, 0.3,
+    inj, _, _ = v01_step("BidirDCLinkConverter", "DC1", {"p_max_pu": 0.5, "efficiency": eff}, 0.3,
                          in_bus="DC2", out_bus="DC1")
     v1 = make("DcDcConverter", fc_dir, efficiency=eff,
               efficiency_axis={"port": "dc_out", "quantity": "current"})
@@ -133,7 +118,7 @@ def test_dcdc_current_axis_matches_v01_output_current(tmp_path: Path, fc_dir: Pa
 
 def test_fc_lvdc_conv_cp(fc_dir: Path) -> None:
     params = {"efficiency": {"type": "constant", "eta": 0.96}}
-    inj, _, _ = v01_step(V01FcConv, "DC1", params, 0.02, in_bus="DC2", out_bus="DC1")
+    inj, _, _ = v01_step("FcLvdcConv", "DC1", params, 0.02, in_bus="DC2", out_bus="DC1")
     v1 = make("FcLvdcConv", fc_dir, **params)
     flows = v1.transfer(ctx(), "dc_out", PortFlow(-inj["DC1"]))
     assert flows["dc_in"].p_w == pytest.approx(-inj["DC2"], rel=REL)
@@ -147,7 +132,7 @@ AFE = {"efficiency": dict(POWER_CSV, file=f"{G}/afe/eff_vs_power.csv"), "i_ac_ma
 
 @pytest.mark.parametrize("setpoint", [0.6, 1.0])
 def test_afe(setpoint: float, fc_dir: Path) -> None:
-    inj, m, _ = v01_step(V01Afe, "DC2", AFE, setpoint, in_bus="AC2", out_bus="DC2")
+    inj, m, _ = v01_step("AFEMvacMvdcConverter", "DC2", AFE, setpoint, in_bus="AC2", out_bus="DC2")
     v1 = make("AFEMvacMvdcConverter", fc_dir, **AFE)
     c = ctx()
     assert v1.current_cap_pu(c) == pytest.approx(m["p_cap_current_pu"], rel=REL)
@@ -171,7 +156,8 @@ DAB = {"efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv"),
 ])
 def test_dab(setpoint: float, extra: dict, fc_dir: Path) -> None:
     params = dict(DAB, **extra)
-    inj, m, _ = v01_step(V01Dab, "DC1", params, setpoint, in_bus="DC2", out_bus="DC1")
+    inj, m, _ = v01_step("DABMvdcLvdcConverter", "DC1", params, setpoint, in_bus="DC2",
+                         out_bus="DC1")
     v1 = make("DABMvdcLvdcConverter", fc_dir, **params)
     c = ctx()
     assert v1.forward_cap_pu(c) == pytest.approx(m["p_cap_forward_pu"], rel=REL)
@@ -189,7 +175,7 @@ INV = {"efficiency": dict(POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_
 
 @pytest.mark.parametrize("setpoint", [0.5, 1.0])
 def test_inverter(setpoint: float, fc_dir: Path) -> None:
-    inj, m, _ = v01_step(V01Inv, "AC1", INV, setpoint, in_bus="DC1", out_bus="AC1")
+    inj, m, _ = v01_step("LvdcLvacInverter", "AC1", INV, setpoint, in_bus="DC1", out_bus="AC1")
     v1 = make("LvdcLvacInverter", fc_dir, **INV)
     c = ctx()
     assert v1.forward_cap_pu(c) == pytest.approx(m["p_cap_forward_pu"], rel=REL)
@@ -208,7 +194,7 @@ TR_V1 = {"core_loss_w": 1395.0, "r_pu": 0.00786, "x_pu": 0.0593, "winding_temp_c
 
 @pytest.mark.parametrize("setpoint", [0.0, 0.6, 0.95])
 def test_transformer(setpoint: float, fc_dir: Path) -> None:
-    inj, m, _ = v01_step(V01Tr, "AC2", TR_V01, setpoint, in_bus="AC1", out_bus="AC2")
+    inj, m, _ = v01_step("AcTransformer", "AC2", TR_V01, setpoint, in_bus="AC1", out_bus="AC2")
     v1 = make("AcTransformer", fc_dir, **TR_V1)
     c = ctx()
     flows = v1.transfer(c, "secondary", PortFlow(-inj["AC2"]))
@@ -234,7 +220,7 @@ GEN_V01 = dict(GEN, sfoc=dict(GEN["sfoc"], type="csv"))
 @pytest.mark.parametrize("setpoint", [0.3, 0.7, 1.1])
 @pytest.mark.parametrize("basis", ["p_out", "p_internal"])
 def test_generator_set(setpoint: float, basis: str, fc_dir: Path) -> None:
-    inj, m, _ = v01_step(V01Gen, "AC1", dict(GEN_V01, fuel_power_basis=basis), setpoint)
+    inj, m, _ = v01_step("ACGeneratorSet", "AC1", dict(GEN_V01, fuel_power_basis=basis), setpoint)
     v1 = make("ACGeneratorSet", fc_dir, **dict(GEN, fuel_power_basis=basis))
     c = ctx()
     p = v1.capability(c)["ac"].clip_p(-setpoint * 1e6)  # ramp limit 0.5 pu/s from 0
@@ -256,7 +242,7 @@ BAT = {"q_nom_ah": 1250.0, "ocv": {"type": "csv", "file": f"{G}/battery/ocv_line
 
 @pytest.mark.parametrize("setpoint", [0.2, -0.15, 0.6])
 def test_battery(setpoint: float, fc_dir: Path) -> None:
-    inj, m, _ = v01_step(V01Bat, "DC1", BAT, setpoint)
+    inj, m, _ = v01_step("BatteryPack", "DC1", BAT, setpoint)
     v1 = make("BatteryPack", fc_dir, **BAT)
     c = ctx()
     p_b = -v1.capability(c)["dc"].clip_p(-setpoint * 1e6)
@@ -275,7 +261,7 @@ def test_battery(setpoint: float, fc_dir: Path) -> None:
 
 def test_fuel_cell(fc_dir: Path) -> None:
     params = write_fuel_cell_tables(fc_dir)
-    inj, m, _ = v01_step(V01Fc, "DC1", params, 0.03)
+    inj, m, _ = v01_step("FuelCell", "DC1", params, 0.03)
     v1 = make("FuelCell", fc_dir)
     c = ctx()
     flows = {"dc": PortFlow(-inj["DC1"])}

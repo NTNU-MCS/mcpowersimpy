@@ -1,9 +1,8 @@
 # v1 engine
 
 Modules: `mcpowersimpy.core.engine`, `mcpowersimpy.core.timebase`. Command line:
-`mcpowersimpy-run SCENARIO.yaml [--engine auto|v1|v0.1] [--out DIR]`; `auto` (default) selects
-the v1 engine for files with `schema_version: 1` and the v0.1 engine otherwise (until WP1 step
-7, when v1 becomes the only engine).
+`mcpowersimpy-run SCENARIO.yaml [--out DIR] [--format parquet|csv]`. The v1 engine is the only
+engine since WP1 step 7; v0.1 scenario files are converted once with `tools/migrate_v01.py`.
 
 The engine runs a validated schema v1 scenario (`docs/modules/scenario_schema.md`) with the unit
 contract (`unit_contract.md`) and the L1 network balance (`network_balance.md`). It follows the
@@ -55,7 +54,8 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | `loss_problem_steps`, `loss_problems` | steps with unit flow problems (`check_port_flows`), first messages |
 | `bus` | per bus: unserved energy, largest residual |
 
-`EngineOutputs.timeseries`: one row per step with `k`, `t_s` and
+`EngineOutputs.timeseries`: an `io.timeseries.TimeSeries` with the channels of the log profile
+(`docs/modules/logging.md`), one row per recorded step; the full channel set is
 
 | Channel | Content |
 |---|---|
@@ -70,18 +70,18 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | `system.unserved_power_w`, `curtailed_power_w`, `max_abs_bus_residual_pu` | system totals |
 | `solver.iterations`, `solver.converged` | per-step solver diagnostics |
 
-The row list is planned to be replaced by declared, preallocated column buffers with Parquet
-and CSV writers in WP1 step 6.
+The channels are declared before the run; the command line writes `timeseries.parquet` (or
+`.csv`) and the run record `run.json` (`docs/modules/logging.md`).
 
 ## Verification
 
 `tests/integration/test_engine.py` (routing, supervisor commands held for one run and restored,
 `every_n_steps`, topology error after a command, timeline mode, reference, lifecycle and tie
 events, steady-state initialization), `tests/unit/test_timebase.py`,
-`tests/integration/test_charging.py`; all generic scenarios run clean on the v1 engine (`tests/unit`, `tests/integration`, `tests/system`); the regression
-KPIs of the SST vessel cases C1 to C3 match the v0.1 reference within 0.1 %
-(`tests/regression/test_sst_vessel.py`); `tests/regression/test_parity_v01.py` compares the two
-engines on the other generic scenarios.
+`tests/integration/test_charging.py`; all generic scenarios run clean (`tests/unit`,
+`tests/integration`, `tests/system`); the regression KPIs of the SST vessel cases C1 to C3
+match the v0.1 reference within 0.1 % (`tests/regression/test_sst_vessel.py`). Until WP1 step 7
+the parity of the two engines was also checked on all other generic scenarios (within 4e-5).
 
 ## References
 

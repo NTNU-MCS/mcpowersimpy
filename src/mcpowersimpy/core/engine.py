@@ -18,11 +18,13 @@ Per plant step k at t_k (``core.timebase``):
 6. Commit: every unit advances its states with the solved flows and returns its metrics; then
    the lifecycle timers advance by dt.
 
-Log row per step (SI with per-unit mirrors; WP1 step 6 replaces the row list by columnar
-buffers): ``unit.<u>.<channel>`` (``Unit.channels``), ``bus.<b>.{v_pu, p_residual_w,
-p_residual_pu, unserved_w, curtailed_w}`` (and ``f_pu`` on AC buses; unserved and curtailed
-power at the island root bus), ``tie.<t>.p_w``, ``supervisor.<metric>``, ``system.{...}`` and
-``solver.{iterations, converged}``.
+Channels (SI with per-unit mirrors), declared before the run: ``unit.<u>.<channel>``
+(``Unit.channels``; a unit must return exactly these metrics), ``unit.<u>.flag_limiting``,
+``bus.<b>.{v_pu, p_residual_w, p_residual_pu, unserved_w, curtailed_w}`` (and ``f_pu`` on AC
+buses; unserved and curtailed power at the island root bus), ``tie.<t>.p_w``,
+``system.{...}``, ``solver.{iterations, converged}``, and ``supervisor.<metric>`` as returned
+by the supervisor. The log profile, extra channel patterns and decimation of ``logging`` select
+what is recorded (``io.timeseries``); the run KPIs integrate every step.
 
 Run checks recorded in the summary: steps without solver convergence, unit flow problems
 (``check_port_flows``: loss < 0, non-finite values), maximum bus residual, unserved and curtailed
@@ -31,6 +33,7 @@ energy.
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from typing import Any
@@ -52,6 +55,7 @@ from mcpowersimpy.core.network import TopologyError
 from mcpowersimpy.core.registry import UnitRegistry
 from mcpowersimpy.core.solver import BalanceSolver, Solution
 from mcpowersimpy.core.timebase import EventQueue, Timebase
+from mcpowersimpy.io.timeseries import TimeSeries, select_channels
 
 ENGINE_NOTE = "mcpowersimpy v1 engine (unit contract, L1 network balance)"
 J_PER_KWH = 3.6e6
@@ -60,7 +64,7 @@ J_PER_KWH = 3.6e6
 @dataclass
 class EngineOutputs:
     summary: dict[str, Any]
-    timeseries: list[dict[str, Any]]
+    timeseries: TimeSeries
 
 
 class Engine:
@@ -78,9 +82,44 @@ class Engine:
         self.sup_cfg = merged_config(sup) if sup is not None else {}
         self.sup_every = sup.every_n_steps if sup is not None else 1
         self.steady_state_init = rt.initialization == "steady_state"
+        self.decimation = scenario.logging.decimation
+        self.unit_info = [self._unit_info(u) for u in self.net.units.values()]  # configured
+        self.all_channels = self.declared_channels()
+        unit_kpi = {u.name: frozenset(u.kpi_channels) for u in self.net.units.values()}
+        log = scenario.logging
+        self.log_channels = select_channels(
+            self.all_channels, log.profile, log.channels, unit_kpi
+        )
+        selected_late = set(select_channels(["supervisor.x"], log.profile, log.channels))
+
+        def late_ok(name: str) -> bool:
+            return bool(selected_late) or bool(select_channels([name], "kpi", log.channels))
+
+        self._late_ok = late_ok
         self._commands = Commands()
         self._saved: dict[str, tuple[Mode, PortFlow]] = {}
         self.event_log: list[dict[str, Any]] = []
+
+    def declared_channels(self) -> list[str]:
+        """All channels of a row except the supervisor metrics, in log order."""
+        out = ["k", "t_s"]
+        for u in self.net.units.values():
+            out += [f"unit.{u.name}.{c}" for c in u.channels()]
+            out.append(f"unit.{u.name}.flag_limiting")
+            if u.shed_priority > 0:
+                out.append(f"unit.{u.name}.P_shed_W")
+            if u.curtail_priority > 0:
+                out.append(f"unit.{u.name}.P_curtailed_W")
+        for name, bus in self.net.buses.items():
+            out.append(f"bus.{name}.v_pu")
+            if bus.kind is PortKind.AC:
+                out.append(f"bus.{name}.f_pu")
+            out += [f"bus.{name}.{c}" for c in
+                    ("p_residual_w", "p_residual_pu", "unserved_w", "curtailed_w")]
+        out += [f"tie.{t}.p_w" for t in self.net.ties]
+        out += ["system.unserved_power_w", "system.curtailed_power_w",
+                "system.max_abs_bus_residual_pu", "solver.iterations", "solver.converged"]
+        return out
 
     # -- configured state and commands -------------------------------------------------------
 
@@ -131,7 +170,10 @@ class Engine:
         np.random.seed(seed)
         net = self.net
         dt = self.timebase.dt_s
-        rows: list[dict[str, Any]] = []
+        dec = self.decimation
+        ts = TimeSeries(
+            self.log_channels, math.ceil(self.timebase.steps / dec), late=self._late_ok
+        )
         acc = _Accumulator(list(net.buses))
         for k, t in self.timebase:
             self._restore()
@@ -156,11 +198,20 @@ class Engine:
                 raise TopologyError(f"t = {t} s: " + "; ".join(topo.problems))
             ramp_free = k == 0 and self.steady_state_init
             sol = self.solver.solve(t, dt, ramp_free)
-            rows.append(self._commit(k, t, dt, sol, sup_metrics, ramp_free))
+            row = self._commit(k, t, dt, sol, ramp_free)
+            if k % dec == 0:
+                ts.append(row, {f"supervisor.{m}": float(v) for m, v in sup_metrics.items()})
             acc.add(sol, dt)
             for u in net.units.values():
                 u.lifecycle.advance(dt, round(t + dt, 9))
-        return EngineOutputs(summary=self._summary(acc), timeseries=rows)
+        summary = self._summary(acc)
+        summary["logging"] = {
+            "profile": self.scenario.logging.profile,
+            "decimation": dec,
+            "channels": len(ts.names),
+            "rows": len(ts),
+        }
+        return EngineOutputs(summary=summary, timeseries=ts)
 
     def _commit(
         self,
@@ -168,16 +219,21 @@ class Engine:
         t: float,
         dt: float,
         sol: Solution,
-        sup_metrics: dict[str, float],
         ramp_free: bool = False,
-    ) -> dict[str, Any]:
+    ) -> dict[str, float]:
         net = self.net
         ctx = StepContext(t, dt, net.buses, ramp_free)
-        row: dict[str, Any] = {"k": k, "t_s": t}
+        row: dict[str, float] = {"k": float(k), "t_s": t}
         for u in net.units.values():
             metrics = u.commit(ctx, sol.flows[u.name], dt)
-            for key, value in metrics.items():
-                row[f"unit.{u.name}.{key}"] = float(value)
+            declared = u.channels()
+            if len(metrics) != len(declared) or any(c not in metrics for c in declared):
+                raise ValueError(
+                    f"unit '{u.name}': metrics {sorted(metrics)} differ from its declared "
+                    f"channels {sorted(declared)}"
+                )
+            for key in declared:
+                row[f"unit.{u.name}.{key}"] = float(metrics[key])
             row[f"unit.{u.name}.flag_limiting"] = float(sol.limiting.get(u.name, False))
             if u.shed_priority > 0:
                 row[f"unit.{u.name}.P_shed_W"] = sol.shed_w.get(u.name, 0.0)
@@ -198,14 +254,28 @@ class Engine:
             row[f"bus.{name}.curtailed_w"] = curtailed_at[name]
         for name, p in sol.tie_flows_w.items():
             row[f"tie.{name}.p_w"] = p
-        for key, value in sup_metrics.items():
-            row[f"supervisor.{key}"] = float(value)
         row["system.unserved_power_w"] = sol.unserved_w
         row["system.curtailed_power_w"] = sol.curtailed_w
         row["system.max_abs_bus_residual_pu"] = sol.max_residual_pu
         row["solver.iterations"] = float(sol.iterations)
         row["solver.converged"] = float(sol.converged)
         return row
+
+    @staticmethod
+    def _unit_info(u: Any) -> dict[str, Any]:
+        """Type, category, ports and output port of a unit (for post-processing)."""
+        try:
+            out_port = u.regulated_port()
+        except ValueError:
+            out_port = u.ports[-1].name
+        return {
+            "name": u.name,
+            "type": type(u).__name__,
+            "category": u.category.value,
+            "mode": u.mode.value,
+            "ports": dict(u.port_buses),
+            "output_port": out_port,
+        }
 
     def _summary(self, acc: _Accumulator) -> dict[str, Any]:
         sc = self.scenario
@@ -221,6 +291,7 @@ class Engine:
             "seed": int(sc.runtime.seed),
             "buses": list(self.net.buses),
             "units": list(self.net.units),
+            "unit_info": self.unit_info,
             "note": ENGINE_NOTE,
             "provenance": provenance,
             "events": self.event_log,

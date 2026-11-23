@@ -91,6 +91,7 @@ class FuelCell(PlantUnit):
     ports = (PortSpec("dc", PortKind.DC),)
     modes = frozenset({Mode.P, Mode.VDC, Mode.OFF})
     default_mode = Mode.P
+    kpi_channels = ("sfc_g_per_kwh", "damage")
     extra_channels = (
         "I_fc_A", "V_fc_V", "P_gross_W", "P_bop_W", "damage", "k_eol", "sfc_g_per_kwh",
         "eta_net",

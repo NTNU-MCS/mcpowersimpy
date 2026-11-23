@@ -1,7 +1,8 @@
 """Ideal units on the v1 contract for unit and network tests (imported as ``ideal_units``).
 
 IdealLoad:       reference P = p_w >= 0 at port ``dc`` (consumes); capability [0, p_max_w].
-IdealAcLoad:     reference P = p_w, Q = q_var at port ``ac``; limits s_max_va, i_max_a.
+                 All consumed power is useful: P_int = -P_dc, P_loss = 0.
+IdealAcLoad:     reference P = p_w, Q = q_var at port ``ac``; limits s_max_va, i_max_a; P_loss = 0.
 IdealSource:     port ``dc``. Mode P: reference -p_w. Balancing (Vdc, droop): delivers up to
                  p_max_w and absorbs up to p_absorb_max_w; capability [-p_max_w, p_absorb_max_w].
                  Lossless internal source: P_int = -P_dc, so P_loss = 0.
@@ -51,7 +52,15 @@ class _Ideal(Unit):
         return {port: flow}
 
 
-class IdealLoad(_Ideal):
+class _IdealConsumer(_Ideal):
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
+        # Useful power leaves the electrical domain: P_int = -P_useful.
+        return -math.fsum(f.p_w for f in flows.values())
+
+
+class IdealLoad(_IdealConsumer):
     category = Category.CONSUMER
     ports = (PortSpec("dc", PortKind.DC),)
     modes = frozenset({Mode.P, Mode.OFF})
@@ -64,7 +73,7 @@ class IdealLoad(_Ideal):
         return PortFlow(float(self.params.get("p_w", 0.0)))
 
 
-class IdealAcLoad(_Ideal):
+class IdealAcLoad(_IdealConsumer):
     category = Category.CONSUMER
     ports = (PortSpec("ac", PortKind.AC),)
     modes = frozenset({Mode.P})

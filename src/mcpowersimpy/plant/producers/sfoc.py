@@ -107,7 +107,7 @@ SfocSpec = Annotated[
     Field(discriminator="type"),
 ]
 
-# v0.1 type names accepted by the legacy builder, mapped to the v1 names (migration).
+# v0.1 type names, mapped to the v1 names (used by the v0.1 migration).
 V01_SFOC_TYPES = {
     "constant": "constant",
     "points": "points",

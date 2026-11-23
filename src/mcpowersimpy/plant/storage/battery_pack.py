@@ -90,6 +90,7 @@ class BatteryPack(PlantUnit):
     ports = (PortSpec("dc", PortKind.DC),)
     modes = frozenset({Mode.P, Mode.VDC, Mode.OFF})
     default_mode = Mode.P
+    kpi_channels = ("soc", "soh")
     extra_channels = (
         "soc", "soh", "V_ocv_V", "V_b_V", "I_b_A", "vp_V", "P_r0_W", "P_rp_W", "P_ocv_W",
         "P_cap_W", "c_rate", "I_dis_max_A", "I_chg_max_A", "flag_current_limit",

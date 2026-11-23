@@ -11,17 +11,21 @@
     "scenarios": {
       "c1": {
         "path": "scenarios/STEESMAT/dewatra_paper/c1_sst_no_bess.yaml",
-        "sha256": "4a743b470df389f39a26ea1364f7d3c42f6837dd0cf84dccfd3a889645de9552"
+        "v0_1_sha256": "4a743b470df389f39a26ea1364f7d3c42f6837dd0cf84dccfd3a889645de9552",
+        "sha256": "6b889bf84752148674a0235dc50057b1d0fd529b5238fd819116997bf3d34fe6"
       },
       "c2": {
         "path": "scenarios/STEESMAT/dewatra_paper/c2_sst_bess.yaml",
-        "sha256": "51958870becded2618ea8e0a0c683890121a1a444c2b64be958aabacc064f235"
+        "v0_1_sha256": "51958870becded2618ea8e0a0c683890121a1a444c2b64be958aabacc064f235",
+        "sha256": "badaa4e4ef4a52d95bc0a5f6c7c2d79b3940279f35c958faca92739241038d9f"
       },
       "c3": {
         "path": "scenarios/STEESMAT/dewatra_paper/c3_sst_bess_strategic_loading.yaml",
-        "sha256": "1fb0e6b6400564408fcc6a0647bb28e58e1236791be8b69ac90b9896bf515e5e"
+        "v0_1_sha256": "1fb0e6b6400564408fcc6a0647bb28e58e1236791be8b69ac90b9896bf515e5e",
+        "sha256": "7af60074213a0271d2e2afaee7e34b11819f7c33d9f0781f3bcf4d5c60973bb8"
       }
-    }
+    },
+    "v1_migration": "KPIs captured with the v0.1 engine from the v0.1 scenario files (v0_1_sha256); the scenarios were migrated to schema v1 in WP1 step 5 (sha256: the v1 file, LF-normalised). KPIs unchanged."
   },
   "cases": {
     "c1": {

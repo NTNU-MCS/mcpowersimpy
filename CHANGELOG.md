@@ -44,15 +44,24 @@ All notable changes to this project are documented in this file. The format foll
   `DABMvdcLvdcConverter`, `LvdcLvacInverter`, `AcTransformer` (passive), `ACGeneratorSet`,
   `BatteryPack`, `FuelCell`, `FcLvdcConv`; strict efficiency and SFOC curve specs; bus-following
   ports (kind from the bus). Contract test suite over the registry and golden tests against the
-  v0.1 classes.
+  v0.1 classes (v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
 - v1 engine (`core/engine.py`, `core/timebase.py`, `docs/modules/engine.md`): fixed-step
   timebase with multi-rate supervisor and time-ordered timeline events (mode, reference,
   lifecycle, tie), commands held until the next supervisor run, topology check per step, L1
   balance, commit; run KPIs (unserved and curtailed energy, residuals, solver convergence, unit
-  flow problems). Command line option `--engine auto|v1|v0.1` (`auto` selects by
-  `schema_version`). Opt-in `runtime.initialization: steady_state`: step 0 is solved without
+  flow problems). The v1 engine replaces the v0.1 engine (see Removed). Opt-in
+  `runtime.initialization: steady_state`: step 0 is solved without
   ramp limits, so units start at the operating point of the first step (default `none`
   unchanged).
+- Columnar logging of v1 runs (`io/timeseries.py`, `docs/modules/logging.md`): channels
+  declared before the run, preallocated float64 buffers, log profiles `kpi`, `standard`
+  (default), `full` with extra channel patterns and decimation; KPI channels per unit type
+  (`Unit.kpi_channels`); a unit must return exactly its declared channels.
+- Writers (`io/writers.py`): `timeseries.parquet` (default) or `timeseries.csv` (full precision)
+  and the run record `run.json` (`io/run_record.py`): software versions, git commit, scenario
+  files with LF-normalised SHA-256 (overlay chain included), runtime and solver settings,
+  logging, units, data-file provenance, KPIs and event logs. Command line option
+  `--format parquet|csv`. A 6 h mission at 1 s uses about 200 MB (v0.1: about 1.2 GB).
 - Supervisor interface (`control/interface.py`, `docs/modules/supervisors.md`): read-only view
   with unit and bus roles, commands `limit_output`, `follow_output`, `follow`; commanded port
   limits in the unit contract (`Unit.set_limit`, `limited_capability`). Supervisor type
@@ -60,30 +69,37 @@ All notable changes to this project are documented in this file. The format foll
 - Routing in the network balance: a deficit (surplus) of an island first reduces the balancing
   units of other islands that draw from (feed into) it, so that their islands' other balancing
   units take over, before loads are shed.
-- Tests: engine and charging integration tests, parity tests of the v1 and v0.1 engines on the
-  generic scenarios, migration consistency of the generic scenarios.
+- Tests: engine, charging and logging integration tests. Before the v0.1 engine was removed, the
+  two engines were compared on every generic scenario: C1 to C3 within 1.1e-5 relative of the
+  v0.1 reference KPIs, the other scenarios within 4e-5; the regression references remain the
+  guard (they record the SHA-256 of the v0.1 and of the v1 scenario files).
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to
   `plant/{producers,converters,consumers,storage}`; the battery pack is an energy storage device.
-- The v0.1 plant classes moved to `mcpowersimpy.legacy.plant` (used by the v0.1 engine until it
-  is removed); `plant/` holds the v1 units.
-- Generic scenarios migrated to schema v1 in place (`scenarios/generic`); the v0.1 files moved to
-  `scenarios/legacy_v01/generic` for the v0.1 engine and the parity and reference checks (removed
-  in WP1 step 7). `units/dab_reverse.yaml` gets a `PowerSource` in mode `Vdc` on MVDC;
+- `plant/` holds the plant units on the v1 contract.
+- Power sign convention of D4.2 Sec. 6.3 adopted (deviation No. 1): port power positive from the
+  bus into the unit, loss closure with the internal power P_int. A load's P_int is -P_useful, the
+  useful power leaving the electrical domain: ideal loads have loss 0 (a drive model is planned
+  to make the loss the drive loss, WP2). Lifecycle states adopted (deviation No. 6).
+- Generic scenarios migrated to schema v1 in place (`scenarios/generic`). `units/dab_reverse.yaml` gets a `PowerSource` in mode `Vdc` on MVDC;
   `subsystems/genset_transformer_afe_dab.yaml` gets DAB `i_lv_max_a` 1300 A (was 700 A, 560 kW
   at 800 V) and an LVDC load of 900 kW (was 1 MW, more than the chain of 1 MW units delivers
   after its losses).
 - `RuleBasedPmsEems` and `AverageFuelStrategicLoadingPms` issue commands instead of writing unit
   parameters and read bus demand through the bus roles `lvdc` and `lvac` instead of the literal
-  bus names; units are addressed by role only (no default unit names). The v0.1 versions moved
-  to `mcpowersimpy.legacy.control` for the v0.1 engine.
+  bus names; units are addressed by role only (no default unit names).
 - Migration (`tools/migrate_v01.py`): v0.1 battery charging plan to supervisor `SocChargePlan`;
   supervisor bus roles derived from the units, `enabled` defaults to false as in v0.1, the v0.1
   average-fuel modes select `AverageFuelStrategicLoadingPms`; top-level `controls` (not read by
   v0.1) dropped; `FcLvdcConv` modes CP and CV are balancing candidates (they followed the v0.1
   dispatcher setpoint); `FuelCell` CSV references drop `type: csv`; trailing comments of unit
   parameter lines are carried over.
+- Command line: `mcpowersimpy-run SCENARIO [--out DIR] [--format parquet|csv]` runs schema v1
+  scenarios and writes `run.json` and the time series (v0.1 files: convert with
+  `tools/migrate_v01.py`).
+- `mcpowersimpy-report` reads v1 run folders (`run.json`, Parquet or CSV) and derives the v0.1
+  channel names it uses from the port channels (rework planned for WP5).
 - SFOC curve interpolation without numpy per call (same values; the average-fuel strategy
   evaluates it about 10^6 times per 6 h mission).
 - `DispatchablePowerSource` is renamed `PowerSource`; `DCLinkConverter` and
@@ -110,11 +126,21 @@ All notable changes to this project are documented in this file. The format foll
 - Licence changed from GPL-2.0 to GPL-3.0-or-later.
 
 ### Removed
+- The v0.1 engine: load-driven dispatch (`core/dispatch.py`), voltage ownership
+  (`core/voltage_ownership.py`), runtime, bus and context classes (`core/runtime.py`,
+  `core/buses.py`, `core/context.py`, `core/units.py`), the v0.1 scenario loader and models
+  (`config/loader.py`, `config/models.py`), the v0.1 registry (`registry.py`), the output
+  adapter (`adapters/`), the v0.1 plant models and supervisors (`legacy/`) and the v0.1 scenario
+  files. `tools/migrate_v01.py` converts v0.1 scenario files.
+- Empty placeholder modules `core/state_machine.py` (superseded by `core/lifecycle.py`),
+  `control/droop.py`, `control/eems.py` and the `kpi` package (planned to be recreated in WP4
+  and WP5).
 - Project-specific data and scenarios (now kept outside the repository).
 - `ConstantPowerSource` (unregistered, could not run); `PowerSource` in mode `P` covers it.
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- `mcpowersimpy.__version__` is read from the installed package metadata (was "0.0.1").
 - `systems/hybrid_bess_support` logs every unit channel at every step on the v1 engine (v0.1
   omitted the battery and converter setpoint channels after t = 6 s).
 - `subsystems/bess_split` balances on the v1 engine (routing; v0.1: residual up to 5.5e-3 pu and
@@ -122,8 +148,6 @@ All notable changes to this project are documented in this file. The format foll
   data (v0.1: LVDC residual 0.44 pu, 0.244 kWh unserved); their known-issue entries are removed.
 - Case-pack test: scenarios with a physical shortfall are checked for balance and their expected
   unserved energy (listed in the pack's `known_issues.yaml`) instead of being strict xfails.
-- Circular import when `mcpowersimpy.registry` was imported first (`core/__init__.py` no
-  longer re-exports `run_scenario`).
 - Stale scenario paths in the tests.
 - Unused imports and variables reported by ruff.
 
@@ -133,9 +157,6 @@ Pre-existing in v0.1.
   dispatches the BESS with the generic SFOC curve.
 - The transformer model refers `r_pu` to 75 °C (fixed in the code); dry-type data at 120 °C are
   converted in the scenario.
-- The v0.1 engine (load-driven tree dispatch, still selectable with `--engine v0.1` on v0.1
-  files) cannot represent power circulation, bus ties, parallel paths or general bidirectional
-  flow; the v1 engine can.
 
 ## [0.1.0] - 2026-11-06
 

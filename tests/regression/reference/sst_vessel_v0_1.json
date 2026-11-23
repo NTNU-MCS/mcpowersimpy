@@ -11,17 +11,21 @@
     "scenarios": {
       "c1": {
         "path": "scenarios/generic/systems/sst_vessel_c1_no_bess.yaml",
-        "sha256": "e4cbe9778b608b3de0215a366d82dc960f9d9815d0b290f135a154ce8d307801"
+        "v0_1_sha256": "e4cbe9778b608b3de0215a366d82dc960f9d9815d0b290f135a154ce8d307801",
+        "sha256": "65444e3394c0d52bd1c37deb61c878bb8e9ffe5936a847934e34d2cddfac69e3"
       },
       "c2": {
         "path": "scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml",
-        "sha256": "bb3125faeb3626bf0f956cd2bb7ff5b16380b993917bafb0f98e4fcee478735b"
+        "v0_1_sha256": "bb3125faeb3626bf0f956cd2bb7ff5b16380b993917bafb0f98e4fcee478735b",
+        "sha256": "82d9335f25c896ea879baaca4c0359899c6f6fa4f49708bdbdddbf85022e0189"
       },
       "c3": {
         "path": "scenarios/generic/systems/sst_vessel_c3_bess_strategic_loading.yaml",
-        "sha256": "d2099cf9862af7a7fa79c2ce845f5f70b1df31c430a64694b937d03df2440b98"
+        "v0_1_sha256": "d2099cf9862af7a7fa79c2ce845f5f70b1df31c430a64694b937d03df2440b98",
+        "sha256": "2c21f8875e69e559419340d836cc9b001e55082ba8f6cb1f84f091b1f28284ac"
       }
-    }
+    },
+    "v1_migration": "KPIs captured with the v0.1 engine from the v0.1 scenario files (v0_1_sha256); the scenarios were migrated to schema v1 in WP1 step 5 (sha256: the v1 file, LF-normalised). KPIs unchanged."
   },
   "cases": {
     "c1": {

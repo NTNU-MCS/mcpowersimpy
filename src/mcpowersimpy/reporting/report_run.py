@@ -20,6 +20,60 @@ def _read_summary(path: Path) -> dict[str, Any]:
     return obj.get("summary", obj)
 
 
+def _read_v1_run(output_dir: Path) -> tuple[pd.DataFrame, dict[str, Any]] | None:
+    """Time series and summary of a v1 run (``run.json``), or None for a v0.1 output folder.
+
+    The report still reads the v0.1 channel names (its rework is planned for WP5). For a v1
+    run they are derived from the port channels (sign: v1 port power is positive into the unit):
+
+    - consumers: ``p_w`` = sum of port powers;
+    - single-port producers and storage: ``p_out_w`` = -P; storage also ``p_bus_w`` = -P;
+    - two-ports: ``p_in_w`` = P at the input port, ``p_out_w`` = -P at the output port;
+    - every unit: ``p_loss_w`` = ``P_loss_W`` (for a consumer the loss of its drive or
+      conversion; zero for an ideal load).
+    """
+    run_path = output_dir / "run.json"
+    if not run_path.exists():
+        return None
+    record = json.loads(run_path.read_text(encoding="utf-8"))
+    log = record.get("logging", {})
+    ts_path = output_dir / str(log.get("file") or "timeseries.parquet")
+    df = pd.read_parquet(ts_path) if ts_path.suffix == ".parquet" else pd.read_csv(ts_path)
+    extra: dict[str, pd.Series] = {}
+    for u in record.get("units", []):
+        name, ports = u["name"], list(u["ports"])
+        col = {port: f"unit.{name}.{port}.P_W" for port in ports}
+        if not all(c in df.columns for c in col.values()):
+            continue
+        if u["category"] == "consumer":
+            extra[f"unit.{name}.p_w"] = sum(df[c] for c in col.values())
+        elif len(ports) == 1:
+            extra[f"unit.{name}.p_out_w"] = -df[col[ports[0]]]
+            if u["category"] == "storage":
+                extra[f"unit.{name}.p_bus_w"] = -df[col[ports[0]]]
+        else:
+            out = u["output_port"]
+            inp = next(port for port in ports if port != out)
+            extra[f"unit.{name}.p_out_w"] = -df[col[out]]
+            extra[f"unit.{name}.p_in_w"] = df[col[inp]]
+        if f"unit.{name}.P_loss_W" in df.columns:
+            extra[f"unit.{name}.p_loss_w"] = df[f"unit.{name}.P_loss_W"]
+    extra = {k: v for k, v in extra.items() if k not in df.columns}
+    if extra:
+        df = pd.concat([df, pd.DataFrame(extra)], axis=1)
+    rt = record.get("runtime", {})
+    summary = {
+        "scenario": record.get("scenario", {}).get("name", ""),
+        "engine": "v1",
+        "dt": float(rt.get("dt_s", 1.0)) * int(log.get("decimation", 1)),
+        "steps": rt.get("steps"),
+        "seed": rt.get("seed"),
+        "provenance": record.get("provenance", []),
+        "kpis": record.get("kpis", {}),
+    }
+    return df, summary
+
+
 def _has_cols(df: pd.DataFrame, cols: list[str]) -> bool:
     return all(c in df.columns for c in cols)
 
@@ -1326,17 +1380,18 @@ def _write_kpi_report(summary: dict[str, Any], report_dir: Path, plot_files: lis
 
 def generate_report(output_dir: Path) -> None:
     output_dir = output_dir.resolve()
-    ts_path = output_dir / "timeseries.csv"
-    summary_path = output_dir / "summary.json"
-
-    if not ts_path.exists():
-        raise FileNotFoundError(f"Could not find timeseries.csv in {output_dir}")
-
-    df = pd.read_csv(ts_path)
+    v1 = _read_v1_run(output_dir)
+    if v1 is not None:
+        df, summary = v1
+    else:
+        ts_path = output_dir / "timeseries.csv"
+        if not ts_path.exists():
+            raise FileNotFoundError(f"Could not find run.json or timeseries.csv in {output_dir}")
+        df = pd.read_csv(ts_path)
+        summary = _read_summary(output_dir / "summary.json")
     if "t_s" not in df.columns:
-        raise ValueError("timeseries.csv must contain column 't_s'")
+        raise ValueError("the time series must contain column 't_s'")
 
-    summary = _read_summary(summary_path)
     summary["extended_kpis"] = _compute_extended_energy_kpis(df, summary)
 
     report_dir = output_dir / "report"
@@ -1389,7 +1444,8 @@ def main() -> None:
     parser.add_argument(
         "output_dir",
         type=Path,
-        help="Path to a run output directory containing timeseries.csv and summary.json",
+        help="Run output directory: run.json with timeseries.parquet or .csv (v1 engine), "
+        "or timeseries.csv and summary.json (output folders of the former v0.1 engine)",
     )
     args = parser.parse_args()
     generate_report(args.output_dir)

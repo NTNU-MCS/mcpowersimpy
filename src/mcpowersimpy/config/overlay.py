@@ -118,6 +118,20 @@ def load_document(path: Path | str, _chain: tuple[Path, ...] = ()) -> dict[str, 
     return merge_documents(base, data)
 
 
+def document_chain(path: Path | str) -> list[Path]:
+    """The scenario file and the bases it extends, top file first (resolved paths)."""
+    chain: list[Path] = []
+    nxt: Path | None = Path(path).resolve()
+    while nxt is not None:
+        if nxt in chain:
+            raise OverlayError(f"extends cycle at {nxt}")
+        chain.append(nxt)
+        data = yaml.safe_load(nxt.read_text(encoding="utf-8")) or {}
+        ref = data.get("extends") if isinstance(data, dict) else None
+        nxt = (nxt.parent / ref).resolve() if isinstance(ref, str) else None
+    return chain
+
+
 def load_scenario_v1(path: Path | str, registry: UnitRegistry | None = None) -> Scenario:
     """Load, merge and validate a schema v1 scenario file."""
     path = Path(path)

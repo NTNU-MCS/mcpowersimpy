@@ -15,9 +15,9 @@ Loss closure of a unit with ports k = 1..n:
 
 P_int is the internal electrical source power (``Unit.internal_power_w``), positive when the
 internal source delivers electrical power into the unit: genset air-gap power; battery OCV * i
-(negative when charging); fuel cell gross stack power v_fc * i_fc. Converters and consumers have
-P_int = 0. Fuel and hydrogen chemical energy are not part of loss closure; they enter the fuel
-KPIs.
+(negative when charging); fuel cell gross stack power v_fc * i_fc; consumer -P_useful, the useful
+power leaving the electrical domain (an ideal load has loss 0). Converters have P_int = 0. Fuel
+and hydrogen chemical energy are not part of loss closure; they enter the fuel KPIs.
 
 Bus balance at L1 (checked by the network solver every step):
 
@@ -319,6 +319,8 @@ class Unit(ABC):
     balancing_port: ClassVar[str | None] = None
     # Port at which a follower's reference applies (None: the regulated port).
     reference_port: ClassVar[str | None] = None
+    # Metrics recorded in the ``kpi`` log profile besides the port powers and the loss.
+    kpi_channels: ClassVar[tuple[str, ...]] = ()
 
     def __init__(
         self,
@@ -466,7 +468,8 @@ class Unit(ABC):
 
         Positive when the internal source delivers electrical power into the unit: genset
         air-gap power, battery OCV * i (negative when charging), fuel cell gross stack power
-        v_fc * i_fc. Zero for converters and consumers. Chemical fuel or hydrogen power is not
+        v_fc * i_fc; consumer -P_useful (useful power leaving the electrical domain). Zero for
+        converters (the default). Chemical fuel or hydrogen power is not
         included. Pure, no state change. Units whose P_int depends on the bus state (for
         example the stator loss of a generator set) require ``ctx``.
         """

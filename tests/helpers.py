@@ -2,24 +2,18 @@
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
 
-from mcpowersimpy.cli import is_schema_v1
-from mcpowersimpy.config.loader import load_scenario
 from mcpowersimpy.config.overlay import load_scenario_v1
-from mcpowersimpy.core.engine import run_scenario_v1
-from mcpowersimpy.core.runtime import run_scenario
+from mcpowersimpy.core.engine import EngineOutputs, run_scenario_v1
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 GENERIC_SCENARIOS = REPO_ROOT / "scenarios" / "generic"
 CASE_PACK_SCENARIOS = REPO_ROOT / "scenarios" / "STEESMAT"
-# v0.1 originals of the migrated scenarios (v0.1 engine and parity tests; removed in step 7).
-LEGACY_GENERIC_SCENARIOS = REPO_ROOT / "scenarios" / "legacy_v01" / "generic"
-LEGACY_CASE_PACK_SCENARIOS = CASE_PACK_SCENARIOS / "legacy_v01"
 
 # D4.2 verification list: bus residual <= 1e-3 pu.
 RESIDUAL_TOL_PU = 1.0e-3
@@ -28,17 +22,10 @@ LOSS_TOL_W = -1.0e-6
 UNSERVED_TOL_KWH = 1.0e-9
 
 
-def run_in_memory(path: Path) -> tuple[Any, Any]:
-    """Load and run a scenario without writing any output files.
-
-    Schema v1 files run on the v1 engine, v0.1 files on the v0.1 engine (until WP1 step 7).
-    """
-    path = Path(path)
-    if is_schema_v1(path):
-        scenario = load_scenario_v1(path)
-        return scenario, run_scenario_v1(scenario)
-    scenario = load_scenario(path)
-    return scenario, run_scenario(scenario)
+def run_in_memory(path: Path) -> tuple[Any, EngineOutputs]:
+    """Load and run a schema v1 scenario without writing any output files."""
+    scenario = load_scenario_v1(Path(path))
+    return scenario, run_scenario_v1(scenario)
 
 
 def run_clean_problems(
@@ -47,25 +34,23 @@ def run_clean_problems(
     """Return the violations of the generic run checks (empty list = clean run).
 
     Checks: all numeric channels finite, max |bus residual| <= tolerance, every unit loss
-    >= 0 (channel ``P_loss_W``, v0.1 ``p_loss_w``), no unserved energy; for the v1 engine also
-    solver convergence and the per-step unit flow checks. ``check_unserved=False`` skips the
-    unserved-energy check (scenarios with an expected physical shortfall).
-    """
+    >= 0 (channel ``P_loss_W``), no unserved energy, solver convergence and the per-step unit
+    flow checks. ``check_unserved=False`` skips the unserved-energy check (scenarios with an
+    expected physical shortfall)."""
     nonfinite: set[str] = set()
     worst_res: dict[str, float] = {}
     negative_loss: dict[str, float] = {}
-    for row in outputs.timeseries:
-        for key, value in row.items():
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                continue
-            v = float(value)
-            if not math.isfinite(v):
-                nonfinite.add(key)
-                continue
-            if key.startswith("bus.") and key.endswith(".p_residual_pu"):
-                worst_res[key] = max(worst_res.get(key, 0.0), abs(v))
-            elif key.endswith((".p_loss_w", ".P_loss_W")) and v < LOSS_TOL_W:
-                negative_loss[key] = min(negative_loss.get(key, 0.0), v)
+    ts = outputs.timeseries
+    for key in ts.names:  # supervisor metrics may be NaN (not returned at that step)
+        col = ts.column(key)
+        bad = np.isinf(col) if key.startswith("supervisor.") else ~np.isfinite(col)
+        if bad.any():
+            nonfinite.add(key)
+            continue
+        if key.startswith("bus.") and key.endswith(".p_residual_pu") and len(col):
+            worst_res[key] = float(np.max(np.abs(col)))
+        elif key.endswith(".P_loss_W") and len(col) and float(col.min()) < LOSS_TOL_W:
+            negative_loss[key] = float(col.min())
 
     problems: list[str] = []
     if nonfinite:
