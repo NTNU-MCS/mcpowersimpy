@@ -2,10 +2,9 @@
 
 Usage (from the repository root):
     python tests/regression/capture_reference.py sst_vessel [--note TEXT]
-    python tests/regression/capture_reference.py dewatra_paper [--note TEXT]
 
-A deliberate KPI change (for example a model correction) is re-baselined with this script and
-recorded in CHANGELOG.md.
+The reference is a behaviour snapshot: a deliberate physics change that shifts its KPIs (for
+example a model correction) is re-captured with this script and recorded in CHANGELOG.md.
 """
 
 from __future__ import annotations

@@ -57,7 +57,7 @@ tests/         unit/, integration/, system/, regression/
 | `tests/unit` | One unit: registry, single-unit scenarios |
 | `tests/integration` | Two to four units: bus balance and loss closure |
 | `tests/system` | Complete scenarios and the command line interface |
-| `tests/regression` | Fixed KPIs of reference missions (0.1 % tolerance) |
+| `tests/regression` | Behaviour snapshot of the generic SST vessel cases C1 to C3 (0.1 % tolerance) |
 
 Every scenario test checks that all logged channels are finite, every bus residual is at most
 1e-3 pu, every unit loss is non-negative and no load is left unserved. Markers: `slow` (long

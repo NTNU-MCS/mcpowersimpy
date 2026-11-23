@@ -1,8 +1,10 @@
 """In-memory regression KPIs of v1 runs (no file is written).
 
-The references were captured with the v0.1 engine from the v0.1 scenario files (SHA-256 in the
-reference metadata as ``v0_1_sha256``) and are kept as the guard of the v1 engine; the schema v1
-scenario files are their migration (``sha256``).
+``reference/sst_vessel_v0_1.json`` is a behaviour snapshot of the generic SST vessel cases C1 to
+C3, captured with the v0.1 engine from the v0.1 scenario files (``v0_1_sha256``) and reproduced
+by the v1 engine on their schema v1 migration (``sha256``). It is re-captured with
+``capture_reference.py`` and a CHANGELOG entry whenever a deliberate physics change shifts its
+KPIs. ``reference/dewatra_paper_v0_1.json`` is an archive record (see ``reference/README.md``).
 
 Units are identified by type, category and logged channels, never by name:
 
@@ -36,15 +38,6 @@ CASE_SETS: dict[str, tuple[str, dict[str, str]]] = {
             "c1": "scenarios/generic/systems/sst_vessel_c1_no_bess.yaml",
             "c2": "scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml",
             "c3": "scenarios/generic/systems/sst_vessel_c3_bess_strategic_loading.yaml",
-        },
-    ),
-    # Local case pack (git-ignored): exact DeWaTra 2026 paper inputs.
-    "dewatra_paper": (
-        "dewatra_paper_v0_1.json",
-        {
-            "c1": "scenarios/STEESMAT/dewatra_paper/c1_sst_no_bess.yaml",
-            "c2": "scenarios/STEESMAT/dewatra_paper/c2_sst_bess.yaml",
-            "c3": "scenarios/STEESMAT/dewatra_paper/c3_sst_bess_strategic_loading.yaml",
         },
     ),
 }

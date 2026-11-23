@@ -135,6 +135,11 @@ All notable changes to this project are documented in this file. The format foll
 - Empty placeholder modules `core/state_machine.py` (superseded by `core/lifecycle.py`),
   `control/droop.py`, `control/eems.py` and the `kpi` package (planned to be recreated in WP4
   and WP5).
+- The DeWaTra paper regression test (`tests/regression/test_dewatra_paper.py`); its reference
+  `dewatra_paper_v0_1.json` is kept as an archive record (reproducible from tag
+  `v0.1-dewatra`). `sst_vessel_v0_1.json` remains as a behaviour snapshot, re-captured with a
+  CHANGELOG entry whenever a deliberate physics change shifts its KPIs
+  (`tests/regression/reference/README.md`).
 - Project-specific data and scenarios (now kept outside the repository).
 - `ConstantPowerSource` (unregistered, could not run); `PowerSource` in mode `P` covers it.
 - Duplicate and superseded scenario variants.
