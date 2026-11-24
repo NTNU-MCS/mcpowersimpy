@@ -58,6 +58,11 @@ def samples(fc_folder: Path) -> dict[str, tuple[dict[str, str], dict[str, Any]]]
     """type -> (port to bus, params)."""
     return {
         "ConstantPowerLoad": ({"terminal": "DC1"}, {"p_w": 50.0e3}),
+        "StochasticHotelLoad": ({"terminal": "AC1"}, {
+            "phases": [{"start_s": 0.0, "p0_w": 200.0e3}, {"start_s": 600.0, "p0_w": 150.0e3}],
+            "noise": [{"amplitude_w": 10.0e3, "tau_s": 300.0}],
+            "blocks": [{"p_w": 50.0e3, "intervals_s": [[100.0, 200.0]]}],
+        }),
         "TimeSeriesLoad": ({"terminal": "AC1"},
                            {"file": f"{G}/load_profiles/lvac_step_profile.csv"}),
         "PowerSource": ({"terminal": "DC2"}, {"p_max_pu": 0.8}),

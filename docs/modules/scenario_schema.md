@@ -73,7 +73,7 @@ forbidden on DC). `v_base_v` of an AC bus is the line-to-line voltage. Tie: `nam
 | `mode` | type default | `P`, `I`, `Vdc`, `Vf`, `droop`, `standby`, `off`, `passive`, as supported by the type |
 | `lifecycle` | `{initial: RUN}` | `initial` (not PRECHARGE or STOPPING), `precharge_s`, `stopping_s` |
 | `balance_priority` | none | integer >= 0; lower balances first in a set of several balancing units |
-| `droop` | none | `{k_w, p0_w}`; required exactly in mode `droop` |
+| `droop` | none | `{k_w, p0_w}`; only in mode `droop`; required there unless the type derives its law from its parameters (`ACGeneratorSet`) |
 | `shed_priority` | 0 | integer >= 0; 0 = never shed; higher values are shed first |
 | `curtail_priority` | 0 | integer >= 0; 0 = never curtailed; higher values are curtailed first |
 | `v_ref_pu`, `f_ref_pu` | 1.0 | setpoint held on the regulated bus when balancing |

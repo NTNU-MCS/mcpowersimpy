@@ -1,6 +1,10 @@
 """Imports every v1 plant unit module so that the default registry holds all unit types."""
 
-from mcpowersimpy.plant.consumers import constant_power_load, time_series_load
+from mcpowersimpy.plant.consumers import (
+    constant_power_load,
+    stochastic_hotel_load,
+    time_series_load,
+)
 from mcpowersimpy.plant.converters import (
     ac_transformer,
     afe_mvac_mvdc_converter,
@@ -14,6 +18,7 @@ from mcpowersimpy.plant.storage import battery_pack
 
 UNIT_MODULES = (
     constant_power_load,
+    stochastic_hotel_load,
     time_series_load,
     ac_transformer,
     afe_mvac_mvdc_converter,

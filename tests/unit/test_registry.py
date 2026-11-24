@@ -21,6 +21,7 @@ EXPECTED = {
     "LvdcLvacInverter": ("converters", Category.CONVERTER),
     "ConstantPowerLoad": ("consumers", Category.CONSUMER),
     "TimeSeriesLoad": ("consumers", Category.CONSUMER),
+    "StochasticHotelLoad": ("consumers", Category.CONSUMER),
     "BatteryPack": ("storage", Category.STORAGE),
 }
 

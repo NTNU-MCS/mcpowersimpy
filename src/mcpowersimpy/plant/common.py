@@ -211,6 +211,63 @@ class IdealConsumer(PlantUnit):
         return -math.fsum(f.p_w for f in flows.values())
 
 
+class DriveConsumer(IdealConsumer):
+    """Consumer with an optional drive efficiency (D4.2 Sec. 4.7.1, propulsion electric load).
+
+    With the consumed electrical power P_cons = sum of port powers and eta_drv(x) evaluated at
+    x = P_cons / P_rating (pu; P_rating = ``drive_rating_w`` or the bus S_base):
+
+        P_useful = eta_drv P_cons,  P_loss,drv = (1 - eta_drv) P_cons,  P_int = -P_useful
+
+    so the unit loss is the drive loss. Without a drive model eta_drv = 1 (ideal load).
+    """
+
+    drive_rating_w: float | None = None
+
+    def setup_drive(self, spec: Any, rating_w: float | None) -> None:
+        self._drive: EfficiencyModel | None = (
+            None if spec is None else build_efficiency(spec, self.provenance, 1.0)
+        )
+        self.drive_rating_w = rating_w
+
+    @property
+    def has_drive(self) -> bool:
+        return getattr(self, "_drive", None) is not None
+
+    def drive_eta(self, p_cons_w: float, ctx: StepContext | None) -> float:
+        if not self.has_drive or p_cons_w <= 0.0:
+            return 1.0
+        rating = self.drive_rating_w
+        if rating is None:
+            if ctx is None:
+                raise ValueError(f"unit '{self.name}': drive efficiency needs the step context")
+            rating = self.bus_of(ctx, self.ports[0].name).base.s_base_va
+        op = {"output_power_w": p_cons_w, "output_current_a": 0.0, "forward": True}
+        return float(self._drive.eta(p_cons_w / rating, **op))  # type: ignore[union-attr]
+
+    def internal_power_w(
+        self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
+    ) -> float:
+        p = math.fsum(f.p_w for f in flows.values())
+        return -self.drive_eta(p, ctx) * p if self.has_drive else -p
+
+    def drive_metrics(self, ctx: StepContext, flows: Mapping[str, PortFlow], demand_w: float
+                      ) -> dict[str, float]:
+        """``P_unserved_W`` and, with a drive, ``eta_drive``, ``P_shaft_W``, ``P_loss_drive_W``."""
+        p = math.fsum(f.p_w for f in flows.values())
+        out = {"P_unserved_W": max(0.0, demand_w - p)}
+        if self.has_drive:
+            eta = self.drive_eta(p, ctx)
+            out.update({"eta_drive": eta, "P_shaft_W": eta * p,
+                        "P_loss_drive_W": (1.0 - eta) * p})
+        return out
+
+    def drive_channels(self) -> tuple[str, ...]:
+        return ("P_unserved_W",) + (
+            ("eta_drive", "P_shaft_W", "P_loss_drive_W") if self.has_drive else ()
+        )
+
+
 class EtaTwoPortBase(PlantUnit):
     """Two-port with an efficiency curve evaluated at the axis port (see module docstring)."""
 

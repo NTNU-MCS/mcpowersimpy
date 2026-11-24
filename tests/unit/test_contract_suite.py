@@ -58,7 +58,7 @@ def test_registry_covers_the_approved_types() -> None:
     assert set(TYPES) == {
         "ConstantPowerLoad", "TimeSeriesLoad", "PowerSource", "DcDcConverter",
         "AFEMvacMvdcConverter", "DABMvdcLvdcConverter", "LvdcLvacInverter", "AcTransformer",
-        "ACGeneratorSet", "BatteryPack", "FuelCell", "FcLvdcConv",
+        "ACGeneratorSet", "BatteryPack", "FuelCell", "FcLvdcConv", "StochasticHotelLoad",
     }
 
 

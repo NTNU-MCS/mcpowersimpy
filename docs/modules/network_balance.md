@@ -20,6 +20,15 @@ Sharing rule of a balancing set: `single` (one unit), `priority` (all units have
 `balance_priority`; lower first), `droop` (all units in `droop` mode with a `Droop` law). The rule
 is `none` for an island without balancing units.
 
+Droop sharing solves sum_u clip(p0_u + k_u delta, lo_u, hi_u) = x for the common per-unit
+deviation delta (for gensets delta = (f_ref - f) / f_ref). Isochronous units
+(`Unit.isochronous`, for example a genset with `governor: isochronous`, p0 = 0 and k = rating, so
+equal per-unit sharing) hold the reference. In a set that mixes droop and isochronous units
+(`share_mixed`), the droop units deliver clip(p0_u) (their power at delta = 0) and the
+isochronous units share the residual; once the isochronous units are at their limits, the droop
+units take the rest along their droop lines (delta leaves 0). The result is continuous and
+non-decreasing in x.
+
 `Network.check()` rejects: passive meshes (including a passive element parallel to a closed tie),
 passive elements that are not two-ports, islands that join AC and DC buses, droop units mixed with
 other balancing units, several balancing units without distinct priorities or droop laws, and

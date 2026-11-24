@@ -133,6 +133,13 @@ EfficiencySpec = Annotated[
 ]
 
 
+# Drive efficiency of a load (D4.2: constant, piecewise curve or lookup map vs load).
+DriveEfficiencySpec = Annotated[
+    ConstantEff | PwlEff | PwlCsvEff | PowerCsvEff,
+    Field(discriminator="type"),
+]
+
+
 def curve_quantity(spec: object) -> str | None:
     """Axis quantity ('power', 'current') of a spec, None for constant or no spec."""
     kind = getattr(spec, "type", None)

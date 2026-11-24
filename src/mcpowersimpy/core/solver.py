@@ -171,6 +171,39 @@ def share_droop(x: float, p0: list[float], k: list[float], lo: list[float], hi: 
     raise RuntimeError("droop sharing found no solution")  # unreachable for lo <= hi
 
 
+def share_mixed(x: float, p0: list[float], k: list[float], lo: list[float], hi: list[float],
+                iso: list[bool]) -> list[float]:
+    """Droop set with isochronous units (PowerSysSim background note: isochronous load sharing).
+
+    The isochronous units hold the reference (delta = 0), so the droop units deliver
+    clip(p0_j) and the isochronous units share the residual by their own laws. When the
+    isochronous units reach their limits, the deviation leaves the reference and the droop units
+    take the rest along their droop lines. Continuous and non-decreasing in x.
+    """
+    ii = [i for i, f in enumerate(iso) if f]
+    dd = [i for i, f in enumerate(iso) if not f]
+    out = [0.0] * len(iso)
+    fixed = [_clip(p0[i], lo[i], hi[i]) for i in dd]
+    rem = x - math.fsum(fixed)
+    iso_lo, iso_hi = math.fsum(lo[i] for i in ii), math.fsum(hi[i] for i in ii)
+    if iso_lo <= rem <= iso_hi:
+        part = share_droop(rem, [p0[i] for i in ii], [k[i] for i in ii],
+                           [lo[i] for i in ii], [hi[i] for i in ii])
+        for i, d in zip(ii, part, strict=True):
+            out[i] = d
+        for i, d in zip(dd, fixed, strict=True):
+            out[i] = d
+        return out
+    lim = hi if rem > iso_hi else lo
+    for i in ii:
+        out[i] = lim[i]
+    part = share_droop(x - math.fsum(lim[i] for i in ii), [p0[i] for i in dd],
+                       [k[i] for i in dd], [lo[i] for i in dd], [hi[i] for i in dd])
+    for i, d in zip(dd, part, strict=True):
+        out[i] = d
+    return out
+
+
 # -- problem evaluation ----------------------------------------------------------------------
 
 
@@ -253,6 +286,9 @@ class _Problem:
         if isl.rule == "droop" and all(u.droop is not None for u in units):
             p0 = [u.droop.p0_w for u in units]  # type: ignore[union-attr]
             k = [u.droop.k_w for u in units]  # type: ignore[union-attr]
+            iso = [u.isochronous for u in units]
+            if any(iso) and not all(iso):
+                return share_mixed(x, p0, k, lo, hi, iso)
             return share_droop(x, p0, k, lo, hi)
         return share_priority(x, lo, hi)
 

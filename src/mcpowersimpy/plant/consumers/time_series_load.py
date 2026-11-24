@@ -6,9 +6,11 @@ Port ``terminal`` (kind follows the bus). Follower (mode ``P``) with reference
 
 where P_csv is the CSV power (``p_col``, or the sum of ``p_cols``) times ``power_scale_to_w``
 at CSV time times ``time_scale_to_s``, interpolated ``previous`` (zero-order hold) or
-``linear``, held or zero outside the profile. P_terminal = P_demand unless shed; all of it is
-useful power: P_int = -P_terminal, P_loss = 0. Equations unchanged from v0.1:
-``docs/modules/time_series_load.md``.
+``linear``, held or zero outside the profile. P_terminal = P_demand unless shed (D4.2
+p_prop,cons = sat(p_prop,dem, p_min, p_max), with time-varying caps from commanded limits);
+P_unserved = max(0, P_demand - P_terminal). Useful power P_useful = eta_drv P_terminal,
+P_int = -P_useful, P_loss = (1 - eta_drv) P_terminal (D4.2 drive loss; eta_drv = 1 without
+``drive_efficiency``, the v0.1 ideal load). ``docs/modules/time_series_load.md``.
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ from mcpowersimpy.core.contract import (
 )
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.core.resources import register_provenance
-from mcpowersimpy.plant.common import INF, IdealConsumer
+from mcpowersimpy.plant.common import INF, DriveConsumer
+from mcpowersimpy.plant.efficiency_config import DriveEfficiencySpec
 
 
 class TimeSeriesLoadParams(BaseModel):
@@ -51,10 +54,12 @@ class TimeSeriesLoadParams(BaseModel):
     hold_after_end: bool = True
     p_min_w: float | None = None
     p_max_w: float | None = None
+    drive_efficiency: DriveEfficiencySpec | None = None
+    drive_rating_w: float | None = Field(None, gt=0.0)
 
 
 @register_unit(TimeSeriesLoadParams)
-class TimeSeriesLoad(IdealConsumer):
+class TimeSeriesLoad(DriveConsumer):
     category = Category.CONSUMER
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.OFF})
@@ -65,6 +70,8 @@ class TimeSeriesLoad(IdealConsumer):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = TimeSeriesLoadParams.model_validate(self.params)
+        self.setup_drive(c.drive_efficiency, c.drive_rating_w)
+        self.extra_channels = ("P_demand_W", *self.drive_channels())  # type: ignore[misc]
         cols = c.p_cols if c.p_cols is not None else [c.p_col or "p_w"]
         path = Path(c.file)
         register_provenance(self.provenance, path, kind="time_series_load_csv")
@@ -123,4 +130,6 @@ class TimeSeriesLoad(IdealConsumer):
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
-        return self.finish_metrics(ctx, flows, {"P_demand_W": self.demand_w(ctx.t_s)})
+        demand = self.demand_w(ctx.t_s)
+        extra = {"P_demand_W": demand, **self.drive_metrics(ctx, flows, demand)}
+        return self.finish_metrics(ctx, flows, extra)

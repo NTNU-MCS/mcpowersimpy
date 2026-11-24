@@ -153,7 +153,7 @@ def test_unknown_type_lists_registered_types() -> None:
         ({"ports": {"a": "MV", "b": "XX"}}, "unknown bus 'XX'"),
         ({"mode": "I"}, "does not support mode 'I'"),
         ({"mode": "turbo"}, "unknown mode 'turbo'"),
-        ({"droop": {"k_w": 1e6}}, "droop law is required exactly in mode droop"),
+        ({"droop": {"k_w": 1e6}}, "droop law is given only in mode droop"),
         ({"balance_priority": -1}, "greater than or equal to 0"),
         ({"shed_priority": True}, "valid integer"),
         ({"v_ref_pu": 0.0}, "greater than 0"),
@@ -180,7 +180,7 @@ def test_port_kind_must_match_bus_kind() -> None:
 def test_droop_mode_requires_law() -> None:
     doc = base_doc()
     doc["units"][0]["mode"] = "droop"
-    rejects(doc, "droop law is required")
+    rejects(doc, "mode droop needs a droop law")
     doc["units"][0]["droop"] = {"k_w": 1.0e6, "p0_w": 0.0}
     validate(doc)
 

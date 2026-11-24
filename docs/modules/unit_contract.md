@@ -110,7 +110,9 @@ Network roles in the balance solver (`docs/modules/network_balance.md`):
   the initial value); units with profiles override `reference`.
 - **Balancing** (`Vdc`, `Vf`, `droop`): delivers a share of its island's balance at
   `regulated_port()`. Several balancing units in one island share by `balance_priority` (lower
-  first, distinct values) or by a `Droop` law (D = p0_w + k_w * delta).
+  first, distinct values) or by a `Droop` law (D = p0_w + k_w * delta). A type with
+  `derives_droop` builds its law from its own parameters when the scenario gives none; an
+  `isochronous` unit holds the reference in a mixed droop set (`network_balance.md`).
 - **Passive**: two-port whose flows follow from the node balances.
 
 Per-unit priorities: `shed_priority` (loads) and `curtail_priority` (sources in `P` mode),

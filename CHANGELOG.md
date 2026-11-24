@@ -99,6 +99,15 @@ All notable changes to this project are documented in this file. The format foll
   the actual secondary current; core loss at a selectable port; optional reactive accounting
   (leakage reactance and magnetising susceptance, `include_reactive`); secondary-voltage
   estimate with window flag.
+- `ACGeneratorSet` load sharing at L1 (WP2): the droop law is derived from the governor
+  parameters (`governor: droop` or `isochronous`, `speed_droop_percent`, `f_no_load_hz`, rating)
+  unless the scenario gives one; isochronous gensets share equally in per unit at f_ref; mixed
+  droop and isochronous sets (`core.solver.share_mixed`); static bus frequency channel `f_hz`.
+- Drive efficiency for `ConstantPowerLoad` and `TimeSeriesLoad` (D4.2 propulsion load: P_useful
+  = eta_drv P, the unit loss is the drive loss) and the per-load channel `P_unserved_W`.
+- `StochasticHotelLoad` (D4.2 hotel model): phase base load, Ornstein-Uhlenbeck coloured noise
+  with exact discretisation, scheduled block loads; seeded from the scenario seed and the unit
+  name (`seed_rng`, called by the engine).
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to
@@ -150,6 +159,8 @@ All notable changes to this project are documented in this file. The format foll
   the only v0.1 golden case is forward flow and is unchanged.
 - `BatteryPack` C-rate limits refer to the nominal capacity q_nom_ah (D4.2 r = I_b / C_nom); WP1
   scaled them with the SoH. Results differ only for soh_init < 1 (no tracked scenario sets it).
+- Schema: a `droop` law is still allowed only in mode `droop`, but is no longer required there
+  for unit types that derive it from their parameters (`ACGeneratorSet`).
 - Scenarios reorganised into `scenarios/generic/{units,subsystems,systems}`; `meta.name` equals
   the file name.
 - Generic scenario plant parameters: 1000 kVA dry-type transformer losses from EU Regulation

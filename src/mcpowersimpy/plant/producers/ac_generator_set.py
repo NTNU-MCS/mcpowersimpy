@@ -1,5 +1,20 @@
-"""AC generator set (v1 contract; averaged power port, L1). Not specified in D4.2; used by the
-SST vessel cases (DeWaTra type).
+"""AC generator set (v1 contract; averaged power port, L1). Not specified in D4.2 Ch. 4;
+equations from the PowerSysSim and HES background notes (diesel gensets, droop and isochronous
+load sharing); used by the SST vessel cases (DeWaTra type).
+
+Load sharing at L1 (mode ``droop``, several gensets on one AC bus). With delta = (f_ref - f)/f_ref
+the per-unit frequency drop below the reference and P_n the rated power for droop
+(``p_rated_for_droop_w``, else ``s_rating_va``):
+
+    governor droop:        f = f_nl - (d / 100) (D / P_n) f_ref
+                           =>  D = p0 + k delta,  k = P_n / (d / 100),  p0 = k (f_nl - f_ref) / f_ref
+    governor isochronous:  f = f_ref,  equal per-unit sharing: p0 = 0, k = P_n
+
+The law is derived from the parameters unless the scenario gives an explicit ``droop`` law.
+In a set with droop and isochronous units, the droop units hold their power at f_ref and the
+isochronous units share the residual (``core.solver.share_mixed``). ``f_hz`` is the static bus
+frequency from the solved law: f_ref (1 - delta), delta = (D - p0) / k; f_ref for isochronous
+units. Swing equation and governor dynamics (L2) are planned for v1.1.
 
 Port ``ac`` (AC). Delivered power D = -P_ac, reactive Q_out = -Q_ac. Equations unchanged from
 v0.1 (``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base of the bus):
@@ -28,6 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from mcpowersimpy.core.contract import (
     Category,
+    Droop,
     Mode,
     PortCapability,
     PortFlow,
@@ -62,6 +78,7 @@ class ACGeneratorSetParams(BaseModel):
     f_ref_hz: float = Field(50.0, gt=0.0)
     f_no_load_hz: float | None = Field(None, gt=0.0)
     speed_droop_percent: float = Field(0.0, ge=0.0)
+    governor: Literal["droop", "isochronous"] = "droop"
     p_rated_for_droop_w: float | None = Field(None, gt=0.0)
     voltage_droop_percent: float = Field(0.0, ge=0.0)
     q_rated_for_droop_var: float | None = Field(None, gt=0.0)
@@ -82,16 +99,20 @@ class ACGeneratorSet(PlantUnit):
     modes = frozenset({Mode.VF, Mode.DROOP, Mode.P, Mode.STANDBY, Mode.OFF})
     default_mode = Mode.VF
     kpi_channels = ("fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg")
+    derives_droop = True
     extra_channels = (
         "P_stator_W", "P_fixed_W", "S_VA", "I_ac_A", "pf", "load_pu_on_rating",
         "sfoc_g_per_kwh", "fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg",
-        "energy_out_kwh", "energy_internal_kwh", "f_cmd_hz", "v_cmd_pu", "p_cap_pu",
+        "energy_out_kwh", "energy_internal_kwh", "f_cmd_hz", "f_hz", "v_cmd_pu", "p_cap_pu",
         "flag_current_limit", "flag_srating_limit",
     )
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = ACGeneratorSetParams.model_validate(self.params)
+        self.isochronous = c.governor == "isochronous"
+        if self.droop is None:  # without a law the network check reports the droop unit
+            self.droop = self.derived_droop()
         self._sfoc = build_sfoc(c.sfoc, self.provenance)
         self.p_prev_pu = c.p_init_pu
         self.q_prev_pu = c.q_ref_pu if c.q_init_pu is None else c.q_init_pu
@@ -101,6 +122,27 @@ class ACGeneratorSet(PlantUnit):
         self.energy_internal_kwh = c.energy_internal_init_kwh
 
     # -- helpers -------------------------------------------------------------------------------
+
+    def derived_droop(self) -> Droop | None:
+        """Droop law from the governor parameters (None if the rating or droop is missing)."""
+        c = self.cfg
+        p_n = c.p_rated_for_droop_w if c.p_rated_for_droop_w is not None else c.s_rating_va
+        if p_n is None:
+            return None
+        if self.isochronous:
+            return Droop(k_w=p_n, p0_w=0.0)
+        if c.speed_droop_percent <= 0.0:
+            return None
+        k = p_n / (c.speed_droop_percent / 100.0)
+        f_nl = c.f_no_load_hz if c.f_no_load_hz is not None else c.f_ref_hz
+        return Droop(k_w=k, p0_w=k * (f_nl - c.f_ref_hz) / c.f_ref_hz)
+
+    def frequency_hz(self, d_w: float) -> float:
+        """Static bus frequency from the solved droop law (f_ref outside mode droop)."""
+        f_ref = self.cfg.f_ref_hz
+        if self.mode is not Mode.DROOP or self.droop is None or self.isochronous:
+            return f_ref
+        return f_ref * (1.0 - (d_w - self.droop.p0_w) / self.droop.k_w)
 
     def s_base(self, ctx: StepContext) -> float:
         return self.bus_of(ctx, "ac").base.s_base_va
@@ -203,6 +245,7 @@ class ACGeneratorSet(PlantUnit):
             "energy_out_kwh": self.energy_out_kwh,
             "energy_internal_kwh": self.energy_internal_kwh,
             "f_cmd_hz": f_nl - c.speed_droop_percent / 100.0 * d / p_r * c.f_ref_hz,
+            "f_hz": self.frequency_hz(d),
             "v_cmd_pu": self.v_ref_pu - c.voltage_droop_percent / 100.0 * q_out / q_r,
             "p_cap_pu": self.cap_w(ctx, abs(q_out)) / s,
             "flag_current_limit": float(c.i_ac_max_a < 1.0e11

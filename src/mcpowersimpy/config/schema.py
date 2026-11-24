@@ -184,8 +184,10 @@ class UnitSpec(Strict):
                 f"{supported}"
             )
         self.mode = mode.value
-        if (mode is Mode.DROOP) != (self.droop is not None):
-            raise ValueError(f"unit '{self.name}': a droop law is required exactly in mode droop")
+        if self.droop is not None and mode is not Mode.DROOP:
+            raise ValueError(f"unit '{self.name}': a droop law is given only in mode droop")
+        if mode is Mode.DROOP and self.droop is None and not ut.cls.derives_droop:
+            raise ValueError(f"unit '{self.name}': mode droop needs a droop law")
         if self.reference is not None and self.reference.q_var != 0.0:
             ref_port = ut.reference_port()
             # A bus-following reference port is checked against its bus in Scenario.

@@ -8,9 +8,10 @@ Module: `mcpowersimpy.plant.producers.ac_generator_set`. Category: producer. Uni
 |---|---|
 | `ac` | AC |
 
-Modes: `Vf` (default), `droop`, `P`, `standby`, `off`.
+Modes: `Vf` (default, single genset forming the bus), `droop` (load sharing between several
+gensets on one AC bus), `P`, `standby`, `off`.
 
-## Equations (unchanged from v0.1), D = -P_ac, Q_out = -Q_ac, S_r = rating
+## Equations (losses and fuel unchanged from v0.1), D = -P_ac, Q_out = -Q_ac, S_r = rating
 
     P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)
     P_fixed  = p_fixed_loss_w if D > 0
@@ -19,7 +20,29 @@ Modes: `Vf` (default), `droop`, `P`, `standby`, `off`.
     m_fuel   = SFOC(x / S_r, x / 1000) x / 3.6e9 kg/s,  x = D (p_out) or P_int (p_internal)
     m_CO2    = co2_kg_per_kg_fuel m_fuel
 
-Droop metrics: f = f_nl - s_f / 100 D / P_r f_ref, v = v_ref - s_v / 100 Q_out / Q_r.
+## Load sharing at L1
+
+PowerSysSim background note (governor droop and isochronous modes) and HES background note
+(static droop-based load sharing). With delta = (f_ref - f) / f_ref, the per-unit frequency drop
+below the reference, and P_n the rated power for droop (`p_rated_for_droop_w`, else
+`s_rating_va`):
+
+    governor droop:        f = f_nl - (d / 100) (D / P_n) f_ref
+                           D = p0 + k delta,  k = P_n / (d / 100),  p0 = k (f_nl - f_ref) / f_ref
+    governor isochronous:  f = f_ref,  D = k delta with k = P_n, p0 = 0 (equal per-unit sharing)
+
+The network solves the common delta of all droop units on the bus (`network_balance.md`). The
+law is derived from the parameters (`governor`, `speed_droop_percent`, `f_no_load_hz`,
+`f_ref_hz`, `p_rated_for_droop_w` or `s_rating_va`) unless the scenario gives an explicit
+`droop` law. In a set mixing droop and isochronous gensets, the droop gensets hold their power
+at f_ref and the isochronous gensets share the rest; when these reach their limits, the droop
+gensets move along their lines. Channels: `f_hz` (static bus frequency from the solved law,
+f_ref (1 - (D - p0) / k); f_ref for isochronous units and outside mode `droop`) and `f_cmd_hz`
+(droop line evaluated at D, v0.1 metric). Voltage droop: v = v_ref - s_v / 100 Q_out / Q_r
+(metric).
+
+Swing equation, engine lag and governor dynamics (L2) are planned for v1.1 as bus-frequency
+dynamics in the solver, because parallel gensets share one bus frequency.
 
 ## Limits (pu of S_base)
 
@@ -42,13 +65,28 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 `p_min_pu`, `p_max_pu`, `enforce_p_min_when_running`, `q_ref_pu`, `q_min_pu`, `q_max_pu`,
 `ramp_p_pu_per_s`, `ramp_q_pu_per_s`, `s_rating_va`, `i_ac_max_a`, `rs_pu`, `p_fixed_loss_w`,
 `sfoc`, `fuel_power_basis`, `co2_kg_per_kg_fuel`, `f_ref_hz`, `f_no_load_hz`,
-`speed_droop_percent`, `p_rated_for_droop_w`, `voltage_droop_percent`, `q_rated_for_droop_var`,
-initial values, limit-flag tolerances. The v0.1 `v_ref_pu` is the unit field `v_ref_pu`.
+`speed_droop_percent`, `governor` (`droop`, `isochronous`), `p_rated_for_droop_w`,
+`voltage_droop_percent`, `q_rated_for_droop_var`, initial values, limit-flag tolerances. The v0.1
+`v_ref_pu` is the unit field `v_ref_pu`.
+
+## Notation and equation differences
+
+- The PowerSysSim note writes the droop setpoint in per unit, f_sp = f_ref - (d% / 100) P / P_n,
+  and the isochronous setpoint with a load-sharing line,
+  f_sp = f_ref - k_iso (P_j / P_n,j - mean_i P_i / P_n,i). At steady state the isochronous line
+  drives all units to equal per-unit load at f_ref, which is the L1 law above.
+- The HES note uses omega_j = u_j - k_droop p_j with u_j the no-load reference (per unit) and
+  k_droop typically 3 to 5 %; here u_j = f_nl / f_ref and k_droop = d / 100 on the rating P_n.
+- The HES note normalises the bus load by the installed capacity on the bus; the solver uses SI
+  powers, which is equivalent.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/integration/test_genset_sharing.py` (equal and unequal droops, isochronous, mixed with and without saturation, a saturated droop unit, missing rating), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
 
 ## References
 
-- Not specified in D4.2; generator model of the SST vessel cases (DeWaTra type).
+- Not specified in D4.2 Ch. 4; generator model of the SST vessel cases (DeWaTra type).
+- PowerSysSim background note (`PowerSysSim_Saber_Modeling_DRAFT.tex`, speed control: droop and
+  isochronous modes); HES background note (`HESmdl`, static load-sharing equations based on droop
+  curves).

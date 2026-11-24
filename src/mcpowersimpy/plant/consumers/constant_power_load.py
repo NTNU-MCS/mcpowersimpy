@@ -2,9 +2,11 @@
 
 Port ``terminal`` (kind follows the bus). Follower (mode ``P``):
 
-    P_terminal = p_w >= 0          (reference; shedding scales it down)
-    P_useful = P_terminal,  P_int = -P_useful,  P_loss = P_terminal + P_int = 0
+    P_terminal = p_w >= 0                 (reference; shedding scales it down)
+    P_useful = eta_drv P_terminal,  P_int = -P_useful,  P_loss = (1 - eta_drv) P_terminal
+    P_unserved = max(0, p_w - P_terminal)
 
+eta_drv = 1 without ``drive_efficiency`` (ideal load, loss 0); see ``plant.common.DriveConsumer``.
 Equations: ``docs/modules/constant_power_load.md``.
 """
 
@@ -23,16 +25,19 @@ from mcpowersimpy.core.contract import (
     StepContext,
 )
 from mcpowersimpy.core.registry import register_unit
-from mcpowersimpy.plant.common import INF, IdealConsumer
+from mcpowersimpy.plant.common import INF, DriveConsumer
+from mcpowersimpy.plant.efficiency_config import DriveEfficiencySpec
 
 
 class ConstantPowerLoadParams(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     p_w: float = Field(1000.0, ge=0.0)
+    drive_efficiency: DriveEfficiencySpec | None = None
+    drive_rating_w: float | None = Field(None, gt=0.0)
 
 
 @register_unit(ConstantPowerLoadParams)
-class ConstantPowerLoad(IdealConsumer):
+class ConstantPowerLoad(DriveConsumer):
     category = Category.CONSUMER
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.OFF})
@@ -40,7 +45,9 @@ class ConstantPowerLoad(IdealConsumer):
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self.cfg = ConstantPowerLoadParams.model_validate(self.params)
+        c = self.cfg = ConstantPowerLoadParams.model_validate(self.params)
+        self.setup_drive(c.drive_efficiency, c.drive_rating_w)
+        self.extra_channels = self.drive_channels()  # type: ignore[misc]
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
         return {"terminal": PortCapability(0.0, self.cfg.p_w, -INF, INF)}
@@ -54,4 +61,4 @@ class ConstantPowerLoad(IdealConsumer):
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
-        return self.finish_metrics(ctx, flows, {})
+        return self.finish_metrics(ctx, flows, self.drive_metrics(ctx, flows, self.cfg.p_w))

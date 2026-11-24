@@ -304,7 +304,8 @@ class Unit(ABC):
       ``reference`` argument (default zero).
     - balancing (``Vdc``, ``Vf``, ``droop``): delivers a share of its island's balance at
       ``regulated_port()``. Sets with several units share by ``balance_priority`` (lower first)
-      or by ``droop``.
+      or by ``droop``. In a droop set with ``isochronous`` units, the other units hold their
+      droop power at the reference (delta = 0) while the isochronous units share the residual.
     - passive: two-port whose flows follow from the node balances.
 
     ``shed_priority`` and ``curtail_priority`` (0 = never; higher values first) select followers
@@ -321,6 +322,10 @@ class Unit(ABC):
     reference_port: ClassVar[str | None] = None
     # Metrics recorded in the ``kpi`` log profile besides the port powers and the loss.
     kpi_channels: ClassVar[tuple[str, ...]] = ()
+    # The type derives its droop law from its own parameters (no scenario ``droop`` needed).
+    derives_droop: ClassVar[bool] = False
+    # Isochronous balancing unit in a droop set (instance attribute; see ``core/solver.py``).
+    isochronous: bool = False
 
     def __init__(
         self,

@@ -173,6 +173,10 @@ class Engine:
         random.seed(seed)
         np.random.seed(seed)
         net = self.net
+        for u in net.units.values():  # units with stochastic parts draw from the scenario seed
+            seed_rng = getattr(u, "seed_rng", None)
+            if callable(seed_rng):
+                seed_rng(seed)
         dt = self.timebase.dt_s
         dec = self.decimation
         ts = TimeSeries(
