@@ -1,23 +1,60 @@
+"""Efficiency and loss models of converter stages.
+
+Two families share one interface (``EfficiencyModel``):
+
+- efficiency curves eta(x) (constant, PWL in pu, CSV vs power or current, 2-D table vs power
+  and DC voltage). A two-port applies them at its axis port A (``plant.common``):
+  P_B = -eta * P_A if P_A >= 0, P_B = -P_A / eta if P_A < 0.
+- loss models (``is_loss_model``): the loss is given directly as a function of the axis-port
+  quantity x (D4.2 Sec. 4.2 to 4.3), P_loss = a0 + a1 |x| + a2 x^2, and the two-port uses
+  P_B = -P_A + P_loss(x) in both directions. The standby loss a0 is drawn at zero transfer.
+
+``loss_w(p_axis_w, load_pu, **op)`` gives the loss of every model for a signed axis-port power
+(positive when power enters the unit at A). ``op`` carries the operating point: axis power
+``output_power_w`` (magnitude) and current ``output_current_a``, axis voltage, ``forward``
+(flow from the unit's input port to its output port) and ``port_voltage_v`` (all port voltages).
+``fit_quadratic_loss`` fits a0, a1, a2 >= 0 to efficiency points and reports the efficiency error
+against the D4.2 target of +-0.3 % absolute.
+"""
+
 from __future__ import annotations
 
 import csv
+import itertools
+import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, Tuple
+from typing import Any, Dict, Sequence, Tuple
 
 import numpy as np
 
 from mcpowersimpy.core.resources import register_provenance, resolve_data_path
 
+ETA_FIT_TOL = 0.003  # D4.2 Ch. 8: efficiencies at supplied points within +-0.3 % absolute
+
 
 def _clip_eta(val: float) -> float:
     return max(1e-6, min(float(val), 1.0))
 
+
 class EfficiencyModel:
-    """Interface for efficiency models."""
+    """Interface for efficiency models (curves eta(x) or loss models, see module docstring)."""
+
+    is_loss_model: bool = False
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
         raise NotImplementedError
+
+    def loss_w(self, p_axis_w: float, load_pu: float, **op: Any) -> float:
+        """Loss (W) at signed axis-port power ``p_axis_w`` (positive: power enters at A).
+
+        Efficiency curves: (1 - eta) P_A when power enters at A, (1/eta - 1) |P_A| when it
+        leaves at A (so that P_B = -eta P_A or -P_A / eta).
+        """
+        eta = self.eta(load_pu, **op)
+        if p_axis_w >= 0.0:
+            return (1.0 - eta) * p_axis_w
+        return (1.0 / eta - 1.0) * -p_axis_w
 
     def meta(self) -> Dict[str, Any]:
         return {"type": self.__class__.__name__}
@@ -159,16 +196,22 @@ class PowerCsvSIEfficiency(EfficiencyModel):
 
 @dataclass(frozen=True)
 class QuadraticLossEfficiency(EfficiencyModel):
-    """
-    Loss model fit p_loss = a0_w + a1*|P| + a2_per_w*P^2,
-    with eta = P_out / (P_out + p_loss).
+    """Loss model P_loss = a0_w + a1 |P| + a2_per_w P^2 at the axis-port power P (D4.2 AFE,
+    DAB and FC converter loss fits).
 
-    Note: fixed losses (a0_w) only affect eta when power is non-zero.
-    At zero transfer this simplified power-port model returns eta = 1.0.
+    The two-port applies the loss in both directions (P_B = -P_A + P_loss) and draws a0_w at zero
+    transfer. ``eta`` (metrics and capability estimates) is P / (P + P_loss), 1 at P = 0.
     """
     a0_w: float = 0.0
     a1: float = 0.0
     a2_per_w: float = 0.0
+    is_loss_model = True
+
+    def _loss(self, x: float) -> float:
+        return max(0.0, self.a0_w + self.a1 * x + self.a2_per_w * x * x)
+
+    def loss_w(self, p_axis_w: float, load_pu: float, **op: Any) -> float:
+        return self._loss(abs(float(p_axis_w)))
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
         if "output_power_w" not in op:
@@ -177,10 +220,7 @@ class QuadraticLossEfficiency(EfficiencyModel):
         p_out_w = abs(float(op["output_power_w"]))
         if p_out_w <= 1e-12:
             return 1.0
-
-        p_loss_w = max(0.0, self.a0_w + self.a1 * p_out_w + self.a2_per_w * (p_out_w ** 2))
-        eta = p_out_w / max(p_out_w + p_loss_w, 1e-12)
-        return _clip_eta(eta)
+        return _clip_eta(p_out_w / max(p_out_w + self._loss(p_out_w), 1e-12))
 
     def meta(self) -> Dict[str, Any]:
         return {
@@ -189,6 +229,176 @@ class QuadraticLossEfficiency(EfficiencyModel):
             "a1": self.a1,
             "a2_per_w": self.a2_per_w,
         }
+
+
+@dataclass(frozen=True)
+class QuadraticLossCurrentEfficiency(EfficiencyModel):
+    """Loss model P_loss = a0_w + a1_w_per_a |I| + a2_w_per_a2 I^2 at the axis-port current I
+    (D4.2 DC hub: c0 + c1 |i_b| + c2 i_b^2 at the battery-side current)."""
+    a0_w: float = 0.0
+    a1_w_per_a: float = 0.0
+    a2_w_per_a2: float = 0.0
+    is_loss_model = True
+
+    def _loss(self, i: float) -> float:
+        return max(0.0, self.a0_w + self.a1_w_per_a * i + self.a2_w_per_a2 * i * i)
+
+    def loss_w(self, p_axis_w: float, load_pu: float, **op: Any) -> float:
+        if "output_current_a" not in op:
+            raise ValueError("QuadraticLossCurrentEfficiency requires output_current_a")
+        return self._loss(abs(float(op["output_current_a"])))
+
+    def eta(self, p_out_pu: float, **op: Any) -> float:
+        p = abs(float(op.get("output_power_w", 0.0)))
+        if p <= 1e-12:
+            return 1.0
+        loss = self.loss_w(p, p_out_pu, **op)
+        return _clip_eta(p / max(p + loss, 1e-12))
+
+    def meta(self) -> Dict[str, Any]:
+        return {
+            "type": "quadratic_loss_current",
+            "a0_w": self.a0_w,
+            "a1_w_per_a": self.a1_w_per_a,
+            "a2_w_per_a2": self.a2_w_per_a2,
+        }
+
+
+@dataclass(frozen=True)
+class DirectionalEfficiency(EfficiencyModel):
+    """Separate models for forward flow (input port to output port) and reverse flow, selected
+    by ``op['forward']`` (default forward). Example: AFE rectifier (Q1) and inverter (Q3)."""
+    forward: EfficiencyModel
+    reverse: EfficiencyModel
+
+    @property
+    def is_loss_model(self) -> bool:  # type: ignore[override]
+        return self.forward.is_loss_model or self.reverse.is_loss_model
+
+    def _pick(self, op: Dict[str, Any]) -> EfficiencyModel:
+        return self.forward if op.get("forward", True) else self.reverse
+
+    def eta(self, p_out_pu: float, **op: Any) -> float:
+        return self._pick(op).eta(p_out_pu, **op)
+
+    def loss_w(self, p_axis_w: float, load_pu: float, **op: Any) -> float:
+        return self._pick(op).loss_w(p_axis_w, load_pu, **op)
+
+    def meta(self) -> Dict[str, Any]:
+        return {"type": "directional", "forward": self.forward.meta(),
+                "reverse": self.reverse.meta()}
+
+
+@dataclass(frozen=True)
+class Table2DEfficiency(EfficiencyModel):
+    """eta(P, V) on a full grid: power ``powers_w`` (axis-port power magnitude, W) and voltage
+    ``voltages_v`` of port ``voltage_port`` (V); bilinear interpolation, end values held outside
+    the grid. D4.2 inverter loss f_inv(p_lvac, V_lvdc)."""
+    powers_w: Tuple[float, ...]
+    voltages_v: Tuple[float, ...]
+    etas: Tuple[Tuple[float, ...], ...]  # etas[j][i]: voltage j, power i
+    voltage_port: str
+
+    def eta(self, p_out_pu: float, **op: Any) -> float:
+        if "output_power_w" not in op or "port_voltage_v" not in op:
+            raise ValueError("Table2DEfficiency requires output_power_w and port_voltage_v")
+        p = abs(float(op["output_power_w"]))
+        v = float(op["port_voltage_v"][self.voltage_port])
+        xp = np.asarray(self.powers_w, dtype=float)
+        rows = [float(np.interp(p, xp, np.asarray(r, dtype=float))) for r in self.etas]
+        return _clip_eta(float(np.interp(v, np.asarray(self.voltages_v, dtype=float), rows)))
+
+    def meta(self) -> Dict[str, Any]:
+        return {"type": "table_2d", "powers_w": list(self.powers_w),
+                "voltages_v": list(self.voltages_v), "voltage_port": self.voltage_port}
+
+
+# -- quadratic loss fit -----------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class LossFit:
+    """Result of ``fit_quadratic_loss``: P_loss = a0 + a1 x + a2 x^2 (x in W or A) and the
+    absolute efficiency error of the fitted model at every supplied point."""
+    a0: float
+    a1: float
+    a2: float
+    quantity: str
+    reference: str
+    errors: Tuple[float, ...]
+
+    @property
+    def max_abs_error(self) -> float:
+        return max((abs(e) for e in self.errors), default=0.0)
+
+    def passes(self, tol: float = ETA_FIT_TOL) -> bool:
+        return self.max_abs_error <= tol
+
+
+def _eta_from_loss(p: float, loss: float, reference: str) -> float:
+    return p / (p + loss) if reference == "output" else (p - loss) / p
+
+
+def fit_quadratic_loss(
+    x: Sequence[float],
+    eta: Sequence[float],
+    *,
+    quantity: str = "power",
+    reference: str = "output",
+    voltage_v: float | None = None,
+) -> LossFit:
+    """Fit P_loss = a0 + a1 x + a2 x^2 with a0, a1, a2 >= 0 to efficiency points (x_i, eta_i).
+
+    ``quantity``: x is a power in W or a current in A (then P = voltage_v * x). ``reference``:
+    the power of a point is the output power (eta = P / (P + P_loss), D4.2 DAB and DC hub) or the
+    input power (eta = 1 - P_loss / P, D4.2 AFE). Points with x <= 0 are ignored.
+
+    Weighted least squares in the loss domain with weights d eta / d P_loss (eta^2 / P for
+    output, 1 / P for input), so the residuals are first-order efficiency errors. The
+    non-negativity constraint (P_loss >= 0, monotone) is solved exactly by enumerating the
+    active sets of the three coefficients. ``errors`` are the exact efficiency errors.
+    """
+    if quantity not in ("power", "current"):
+        raise ValueError(f"quantity must be 'power' or 'current', got {quantity!r}")
+    if reference not in ("output", "input"):
+        raise ValueError(f"reference must be 'output' or 'input', got {reference!r}")
+    if quantity == "current" and not (voltage_v is not None and voltage_v > 0.0):
+        raise ValueError("a current fit needs a positive voltage_v")
+    pts = [(float(a), float(b)) for a, b in zip(x, eta, strict=True) if float(a) > 0.0]
+    if len(pts) < 1:
+        raise ValueError("fit_quadratic_loss needs at least one point with x > 0")
+    for _, e in pts:
+        if not (0.0 < e <= 1.0):
+            raise ValueError(f"efficiency {e} outside (0, 1]")
+    xs = np.array([p[0] for p in pts])
+    es = np.array([p[1] for p in pts])
+    pw = xs * (voltage_v if quantity == "current" else 1.0)
+    if reference == "output":
+        loss = pw * (1.0 - es) / es
+        w = es * es / pw
+    else:
+        loss = pw * (1.0 - es)
+        w = 1.0 / pw
+    basis = np.vstack([np.ones_like(xs), xs, xs * xs]).T * w[:, None]
+    target = loss * w
+    best: tuple[float, np.ndarray] = (float(np.sum(target**2)), np.zeros(3))
+    for k in (1, 2, 3):
+        for free in itertools.combinations(range(3), k):
+            cols = list(free)
+            sol, *_ = np.linalg.lstsq(basis[:, cols], target, rcond=None)
+            if np.any(sol < 0.0):
+                continue
+            coef = np.zeros(3)
+            coef[cols] = sol
+            res = float(np.sum((basis @ coef - target) ** 2))
+            if res < best[0] - 1e-18 * max(1.0, best[0]):
+                best = (res, coef)
+    a0, a1, a2 = (float(c) for c in best[1])
+    errs = tuple(
+        _eta_from_loss(p, a0 + a1 * xi + a2 * xi * xi, reference) - e
+        for p, xi, e in zip(pw, xs, es, strict=True)
+    )
+    return LossFit(a0, a1, a2, quantity, reference, errs)
 
 def build_efficiency_model(cfg: Dict[str, Any], base_dir: Path | None = None,provenance_list=None) -> EfficiencyModel:
     """
@@ -265,7 +475,68 @@ def build_efficiency_model(cfg: Dict[str, Any], base_dir: Path | None = None,pro
             a1=float(cfg.get("a1", 0.0)),
             a2_per_w=float(cfg.get("a2_per_w", 0.0)),
         )
+    if t == "quadratic_loss_current":
+        return QuadraticLossCurrentEfficiency(
+            a0_w=float(cfg.get("a0_w", 0.0)),
+            a1_w_per_a=float(cfg.get("a1_w_per_a", 0.0)),
+            a2_w_per_a2=float(cfg.get("a2_w_per_a2", 0.0)),
+        )
+    if t == "directional":
+        return DirectionalEfficiency(
+            forward=build_efficiency_model(cfg["forward"], base_dir, provenance_list),
+            reverse=build_efficiency_model(cfg["reverse"], base_dir, provenance_list),
+        )
+    if t == "table_2d":
+        if base_dir is None or provenance_list is None:
+            raise ValueError("table_2d requires base_dir and provenance_list")
+        return load_table_2d(
+            file_path=str(cfg["file"]),
+            base_dir=base_dir,
+            provenance_list=provenance_list,
+            voltage_port=str(cfg["voltage_port"]),
+            power_col=str(cfg.get("power_col", "power_w")),
+            voltage_col=str(cfg.get("voltage_col", "voltage_v")),
+            eta_col=str(cfg.get("eta_col", "eta")),
+            power_scale_to_w=float(cfg.get("power_scale_to_w", 1.0)),
+        )
     raise ValueError(f"Unknown efficiency model type: {cfg.get('type')}")
+
+
+def load_table_2d(
+    file_path: str,
+    base_dir: Path,
+    provenance_list,
+    voltage_port: str,
+    power_col: str = "power_w",
+    voltage_col: str = "voltage_v",
+    eta_col: str = "eta",
+    power_scale_to_w: float = 1.0,
+) -> Table2DEfficiency:
+    """Load eta(P, V) in long format (one row per grid point); the grid must be complete."""
+    p = resolve_data_path(file_path, base_dir)
+    register_provenance(provenance_list, p, kind="efficiency_curve")
+    grid: dict[tuple[float, float], float] = {}
+    with p.open("r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            pw = float(row[power_col]) * power_scale_to_w
+            v = float(row[voltage_col])
+            e = float(row[eta_col])
+            if e > 1.0:
+                e *= 0.01
+            if not (math.isfinite(pw) and math.isfinite(v) and 0.0 < e <= 1.0):
+                raise ValueError(f"{p}: invalid row {row}")
+            if (pw, v) in grid:
+                raise ValueError(f"{p}: duplicate grid point P={pw}, V={v}")
+            grid[(pw, v)] = e
+    powers = sorted({k[0] for k in grid})
+    volts = sorted({k[1] for k in grid})
+    if len(powers) < 2 or not volts:
+        raise ValueError(f"{p}: table_2d needs >= 2 powers and >= 1 voltage")
+    missing = [(a, b) for a in powers for b in volts if (a, b) not in grid]
+    if missing:
+        raise ValueError(f"{p}: incomplete grid, missing {missing[:3]}")
+    etas = tuple(tuple(grid[(a, b)] for a in powers) for b in volts)
+    return Table2DEfficiency(tuple(powers), tuple(volts), etas, voltage_port)
 
 
 def load_pwl_csv(file_path: str, base_dir: Path, provenance_list, x_col: str = "load_pu", y_col: str = "eta") -> PiecewiseLinearEfficiency:

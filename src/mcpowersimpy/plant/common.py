@@ -9,13 +9,24 @@ from the bus into the unit, the other port B is
 
 so that P_loss = P_A + P_B >= 0 for 0 < eta <= 1. With A = output port this is the v0.1
 convention: P_in = P_out / eta(P_out) forward and P_in = eta(P_out) * P_out in reverse.
-Given P_B, P_A is found by a bracketed root search (``solve_increasing``).
+Loss models (``EfficiencyModel.is_loss_model``, D4.2 quadratic loss fits) give the loss at the
+axis-port quantity x directly, in both directions:
+
+    P_B = -P_A + P_loss(x),   P_loss(0) = a0 (standby loss, drawn at zero transfer)
+
+Given P_B, P_A is found by a bracketed root search (``solve_increasing``); P_A - P_loss(P_A) is
+increasing for every physical loss model (dP_loss/dP < 1).
+
+Further helpers: ``first_order_lag`` (exact discretisation of a closed-loop first-order lag,
+deviation No. 2), ``OverloadBudget`` (time-limited overload), window mapping between the ports of
+a two-port (``EtaTwoPortBase.map_window``).
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from mcpowersimpy.core.contract import (
@@ -26,8 +37,8 @@ from mcpowersimpy.core.contract import (
     port_channels,
     port_metrics,
 )
-from mcpowersimpy.core.efficiency import EfficiencyModel
-from mcpowersimpy.plant.efficiency_config import build_efficiency
+from mcpowersimpy.core.efficiency import DirectionalEfficiency, EfficiencyModel
+from mcpowersimpy.plant.efficiency_config import build_efficiency, voltage_ports
 
 INF = math.inf
 
@@ -47,6 +58,56 @@ def ramp_window(prev: float, rate_per_s: float, dt_s: float) -> tuple[float, flo
     """Values reachable from ``prev`` within one step at a ramp rate (rate < 0 treated as 0)."""
     d = ramp_span(rate_per_s, dt_s)
     return prev - d, prev + d
+
+
+def first_order_lag(prev: float, target: float, tau_s: float, dt_s: float) -> float:
+    """Exact discretisation of tau dx/dt = target - x over one step with the target held:
+
+        x[k+1] = target + (x[k] - target) exp(-dt / tau)
+
+    ``tau_s <= 0`` or an infinite ``dt_s`` (ramp-free step) returns the target.
+    """
+    if tau_s <= 0.0 or math.isinf(dt_s):
+        return target
+    return target + (prev - target) * math.exp(-dt_s / tau_s)
+
+
+@dataclass
+class OverloadBudget:
+    """Time-limited overload: up to ``factor`` times rating for ``t_on_s`` within every
+    ``t_period_s`` (for example 1.5 for 60 s per 600 s).
+
+    State: remaining overload time b in [0, t_on_s]. Per step of length dt with load ratio
+    r = |load| / rating:
+
+        b <- max(0, b - dt)                                         if r > 1
+        b <- min(t_on_s, b + dt t_on_s / (t_period_s - t_on_s))     if r <= 1
+
+    so a full budget used at once is restored after t_period_s - t_on_s at or below rating. The
+    admissible ratio for the next step is ``factor`` while b > 0, else 1.
+    """
+
+    factor: float
+    t_on_s: float
+    t_period_s: float
+    budget_s: float = math.nan
+
+    def __post_init__(self) -> None:
+        if not (self.factor >= 1.0 and self.t_on_s > 0.0 and self.t_period_s > self.t_on_s):
+            raise ValueError("overload needs factor >= 1 and 0 < t_on_s < t_period_s")
+        if math.isnan(self.budget_s):
+            self.budget_s = self.t_on_s
+
+    def ratio(self) -> float:
+        """Admissible load ratio (multiple of rating) for the next step."""
+        return self.factor if self.budget_s > 0.0 else 1.0
+
+    def update(self, load_ratio: float, dt_s: float) -> None:
+        if load_ratio > 1.0 + 1.0e-9:
+            self.budget_s = max(0.0, self.budget_s - dt_s)
+        else:
+            rate = self.t_on_s / (self.t_period_s - self.t_on_s)
+            self.budget_s = min(self.t_on_s, self.budget_s + dt_s * rate)
 
 
 def solve_increasing(
@@ -162,7 +223,26 @@ class EtaTwoPortBase(PlantUnit):
     ) -> None:
         self.axis_port = axis_port or self.out_port
         self.axis_quantity = axis_quantity
+        port_names = {p.name for p in self.ports}
+        for vp in voltage_ports(spec):
+            if vp not in port_names:
+                raise ValueError(f"unit '{self.name}': efficiency voltage_port '{vp}' is not a "
+                                 f"port {sorted(port_names)}")
+        if axis_port is not None and axis_port not in port_names:
+            raise ValueError(f"unit '{self.name}': efficiency axis port '{axis_port}' unknown")
         self._eff: EfficiencyModel = build_efficiency(spec, self.provenance, self.default_eta)
+        # v0.1 path: an efficiency curve without direction at the output port. Capability
+        # estimates keep the v0.1 fixed-point iterations on eta_axis in this case.
+        self._legacy_eta = (
+            not self._eff.is_loss_model
+            and not isinstance(self._eff, DirectionalEfficiency)
+            and self.axis_port == self.out_port
+        )
+
+    @property
+    def standby_loss_w(self) -> float:
+        """Loss drawn at zero transfer in RUN (a0 of a loss model, 0 for efficiency curves)."""
+        return 0.0 if not self._eff.is_loss_model else self._loss_at(None, 0.0)
 
     def other_port(self, port: str) -> str:
         if port == self.in_port:
@@ -171,7 +251,13 @@ class EtaTwoPortBase(PlantUnit):
             return self.in_port
         raise KeyError(f"{self.name}: no port '{port}'")
 
-    def axis_operating_point(self, ctx: StepContext, p_axis_w: float) -> dict[str, float]:
+    def is_forward(self, p_axis_w: float) -> bool:
+        """True if axis-port power ``p_axis_w`` means flow from in_port to out_port."""
+        if self.axis_port == self.in_port:
+            return p_axis_w >= 0.0
+        return p_axis_w <= 0.0
+
+    def axis_operating_point(self, ctx: StepContext, p_axis_w: float) -> dict[str, Any]:
         bus = self.bus_of(ctx, self.axis_port)
         p_abs = abs(p_axis_w)
         v = max(abs(bus.v_v), 1.0e-9)
@@ -181,6 +267,8 @@ class EtaTwoPortBase(PlantUnit):
             "output_current_a": i,
             "output_voltage_v": v,
             "output_voltage_pu": bus.v_pu,
+            "forward": self.is_forward(p_axis_w),
+            "port_voltage_v": {p.name: self.bus_of(ctx, p.name).v_v for p in self.ports},
         }
 
     def eta_axis(self, ctx: StepContext, p_axis_w: float) -> float:
@@ -189,15 +277,31 @@ class EtaTwoPortBase(PlantUnit):
         load_pu = self.bus_of(ctx, self.axis_port).p_to_pu(abs(p_axis_w))
         return float(self._eff.eta(load_pu, **op))
 
+    def _loss_at(self, ctx: StepContext | None, p_axis_w: float) -> float:
+        if ctx is None:  # standby loss of a loss model: no bus-dependent quantity at zero
+            op: dict[str, Any] = {"output_power_w": 0.0, "output_current_a": 0.0,
+                                  "forward": True}
+            return float(self._eff.loss_w(0.0, 0.0, **op))
+        op = self.axis_operating_point(ctx, p_axis_w)
+        load_pu = self.bus_of(ctx, self.axis_port).p_to_pu(abs(p_axis_w))
+        return float(self._eff.loss_w(p_axis_w, load_pu, **op))
+
     def p_other_from_axis(self, ctx: StepContext, p_axis_w: float) -> float:
+        if self._eff.is_loss_model:
+            return -p_axis_w + self._loss_at(ctx, p_axis_w)
         eta = self.eta_axis(ctx, p_axis_w)
         return -eta * p_axis_w if p_axis_w >= 0.0 else -p_axis_w / eta
 
     def p_axis_from_other(self, ctx: StepContext, p_other_w: float) -> float:
         """Inverse of ``p_other_from_axis`` (decreasing map)."""
-        if p_other_w == 0.0:
+        if p_other_w == 0.0 and not self._eff.is_loss_model:
             return 0.0
         tol = 1.0e-9 * max(1.0, abs(p_other_w))
+        if self._eff.is_loss_model:
+            span = max(abs(p_other_w), 1.0)
+            return solve_increasing(
+                lambda x: -self.p_other_from_axis(ctx, x), -p_other_w, -span, span, tol
+            )
         # h(x) = -p_other_from_axis(x) is increasing in x.
         if p_other_w < 0.0:  # power leaves at the other port, enters at the axis port: x >= |P|
             return solve_increasing(
@@ -208,16 +312,38 @@ class EtaTwoPortBase(PlantUnit):
             lambda x: -self.p_other_from_axis(ctx, x), -p_other_w, -p_other_w, 0.0, tol
         )
 
+    def p_other(self, ctx: StepContext, port: str, p_w: float) -> float:
+        """Active power at the other port when ``p_w`` is given at ``port``."""
+        if port == self.axis_port:
+            return self.p_other_from_axis(ctx, p_w)
+        return self.p_axis_from_other(ctx, p_w)
+
+    def map_window(self, ctx: StepContext, port: str, lo: float, hi: float) -> tuple[float, float]:
+        """Map an active-power window at ``port`` to the other port (the map is decreasing)."""
+        f = [self.p_other(ctx, port, x) if math.isfinite(x) else -x for x in (hi, lo)]
+        return f[0], f[1]
+
+    def eta_dir(self, ctx: StepContext, p_out_mag_w: float, forward: bool = True) -> float:
+        """Effective efficiency output / input when the output power is ``p_out_mag_w``.
+
+        The output is out_port for forward flow and in_port for reverse flow. With a v0.1 curve
+        (no direction, axis at the output port) this is eta_axis at that magnitude, as in v0.1.
+        """
+        if self._legacy_eta:
+            return self.eta_axis(ctx, p_out_mag_w)
+        if p_out_mag_w <= 0.0:
+            return 1.0
+        out = self.out_port if forward else self.in_port
+        p_in = self.p_other(ctx, out, -p_out_mag_w)
+        return p_out_mag_w / p_in if p_in > p_out_mag_w else 1.0
+
     def q_at(self, ctx: StepContext, port: str, given: str, flow: PortFlow) -> float:
         """Reactive power at ``port`` when ``flow`` is given at port ``given`` (default 0)."""
         return 0.0
 
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         other = self.other_port(port)
-        if port == self.axis_port:
-            p_other = self.p_other_from_axis(ctx, flow.p_w)
-        else:
-            p_other = self.p_axis_from_other(ctx, flow.p_w)
+        p_other = self.p_other(ctx, port, flow.p_w)
         q_given = flow.q_var if self.port_spec(port).kind is PortKind.AC else 0.0
         return {
             port: PortFlow(flow.p_w, q_given),

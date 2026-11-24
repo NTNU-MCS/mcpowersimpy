@@ -1,14 +1,24 @@
 """Isolated DC/DC converter of the fuel-cell interface (v1 contract; D4.2 Sec. 4.3.2, L1).
 
-Ports ``dc_in`` (fuel-cell bus) and ``dc_out`` (LVDC). Two-port and efficiency axis as
-``DcDcConverter`` (default axis: power at dc_out, the v0.1 model). Limits at dc_out:
+Ports ``dc_in`` (fuel-cell stack side) and ``dc_out`` (LVDC). Two-port and efficiency axis as
+``DcDcConverter`` (default axis: power at dc_out, the v0.1 model). D4.2 converter-only map
+(option A): ``quadratic_loss`` at dc_out, p_loss = d0 + d1 |p_out| + d2 p_out^2,
+p_in = p_out + p_loss, eta_dcfc = p_out / p_in. With i = -P_dc_out / V_out (current injected
+into the LVDC bus, D4.2 i_lvdc) the limits at dc_out are
 
-    -p_max_pu * S_out <= P_dc_out <= -p_min_pu * S_out
+    -p_max_pu S_out <= P_dc_out <= -p_min_pu S_out                          (static)
+    max(-i_max, i_prev - rho_I dt) <= i <= min(i_max, i_prev + rho_I dt)    (LV current, ramp)
+    |P_dc_out - P_prev| <= rho_P S_out dt                                    (power ramp)
+    0 <= P_dc_in <= V_fc i_fc,max                                            (stack current)
 
-Modes (v0.1 names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current
-reference i_set_a with ramp i_ramp_a_per_s and limit i_max_a, P_dc_out = -V_out i),
-``Vdc`` (CV; regulates dc_out at v_ref clipped to [v_min_pu, v_max_pu]), ``standby``.
-The full CC/CV/CP behaviour of D4.2 is planned for WP3. ``docs/modules/fc_lvdc_conv.md``.
+(the stack-current limit is mapped to dc_out through the loss model). Optional interlock
+(``interlock_voltage_windows``): zero window while the stack voltage is outside
+[v_fc_min_pu, v_fc_max_pu] or the LV voltage outside [v_min_pu, v_max_pu].
+
+Modes (v0.1 names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current reference
+i_set_a), ``Vdc`` (CV; regulates dc_out at v_ref clipped to [v_min_pu, v_max_pu]), ``standby``.
+The full CC/CV/CP behaviour, the combined FC + converter map (option B) and the BoP current
+relation of D4.2 are planned for WP3. ``docs/modules/fc_lvdc_conv.md``.
 """
 
 from __future__ import annotations
@@ -36,6 +46,8 @@ from mcpowersimpy.plant.converters.dcdc_converter import (
 )
 from mcpowersimpy.plant.efficiency_config import EfficiencySpec
 
+BIG = 1.0e11  # limits at or above this value are treated as absent
+
 
 class FcLvdcConvParams(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
@@ -45,8 +57,13 @@ class FcLvdcConvParams(BaseModel):
     p_max_pu: float = 1.0
     v_min_pu: float = Field(0.9, gt=0.0)
     v_max_pu: float = Field(1.1, gt=0.0)
+    v_fc_min_pu: float = Field(0.0, ge=0.0)
+    v_fc_max_pu: float = Field(1.0e9, gt=0.0)
+    interlock_voltage_windows: bool = False
     i_max_a: float = Field(1.0e12, gt=0.0)
     i_ramp_a_per_s: float = Field(1.0e12, ge=0.0)
+    i_fc_max_a: float = Field(1.0e12, gt=0.0)
+    ramp_p_pu_per_s: float = Field(1.0e12, ge=0.0)
     i_set_a: float = 0.0
 
     @model_validator(mode="after")
@@ -67,25 +84,51 @@ class FcLvdcConv(EtaTwoPortBase):
     reference_port = "dc_out"
     in_port = "dc_in"
     out_port = "dc_out"
-    extra_channels = ("eta", "I_in_A", "I_out_A", "V_in_V", "V_out_V")
+    extra_channels = (
+        "eta", "I_in_A", "I_out_A", "V_in_V", "V_out_V", "flag_i_limit", "flag_v_window_limit",
+    )
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = FcLvdcConvParams.model_validate(self.params)
         self.setup_efficiency(c.efficiency, c.efficiency_axis.port, c.efficiency_axis.quantity)
         self.i_prev_a = 0.0
+        self.p_prev_w = 0.0
 
     def i_cmd_a(self, ctx: StepContext) -> float:
         c = self.cfg
         d = ramp_span(c.i_ramp_a_per_s, ctx.ramp_dt_s)
         return clamp(clamp(c.i_set_a, self.i_prev_a - d, self.i_prev_a + d), -c.i_max_a, c.i_max_a)
 
+    def window_blocked(self, ctx: StepContext) -> bool:
+        c = self.cfg
+        v_fc, v_lv = self.bus_of(ctx, "dc_in").v_pu, self.bus_of(ctx, "dc_out").v_pu
+        inside = c.v_fc_min_pu <= v_fc <= c.v_fc_max_pu and c.v_min_pu <= v_lv <= c.v_max_pu
+        return c.interlock_voltage_windows and not inside
+
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
-        s = self.bus_of(ctx, "dc_out").base.s_base_va
-        return {
-            "dc_in": PortCapability(-INF, INF),
-            "dc_out": PortCapability(-self.cfg.p_max_pu * s, -self.cfg.p_min_pu * s),
-        }
+        c = self.cfg
+        out = self.bus_of(ctx, "dc_out")
+        s = out.base.s_base_va
+        lo, hi = -c.p_max_pu * s, -c.p_min_pu * s
+        if self.window_blocked(ctx):
+            lo = hi = 0.0
+        else:
+            if c.i_max_a < BIG or c.i_ramp_a_per_s < BIG:
+                d = ramp_span(c.i_ramp_a_per_s, ctx.ramp_dt_s)
+                i_lo = max(-c.i_max_a, self.i_prev_a - d)
+                i_hi = min(c.i_max_a, self.i_prev_a + d)
+                lo, hi = max(lo, -out.v_v * i_hi), min(hi, -out.v_v * i_lo)
+            if c.ramp_p_pu_per_s < BIG:
+                d = ramp_span(c.ramp_p_pu_per_s, ctx.ramp_dt_s) * s
+                lo, hi = max(lo, self.p_prev_w - d), min(hi, self.p_prev_w + d)
+            if c.i_fc_max_a < BIG:
+                p_in_max = self.bus_of(ctx, "dc_in").v_v * c.i_fc_max_a
+                m_lo, _ = self.map_window(ctx, "dc_in", 0.0, p_in_max)
+                lo = max(lo, m_lo)
+            if lo > hi:  # no overlap: hold the upper bound (least delivery to the LVDC bus)
+                lo = hi
+        return {"dc_in": PortCapability(-INF, INF), "dc_out": PortCapability(lo, hi)}
 
     def reference(self, ctx: StepContext) -> PortFlow:
         if self.mode is Mode.I:
@@ -98,5 +141,15 @@ class FcLvdcConv(EtaTwoPortBase):
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
-        self.i_prev_a = -flows["dc_out"].p_w / max(self.bus_of(ctx, "dc_out").v_v, 1.0e-9)
-        return self.finish_metrics(ctx, flows, two_port_metrics(self, ctx, flows))
+        c = self.cfg
+        i_out = -flows["dc_out"].p_w / max(self.bus_of(ctx, "dc_out").v_v, 1.0e-9)
+        i_fc = flows["dc_in"].p_w / max(self.bus_of(ctx, "dc_in").v_v, 1.0e-9)
+        extra = two_port_metrics(self, ctx, flows)
+        extra["flag_i_limit"] = float(
+            (c.i_max_a < BIG and abs(i_out) >= c.i_max_a * (1 - 1e-9))
+            or (c.i_fc_max_a < BIG and i_fc >= c.i_fc_max_a * (1 - 1e-9))
+        )
+        extra["flag_v_window_limit"] = float(self.window_blocked(ctx))
+        self.i_prev_a = i_out
+        self.p_prev_w = flows["dc_out"].p_w
+        return self.finish_metrics(ctx, flows, extra)

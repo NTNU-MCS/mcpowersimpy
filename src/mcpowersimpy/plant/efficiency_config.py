@@ -11,7 +11,10 @@ which, so a unit can check that its configured axis quantity matches the curve.
 | pwl_csv_1d | load in pu | CSV columns x_col, eta_col |
 | power_csv_si | power in W (after power_scale_to_w) | CSV columns power_col, eta_col |
 | current_csv_si | current in A | CSV columns current_col, eta_col |
-| quadratic_loss | power in W | P_loss = a0_w + a1 P + a2_per_w P^2 |
+| quadratic_loss | power in W | loss model P_loss = a0_w + a1 P + a2_per_w P^2 |
+| quadratic_loss_current | current in A | loss model P_loss = a0_w + a1_w_per_a I + a2_w_per_a2 I^2 |
+| table_2d | power in W and voltage of ``voltage_port`` | CSV columns power_col, voltage_col, eta_col |
+| directional | as its parts (both must agree) | ``forward`` and ``reverse`` specs |
 """
 
 from __future__ import annotations
@@ -19,7 +22,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from mcpowersimpy.config.schema import DataFile
 from mcpowersimpy.core.efficiency import EfficiencyModel, build_efficiency_model
@@ -72,8 +75,26 @@ class QuadraticLossEff(_Eff):
     a2_per_w: float = Field(0.0, ge=0.0)
 
 
-EfficiencySpec = Annotated[
-    ConstantEff | PwlEff | PwlCsvEff | CurrentCsvEff | PowerCsvEff | QuadraticLossEff,
+class QuadraticLossCurrentEff(_Eff):
+    type: Literal["quadratic_loss_current"]
+    a0_w: float = Field(0.0, ge=0.0)
+    a1_w_per_a: float = Field(0.0, ge=0.0)
+    a2_w_per_a2: float = Field(0.0, ge=0.0)
+
+
+class Table2DEff(_Eff):
+    type: Literal["table_2d"]
+    file: DataFile
+    voltage_port: str
+    power_col: str = "power_w"
+    voltage_col: str = "voltage_v"
+    eta_col: str = "eta"
+    power_scale_to_w: float = Field(1.0, gt=0.0)
+
+
+SingleEfficiencySpec = Annotated[
+    ConstantEff | PwlEff | PwlCsvEff | CurrentCsvEff | PowerCsvEff | QuadraticLossEff
+    | QuadraticLossCurrentEff | Table2DEff,
     Field(discriminator="type"),
 ]
 
@@ -85,7 +106,50 @@ CURVE_QUANTITY: dict[str, str | None] = {
     "power_csv_si": "power",
     "current_csv_si": "current",
     "quadratic_loss": "power",
+    "quadratic_loss_current": "current",
+    "table_2d": "power",
 }
+
+
+class DirectionalEff(_Eff):
+    """Forward (input port to output port) and reverse specs; their axis quantities agree."""
+
+    type: Literal["directional"]
+    forward: SingleEfficiencySpec
+    reverse: SingleEfficiencySpec
+
+    @model_validator(mode="after")
+    def _same_axis(self) -> DirectionalEff:
+        q = {CURVE_QUANTITY[s.type] for s in (self.forward, self.reverse)} - {None}
+        if len(q) > 1:
+            raise ValueError("forward and reverse efficiency specs need the same axis quantity")
+        return self
+
+
+EfficiencySpec = Annotated[
+    ConstantEff | PwlEff | PwlCsvEff | CurrentCsvEff | PowerCsvEff | QuadraticLossEff
+    | QuadraticLossCurrentEff | Table2DEff | DirectionalEff,
+    Field(discriminator="type"),
+]
+
+
+def curve_quantity(spec: object) -> str | None:
+    """Axis quantity ('power', 'current') of a spec, None for constant or no spec."""
+    kind = getattr(spec, "type", None)
+    if kind == "directional":
+        q = {curve_quantity(spec.forward), curve_quantity(spec.reverse)} - {None}  # type: ignore[attr-defined]
+        return q.pop() if q else None
+    return CURVE_QUANTITY.get(kind) if kind else None
+
+
+def voltage_ports(spec: object) -> set[str]:
+    """Ports whose voltage a spec reads (``table_2d``)."""
+    kind = getattr(spec, "type", None)
+    if kind == "directional":
+        return voltage_ports(spec.forward) | voltage_ports(spec.reverse)  # type: ignore[attr-defined]
+    if kind == "table_2d":
+        return {spec.voltage_port}  # type: ignore[attr-defined]
+    return set()
 
 # v0.1 aliases accepted by core.efficiency.build_efficiency_model, mapped to canonical names
 # (used by the v0.1 migration).

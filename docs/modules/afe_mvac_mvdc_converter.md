@@ -6,35 +6,56 @@ Module: `mcpowersimpy.plant.converters.afe_mvac_mvdc_converter`. Category: conve
 
 | Port | Kind | Role |
 |---|---|---|
-| `ac` | AC | input (rectifier direction) |
-| `dc` | DC | output; reference and regulated port |
+| `ac` | AC | input in rectifier (Q1) flow |
+| `dc` | DC | output in rectifier flow; reference and regulated port |
 
-Modes: `P` (default), `Vdc` (regulates the DC bus), `standby`. The v0.1 GFL/GFM labels were
-metrics only; the network role now follows the mode.
+Modes: `P` (default), `Vdc` (regulates the DC bus), `standby`. Inverter flow (Q3, dc to ac) is
+allowed when `p_min_pu < 0`.
 
-## Equations (unchanged from v0.1)
+## Equations, D = -P_dc / S_dc
 
-    P_ac = -P_dc / eta(|P_dc|)          (efficiency at the DC output power, default 0.98)
+Losses at the axis port (`loss_models.md`):
+
+    efficiency curve at dc (default, v0.1):  P_ac = -P_dc / eta(|P_dc|)  (D >= 0)
+    D4.2 loss fit, axis ac:  p_loss = a0 + a1 |p_mvac| + a2 p_mvac^2,
+                             p_mvdc = p_mvac - p_loss,   eta_afe = 1 - p_loss / |p_mvac|
     q_cmd = clip(q_prev + clip(q_ref - q_prev, +-rho_q dt), q_min, q_max)
     Q_ac = q_cmd * S_ac                 (reactive power drawn from the AC bus, bookkeeping)
     I_ac = sqrt(P_ac^2 + Q_ac^2) / (sqrt(3) V_ll),  V_ll = ac_voltage_ll_v_nom (default V_base)
 
-## Limits (pu of S_dc, D = -P_dc / S_dc)
+Q1 and Q3 efficiencies differ with a `directional` spec. P-loop dynamics in mode `P`: the
+reference passes an exact first-order lag with `tau_p_s` (default 0, deviation No. 2).
 
-    max(p_min, p_prev - rho_p dt) <= D <= min(p_max, p_prev + rho_p dt, D_I)
-    P_in,max = sqrt((sqrt(3) V_ll I_ac,max)^2 - Q_ac^2),  D_I = eta(D_I) P_in,max / S_dc
+## Limits
 
-D_I uses three fixed-point iterations, as in v0.1. Rectifier only (p_min >= 0).
+    max(p_min, p_prev - rho_p dt, -D_I,rev) <= D <= min(k p_max, p_prev + rho_p dt, D_I)
+    P_in,max = sqrt((sqrt(3) V_ll k I_ac,max)^2 - Q_ac^2),  D_I = eta(D_I) P_in,max / S_dc
+    D_I,rev = DC input that delivers P_in,max to the AC bus (only if p_min < 0)
+
+D_I uses three fixed-point iterations, as in v0.1. k is the overload ratio: with `overload`
+(factor, t_on_s, t_period_s; for example 1.5, 60 s, 600 s) k = factor while the overload time
+budget lasts, else 1 (`loss_models.md`); `flag_overload_limit` is set while the unit is held at
+rating with an empty budget. With `interlock_vdc_window` the window collapses to zero while
+v_dc is outside [vdc_min_pu, vdc_max_pu] (`flag_v_window_limit`); without it the window is a
+metric (`flag_vdc_window_ok`). Voltage-dependent power limiting near the window edges needs bus
+voltage dynamics and is planned for v1.1.
 
 ## Parameters
 
-`efficiency`, `p_min_pu`, `p_max_pu`, `q_ref_pu`, `q_min_pu`, `q_max_pu`, `ramp_p_pu_per_s`,
-`ramp_q_pu_per_s`, `i_ac_max_a`, `ac_voltage_ll_v_nom`, `vdc_min_pu`, `vdc_max_pu` (window
-metric), `p_init_pu`, `q_init_pu`. The v0.1 `vdc_ref_pu` is the unit field `v_ref_pu`.
+`efficiency`, `efficiency_axis` (`port`: `dc` or `ac`; `quantity`), `p_min_pu` (0; negative for
+Q3), `p_max_pu`, `q_ref_pu`, `q_min_pu`, `q_max_pu`, `ramp_p_pu_per_s`, `ramp_q_pu_per_s`,
+`i_ac_max_a`, `ac_voltage_ll_v_nom`, `vdc_min_pu`, `vdc_max_pu`, `interlock_vdc_window` (false),
+`overload` (none), `tau_p_s` (0), `p_init_pu`, `q_init_pu`. The v0.1 `vdc_ref_pu` is the unit
+field `v_ref_pu`. Defaults reproduce the v0.1 model.
+
+## Not modelled
+
+The averaged dq current model, PLL and grid-forming voltage loop of D4.2 Sec. 4.2.1 and the
+DC-link capacitor are planned for v1.1 (deviation No. 3).
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (Q1/Q3, AC-side loss fit, reverse current cap, overload sequence, window interlock, lag), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
 
 ## References
 

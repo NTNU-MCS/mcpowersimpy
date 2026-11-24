@@ -73,6 +73,22 @@ All notable changes to this project are documented in this file. The format foll
   two engines were compared on every generic scenario: C1 to C3 within 1.1e-5 relative of the
   v0.1 reference KPIs, the other scenarios within 4e-5; the regression references remain the
   guard (they record the SHA-256 of the v0.1 and of the v1 scenario files).
+- Converter loss models (WP2, `docs/modules/loss_models.md`): D4.2 quadratic loss fits as loss
+  models applied in both directions with the standby loss a0 drawn at zero transfer;
+  `quadratic_loss_current` (loss vs current, D4.2 DC hub at the battery-side current);
+  `directional` (separate forward and reverse curves, for example AFE Q1/Q3); `table_2d`
+  (efficiency vs power and the voltage of a named port, D4.2 inverter f_inv(p, V_dc));
+  `fit_quadratic_loss` with non-negative coefficients and the efficiency error against the
+  +-0.3 % target; exact first-order lag and time-limited overload helpers.
+- AFE: inverter flow (Q3, `p_min_pu < 0`) with its current limit, selectable efficiency axis
+  (D4.2 loss referred to the AC side), time-limited overload, optional DC voltage window
+  interlock, P-loop lag. DAB: selectable axis, ISOP module current limits (`n_modules`),
+  phase-shift lag, optional voltage window interlock. Inverter: rectifier flow, selectable axis
+  (2-D map vs DC voltage), overload, optional interlock, P-loop lag. `DcDcConverter`: mode `I`
+  (CC), control port for references and current limits (battery side of a DC hub), current
+  limit, slew, current-loop lag, optional voltage window interlock. `FcLvdcConv`: LV and stack
+  current limits, power ramp, stack and LV voltage window interlock (modes and combined map in
+  WP3). All new parameters default to the previous behaviour.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to
@@ -117,6 +133,11 @@ All notable changes to this project are documented in this file. The format foll
   - `ACGeneratorSet`: without `enforce_p_min_when_running`, `p_min_pu` no longer raises non-zero
     requests below p_min to p_min (a dead band that a per-step power window cannot express).
   - `AcTransformer` (passive): current limits are reported as violations and not enforced.
+- `quadratic_loss` efficiency (WP2) is a loss model: in reverse flow the loss is
+  a0 + a1 |P| + a2 P^2 at the axis-port power (before: P_B = -eta P_A with
+  eta = P / (P + P_loss)), and a0 is drawn at zero transfer (before: eta = 1 at P = 0). Forward
+  flow with the axis at the output port is unchanged. No tracked scenario uses `quadratic_loss`;
+  the only v0.1 golden case is forward flow and is unchanged.
 - Scenarios reorganised into `scenarios/generic/{units,subsystems,systems}`; `meta.name` equals
   the file name.
 - Generic scenario plant parameters: 1000 kVA dry-type transformer losses from EU Regulation
