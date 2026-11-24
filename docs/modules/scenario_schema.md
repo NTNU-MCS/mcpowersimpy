@@ -103,6 +103,7 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 | `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port) |
 | `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |
 | `tie` | `tie`, `closed` |
+| `tap` | `unit` (a type with a tap changer, `AcTransformer`), `tap_index` (clipped to the unit's tap range) |
 
 Logging: `profile` (`kpi`, `standard`, `full`), `format` (`parquet`, `csv`), `decimation` (>= 1),
 `channels` (additional channel patterns); see `docs/modules/logging.md`.

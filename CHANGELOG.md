@@ -89,6 +89,16 @@ All notable changes to this project are documented in this file. The format foll
   limit, slew, current-loop lag, optional voltage window interlock. `FcLvdcConv`: LV and stack
   current limits, power ramp, stack and LV voltage window interlock (modes and combined map in
   WP3). All new parameters default to the previous behaviour.
+- `BatteryPack` (WP2): PWL C-rate envelope over SoC (`c_rate_envelope`, HES background note);
+  lumped thermal state with exact discretisation and optional current derating (`thermal`);
+  capacity-fade law of Wang et al. (2011) at cell level in equivalent-throughput form
+  (`soh_model`, LiFePO4 constants, A(r) table required); terminal-voltage window
+  (`v_term_min_v`, `v_term_max_v`, the battery-side CV taper); per-unit mirrors of the OCV and
+  terminal voltage; flags `flag_soc_limit`, `flag_v_window_limit`, `flag_temp_limit`.
+- `AcTransformer` (WP2): tap position with limits and the timeline event `tap`; copper loss at
+  the actual secondary current; core loss at a selectable port; optional reactive accounting
+  (leakage reactance and magnetising susceptance, `include_reactive`); secondary-voltage
+  estimate with window flag.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to
@@ -138,6 +148,8 @@ All notable changes to this project are documented in this file. The format foll
   eta = P / (P + P_loss)), and a0 is drawn at zero transfer (before: eta = 1 at P = 0). Forward
   flow with the axis at the output port is unchanged. No tracked scenario uses `quadratic_loss`;
   the only v0.1 golden case is forward flow and is unchanged.
+- `BatteryPack` C-rate limits refer to the nominal capacity q_nom_ah (D4.2 r = I_b / C_nom); WP1
+  scaled them with the SoH. Results differ only for soh_init < 1 (no tracked scenario sets it).
 - Scenarios reorganised into `scenarios/generic/{units,subsystems,systems}`; `meta.name` equals
   the file name.
 - Generic scenario plant parameters: 1000 kVA dry-type transformer losses from EU Regulation
@@ -176,13 +188,13 @@ All notable changes to this project are documented in this file. The format foll
   unserved energy (listed in the pack's `known_issues.yaml`) instead of being strict xfails.
 - Stale scenario paths in the tests.
 - Unused imports and variables reported by ruff.
+- `AcTransformer`: the reference temperature of `r_pu` is a parameter (`r_ref_temp_c`, default
+  75 °C) instead of being fixed in the code (WP2).
 
 ### Known issues
 Pre-existing in v0.1.
 - `systems/sst_vessel_bess_avg_fuel_duration`: the duration-based average-fuel rule never
   dispatches the BESS with the generic SFOC curve.
-- The transformer model refers `r_pu` to 75 °C (fixed in the code); dry-type data at 120 °C are
-  converted in the scenario.
 
 ## [0.1.0] - 2026-11-06
 

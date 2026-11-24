@@ -229,8 +229,16 @@ class TieEvent(_Event):
     closed: bool
 
 
+class TapEvent(_Event):
+    """Tap-changer command (units with ``set_tap``, for example ``AcTransformer``)."""
+
+    action: Literal["tap"]
+    unit: Name
+    tap_index: float
+
+
 TimelineEvent = Annotated[
-    ModeEvent | ReferenceEvent | LifecycleEvent | TieEvent,
+    ModeEvent | ReferenceEvent | LifecycleEvent | TieEvent | TapEvent,
     Field(discriminator="action"),
 ]
 
@@ -343,6 +351,8 @@ class Scenario(Strict):
             elif isinstance(ev, ReferenceEvent) and ev.q_var != 0.0:
                 if ref_port_kind(units[ev.unit]) is not PortKind.AC:
                     errors.append(f"{where}: reactive reference needs an AC port")
+            elif isinstance(ev, TapEvent) and not callable(getattr(ut.cls, "set_tap", None)):
+                errors.append(f"{where}: unit '{ev.unit}' has no tap changer")
 
         if self.supervisor is not None:
             from mcpowersimpy.control.supervisor_factory import SUPERVISORS

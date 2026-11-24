@@ -1,23 +1,40 @@
 """Battery pack with a first-order Thevenin equivalent circuit (v1 contract; D4.2 Sec. 4.5).
 
 Port ``dc``. Battery current i > 0 discharges; battery power p_b = -P_dc. With the states at the
-start of the step (SoC s, polarization voltage v_p) and OCV(s) from a CSV curve or linear in
-[v_min_v, v_max_v] (``docs/modules/battery_pack.md``):
+start of the step (SoC s, polarization voltage v_p, SoH h, temperature T)
+(``docs/modules/battery_pack.md``):
 
-    v_b = OCV(s) - r0 i - v_p,      p_b = v_b i = (OCV - v_p) i - r0 i^2
-    i   = ((OCV - v_p) - sqrt((OCV - v_p)^2 - 4 r0 p_b)) / (2 r0)
-    P_int = OCV i - P_C,  P_C = v_p (i - v_p / r_p)   (power into the RC capacitor)
+    v_oc(s) = v_min + (v_max - v_min) s        (general linear law, v_min_v, v_max_v), or a CSV
+    v_b = v_oc(s) - r0 i - v_p,      p_b = v_b i = (v_oc - v_p) i - r0 i^2
+    i   = ((v_oc - v_p) - sqrt((v_oc - v_p)^2 - 4 r0 p_b)) / (2 r0)
+    P_int = v_oc i - P_C,  P_C = v_p (i - v_p / r_p)   (power into the RC capacitor)
     P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p >= 0
 
-State update (explicit Euler, as v0.1):
+State update (v_p explicit Euler as v0.1; T exact):
 
     v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)
-    s   <- clip(s - dt i / Q,  soc_min, soc_max)   (i >= 0),  Q = SoH q_nom_ah 3600
-    s   <- clip(s - dt eta_c i / Q, soc_min, soc_max)   (i < 0)
+    s   <- clip(s - dt eta i / (3600 h Q_nom), soc_min, soc_max),  eta = 1 (i >= 0), eta_c (i < 0)
+    T   <- T_amb + R_th P_loss + (T - T_amb - R_th P_loss) exp(-dt / (R_th C_th))  (``thermal``)
+    h   <- 1 - B(r, T) (Ah_eq + dAh)^z,  Ah_eq = ((1 - h) / B)^(1/z)               (``soh_model``)
 
-Window of p_b for one step: v0.1 available range (static p_min_pu, p_max_pu; no discharge at
-soc_min, no charge at soc_max; C-rate and current limits through p(I) = (OCV - v_p - r0 I) I)
-intersected with the current ramp i_prev +- di_max dt. Modes ``P``, ``Vdc``, ``off``.
+with the life model of Wang et al. (2011), B(r, T) = A(r) exp((-E_a + b r) / (R T)), evaluated
+at cell level (HES background note): r = i / Q_nom is the pack C-rate, equal to the cell C-rate,
+and dAh = r C_cell dt / 3600 the cell Ah-throughput of a discharge step (no ageing on charge).
+The constants are for LiFePO4 cells and must be refitted for other chemistries.
+
+Current limits (magnitudes), with C-rates on the nominal capacity (D4.2 r = I_b / C_nom):
+
+    I_dis,max = f(T) min(i_discharge_max_a, rho+(s) Q_nom, (v_oc - v_p - v_b,min) / r0)
+    I_chg,max = f(T) min(i_charge_max_a,    rho-(s) Q_nom, (v_b,max - v_oc + v_p) / r0)
+    rho+(s) = r_max ((1 - D+) + D+ x),  rho-(s) = r_min (1 - D- x),  x = (s - s_min)/(s_max - s_min)
+
+(PWL C-rate envelope of the HES note with reduction factors D+ and D- (``c_rate_envelope``;
+default 0, flat); f(T) temperature derating table (default 1); terminal-voltage window
+[v_b,min, v_b,max] (default none), the battery-side CV taper of D4.2 at L1.)
+
+Window of p_b for one step: static p_min_pu, p_max_pu; no discharge at soc_min, no charge at
+soc_max; current limits through p(I) = (v_oc - v_p - r0 I) I; current ramp i_prev +- di_max dt.
+Modes ``P``, ``Vdc``, ``off``.
 
 Change from v0.1: the terminal voltage uses v_p at the start of the step, so the terminal power
 equals the solved port power (v0.1 used the updated v_p, which left a bus residual).
@@ -29,10 +46,10 @@ import csv
 import math
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from mcpowersimpy.config.schema import DataFile
 from mcpowersimpy.core.contract import (
@@ -49,17 +66,65 @@ from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.core.resources import register_provenance
 from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_span
 
+R_GAS = 8.314  # J/(mol K)
+T_ZERO_C = 273.15
 
-class OcvCsv(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+
+class OcvCsv(_Strict):
     type: Literal["csv"]
     file: DataFile
     soc_col: str = "soc"
     ocv_col: str = "ocv_v"
 
 
-class BatteryPackParams(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+class CRateEnvelope(_Strict):
+    """PWL C-rate envelope (HES note): reduction of the discharge C-rate at s_min (D+) and of the
+    charge C-rate at s_max (D-), linear in SoC."""
+
+    delta_discharge: float = Field(0.0, ge=0.0, lt=1.0)
+    delta_charge: float = Field(0.0, ge=0.0, lt=1.0)
+
+
+class Thermal(_Strict):
+    """Lumped thermal state C_th dT/dt = P_loss - (T - T_amb) / R_th (D4.2 Sec. 4.5)."""
+
+    c_th_j_per_k: float = Field(gt=0.0)
+    r_th_k_per_w: float = Field(gt=0.0)
+    t_amb_c: float = 25.0
+    t_init_c: float | None = None
+    # Current derating [[T in degC, factor in [0, 1]], ...]; linear, end values held.
+    derating: list[tuple[float, Annotated[float, Field(ge=0.0, le=1.0)]]] | None = None
+
+
+class SohWang2011(_Strict):
+    """Capacity-fade law of Wang et al. (2011), LiFePO4 cells; refit for other chemistries.
+
+    dC_loss = A(r) exp((-E_a + b r) / (R T)) Ah^z (per unit), Ah the cell Ah-throughput of
+    discharge, r the C-rate. ``a_points`` [[r, A], ...] (A in per unit, i.e. the published
+    percent values / 100; the source's Table 3 names this factor B) is required. A(r) need not
+    be monotonic; it is interpolated linearly and held outside the table.
+    """
+
+    type: Literal["wang2011"]
+    a_points: list[tuple[float, float]] = Field(min_length=1)
+    ea_j_per_mol: float = Field(31_700.0, gt=0.0)
+    b_j_per_mol: float = 370.3
+    z: float = Field(0.55, gt=0.0, le=1.0)
+    cell_capacity_ah: float = Field(2.0, gt=0.0)
+    temperature_c: float = 25.0  # used without a thermal model
+
+    @model_validator(mode="after")
+    def _points(self) -> SohWang2011:
+        if any(a <= 0.0 for _, a in self.a_points):
+            raise ValueError("a_points: A must be positive")
+        return self
+
+
+class BatteryPackParams(_Strict):
     soc_init: float = Field(0.5, ge=0.0, le=1.0)
     soh_init: float = Field(1.0, gt=0.0, le=1.0)
     vp_init_v: float = 0.0
@@ -73,6 +138,7 @@ class BatteryPackParams(BaseModel):
     di_max_a_per_s: float = Field(1.0e9, ge=0.0)
     c_discharge_max: float = Field(10.0, ge=0.0)
     c_charge_max: float = Field(10.0, ge=0.0)
+    c_rate_envelope: CRateEnvelope | None = None
     r0_ohm: float = Field(0.02, gt=0.0)
     rp_ohm: float = Field(0.02, gt=0.0)
     tau_p_s: float = Field(20.0, gt=0.0)
@@ -81,7 +147,29 @@ class BatteryPackParams(BaseModel):
     ocv: OcvCsv | None = None
     v_min_v: float = Field(700.0, gt=0.0)
     v_max_v: float = Field(900.0, gt=0.0)
+    v_term_min_v: float | None = Field(None, gt=0.0)
+    v_term_max_v: float | None = Field(None, gt=0.0)
+    thermal: Thermal | None = None
+    soh_model: SohWang2011 | None = None
     i_limit_hit_tol_a: float = Field(1.0e-6, ge=0.0)
+
+    @model_validator(mode="after")
+    def _checks(self) -> BatteryPackParams:
+        if self.soc_min >= self.soc_max:
+            raise ValueError("soc_min must be below soc_max")
+        if self.v_min_v > self.v_max_v:
+            raise ValueError("v_min_v exceeds v_max_v")
+        if (self.v_term_min_v is not None and self.v_term_max_v is not None
+                and self.v_term_min_v >= self.v_term_max_v):
+            raise ValueError("v_term_min_v must be below v_term_max_v")
+        return self
+
+
+BASE_CHANNELS = (
+    "soc", "soh", "V_ocv_V", "v_ocv_pu", "V_b_V", "v_b_pu", "I_b_A", "vp_V", "P_r0_W", "P_rp_W",
+    "P_ocv_W", "P_cap_W", "c_rate", "I_dis_max_A", "I_chg_max_A", "flag_current_limit",
+    "flag_ramp_limit", "flag_soc_limit", "flag_v_window_limit",
+)
 
 
 @register_unit(BatteryPackParams)
@@ -91,16 +179,23 @@ class BatteryPack(PlantUnit):
     modes = frozenset({Mode.P, Mode.VDC, Mode.OFF})
     default_mode = Mode.P
     kpi_channels = ("soc", "soh")
-    extra_channels = (
-        "soc", "soh", "V_ocv_V", "V_b_V", "I_b_A", "vp_V", "P_r0_W", "P_rp_W", "P_ocv_W",
-        "P_cap_W", "c_rate", "I_dis_max_A", "I_chg_max_A", "flag_current_limit",
-        "flag_ramp_limit",
-    )
+    extra_channels = BASE_CHANNELS
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = BatteryPackParams.model_validate(self.params)
         self.soc, self.soh, self.vp, self.i_prev = c.soc_init, c.soh_init, c.vp_init_v, c.i_init_a
+        th = c.thermal
+        self.temp_c = (th.t_init_c if th.t_init_c is not None else th.t_amb_c) if th else math.nan
+        self.ah_cell = 0.0
+        extra = list(BASE_CHANNELS)
+        if c.c_rate_envelope is not None:
+            extra += ["r_dis_max", "r_chg_max"]
+        if th is not None:
+            extra += ["T_C", "f_derating", "flag_temp_limit"]
+        if c.soh_model is not None:
+            extra += ["Ah_cell_throughput_Ah"]
+        self.extra_channels = tuple(extra)  # type: ignore[misc]
         self._ocv_x: np.ndarray | None = None
         if c.ocv is not None:
             path = Path(c.ocv.file)
@@ -133,12 +228,42 @@ class BatteryPack(PlantUnit):
         disc = max(0.0, vth * vth - 4.0 * r0 * p_b)
         return (vth - math.sqrt(disc)) / (2.0 * r0)
 
-    def current_limits(self) -> tuple[float, float]:
-        """(I_dis,max, I_chg,max) from the current and C-rate limits (magnitudes)."""
+    # -- limits --------------------------------------------------------------------------------
+
+    def c_rate_limits(self) -> tuple[float, float]:
+        """(rho+, rho-): admissible discharge and charge C-rates at the present SoC."""
         c = self.cfg
-        q_ah = max(self.soh, 1e-6) * c.q_nom_ah
-        return (min(c.i_discharge_max_a, c.c_discharge_max * q_ah),
-                min(c.i_charge_max_a, c.c_charge_max * q_ah))
+        env = c.c_rate_envelope
+        if env is None:
+            return c.c_discharge_max, c.c_charge_max
+        x = clamp((self.soc - c.soc_min) / (c.soc_max - c.soc_min), 0.0, 1.0)
+        rho_dis = c.c_discharge_max * ((1.0 - env.delta_discharge) + env.delta_discharge * x)
+        rho_chg = c.c_charge_max * (1.0 - env.delta_charge * x)
+        return rho_dis, rho_chg
+
+    def derating(self) -> float:
+        th = self.cfg.thermal
+        if th is None or not th.derating:
+            return 1.0
+        pts = sorted(th.derating)
+        return float(np.interp(self.temp_c, [p[0] for p in pts], [p[1] for p in pts]))
+
+    def voltage_window_limits(self) -> tuple[float, float]:
+        """Current magnitudes that keep v_b inside [v_term_min_v, v_term_max_v]."""
+        c = self.cfg
+        vth = self.v_th()
+        i_dis = math.inf if c.v_term_min_v is None else max(0.0, (vth - c.v_term_min_v) / c.r0_ohm)
+        i_chg = math.inf if c.v_term_max_v is None else max(0.0, (c.v_term_max_v - vth) / c.r0_ohm)
+        return i_dis, i_chg
+
+    def current_limits(self) -> tuple[float, float]:
+        """(I_dis,max, I_chg,max) from the current, C-rate, voltage-window and thermal limits."""
+        c = self.cfg
+        rho_dis, rho_chg = self.c_rate_limits()
+        v_dis, v_chg = self.voltage_window_limits()
+        f = self.derating()
+        return (f * min(c.i_discharge_max_a, rho_dis * c.q_nom_ah, v_dis),
+                f * min(c.i_charge_max_a, rho_chg * c.q_nom_ah, v_chg))
 
     def power_range_w(self, ctx: StepContext) -> tuple[float, float]:
         """Battery power range p_b from the power, SoC and current limits, without the current
@@ -187,38 +312,90 @@ class BatteryPack(PlantUnit):
         p_cap = self.vp * (i - self.vp / self.cfg.rp_ohm)
         return self.ocv_v(self.soc) * i - p_cap
 
+    # -- state laws ----------------------------------------------------------------------------
+
+    @staticmethod
+    def thermal_step(t_c: float, p_loss_w: float, th: Thermal, dt_s: float) -> float:
+        t_ss = th.t_amb_c + th.r_th_k_per_w * p_loss_w
+        return t_ss + (t_c - t_ss) * math.exp(-dt_s / (th.r_th_k_per_w * th.c_th_j_per_k))
+
+    @staticmethod
+    def wang_b(m: SohWang2011, c_rate: float, t_c: float) -> float:
+        pts = sorted(m.a_points)
+        a = float(np.interp(c_rate, [p[0] for p in pts], [p[1] for p in pts]))
+        return a * math.exp((-m.ea_j_per_mol + m.b_j_per_mol * c_rate)
+                            / (R_GAS * (t_c + T_ZERO_C)))
+
+    @staticmethod
+    def soh_step(h: float, c_rate: float, t_c: float, m: SohWang2011, dt_s: float
+                 ) -> tuple[float, float]:
+        """(h, dAh): one discharge step of the life law in equivalent-throughput form."""
+        if c_rate <= 0.0:
+            return h, 0.0
+        b = BatteryPack.wang_b(m, c_rate, t_c)
+        dah = c_rate * m.cell_capacity_ah * dt_s / 3600.0
+        loss = max(0.0, 1.0 - h)
+        ah_eq = (loss / b) ** (1.0 / m.z) if loss > 0.0 else 0.0
+        return 1.0 - b * (ah_eq + dah) ** m.z, dah
+
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
         c = self.cfg
+        bus = self.bus_of(ctx, "dc")
         p_b = -flows["dc"].p_w
         i = self.current_of_power(p_b)
         ocv, vp0 = self.ocv_v(self.soc), self.vp
         i_dis, i_chg = self.current_limits()
         tol = c.i_limit_hit_tol_a
-        q_ah = max(self.soh, 1e-6) * c.q_nom_ah
         d = ramp_span(c.di_max_a_per_s, ctx.ramp_dt_s)
+        v_b = ocv - c.r0_ohm * i - vp0
+        v_dis, v_chg = self.voltage_window_limits()
+        rho_dis, rho_chg = self.c_rate_limits()
+        soc_gate = ((p_b >= 0.0 and self.soc <= c.soc_min + 1e-6)
+                    or (p_b <= 0.0 and self.soc >= c.soc_max - 1e-6))
+        env_bind = c.c_rate_envelope is not None and (
+            (i > 0.0 and i >= rho_dis * c.q_nom_ah - tol)
+            or (i < 0.0 and -i >= rho_chg * c.q_nom_ah - tol))
+        p_loss = c.r0_ohm * i * i + vp0 * vp0 / c.rp_ohm
         extra = {
             "V_ocv_V": ocv,
-            "V_b_V": ocv - c.r0_ohm * i - vp0,
+            "v_ocv_pu": ocv / bus.base.v_base_v,
+            "V_b_V": v_b,
+            "v_b_pu": v_b / bus.base.v_base_v,
             "I_b_A": i,
             "P_r0_W": c.r0_ohm * i * i,
             "P_rp_W": vp0 * vp0 / c.rp_ohm,
             "P_ocv_W": ocv * i,
             "P_cap_W": vp0 * (i - vp0 / c.rp_ohm),
-            "c_rate": i / max(q_ah, 1e-9),
+            "c_rate": i / c.q_nom_ah,
             "I_dis_max_A": i_dis,
             "I_chg_max_A": i_chg,
             "flag_current_limit": float((p_b > 0.0 and i >= i_dis - tol)
                                         or (p_b < 0.0 and i <= -i_chg + tol)),
             "flag_ramp_limit": float(abs(i - self.i_prev) >= d - tol and d < 1.0e8),
+            "flag_soc_limit": float(soc_gate or env_bind),
+            "flag_v_window_limit": float((i > 0.0 and i >= v_dis - tol)
+                                         or (i < 0.0 and -i >= v_chg - tol)),
         }
+        if c.c_rate_envelope is not None:
+            extra.update({"r_dis_max": rho_dis, "r_chg_max": rho_chg})
+        if c.thermal is not None:
+            f = self.derating()
+            extra.update({"T_C": self.temp_c, "f_derating": f, "flag_temp_limit": float(f < 1.0)})
         ports_before = port_metrics(self, flows, ctx)
-        # State update (explicit Euler).
+        # State update.
         self.vp += dt_s * (-(vp0 / c.tau_p_s) + (c.rp_ohm / c.tau_p_s) * i)
         q = max(self.soh, 1e-6) * c.q_nom_ah * 3600.0
         soc_dot = -i / q if i >= 0.0 else -(c.eta_c * i) / q
         self.soc = clamp(self.soc + dt_s * soc_dot, c.soc_min, c.soc_max)
+        if c.soh_model is not None:
+            t_c = self.temp_c if c.thermal is not None else c.soh_model.temperature_c
+            self.soh, dah = self.soh_step(self.soh, i / c.q_nom_ah, t_c, c.soh_model, dt_s)
+            self.ah_cell += dah
+            extra["Ah_cell_throughput_Ah"] = self.ah_cell
+        if c.thermal is not None:
+            self.temp_c = self.thermal_step(self.temp_c, p_loss, c.thermal, dt_s)
         self.i_prev = i
         extra.update({"soc": self.soc, "soh": self.soh, "vp_V": self.vp})
         return self.finish_metrics(ctx, flows, extra, ports_before)

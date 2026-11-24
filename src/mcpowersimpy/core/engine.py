@@ -46,6 +46,7 @@ from mcpowersimpy.config.schema import (
     ModeEvent,
     ReferenceEvent,
     Scenario,
+    TapEvent,
     TieEvent,
 )
 from mcpowersimpy.control.interface import Commands, SupervisorView, merged_config
@@ -160,6 +161,9 @@ class Engine:
             elif isinstance(ev, LifecycleEvent):
                 entry["accepted"] = u.lifecycle.command(ev.command, t_s, ev.code)
                 entry["command"] = ev.command.value
+            elif isinstance(ev, TapEvent):
+                u.set_tap(ev.tap_index)  # type: ignore[attr-defined]
+                entry["tap_index"] = ev.tap_index
         self.event_log.append(entry)
 
     # -- run ---------------------------------------------------------------------------------
