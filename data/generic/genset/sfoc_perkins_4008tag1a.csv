@@ -1,0 +1,7 @@
+power_kw,sfoc_g_per_kwh,rating
+201.25,217,25 % of prime
+402.5,207,50 % of prime
+603.75,201,75 % of prime
+644,203,continuous baseload
+805,206,prime
+882,210,standby

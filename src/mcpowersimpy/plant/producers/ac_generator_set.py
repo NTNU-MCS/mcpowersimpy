@@ -1,6 +1,8 @@
 """AC generator set (v1 contract; averaged power port, L1). Not specified in D4.2 Ch. 4;
 equations from the PowerSysSim and HES background notes (diesel gensets, droop and isochronous
-load sharing); used by the SST vessel cases (DeWaTra type).
+load sharing); used by the SST vessel cases (DeWaTra type). Model reference for the genset in a
+marine power plant simulator: T. I. Bø et al., "Marine vessel and power plant system simulator",
+IEEE Access 3 (2015) 2065-2079, doi:10.1109/ACCESS.2015.2496122.
 
 Load sharing at L1 (mode ``droop``, several gensets on one AC bus). With delta = (f_ref - f)/f_ref
 the per-unit frequency drop below the reference and P_n the rated power for droop
@@ -21,8 +23,17 @@ v0.1 (``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base o
 
     P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)          (v = bus voltage in pu)
     P_fixed  = p_fixed_loss_w if D > 0 else 0
-    P_int    = D + P_stator + P_fixed      (air-gap power; P_loss = P_stator + P_fixed)
-    m_dot_fuel = SFOC(x / S_r, x / 1000) * x / 3.6e9 [kg/s],  x = D or P_int (fuel_power_basis)
+    P_int    = D + P_stator + P_fixed      (internal power; P_loss = P_stator + P_fixed)
+    m_dot_fuel = SFOC(x / P_base, x / 1000) * x / 3.6e9 [kg/s],  x = D or P_int (fuel_power_basis)
+
+Fuel power basis: ``electrical`` (alias ``p_out``, default) uses the electrical output D;
+``mechanical`` (alias ``p_internal``) uses the shaft power P_mech = P_int = D / eta_gen with
+eta_gen = D / (D + P_stator + P_fixed), i.e. the conversion through the generator efficiency
+when ``p_fixed_loss_w`` holds the generator core, friction and windage losses. SFOC curves given
+against engine (shaft) power, such as engine data sheets, need the mechanical basis. The basis
+power x is both the SFOC lookup argument and the fuel-flow multiplier. Curves on load in pu use
+x / P_base with P_base = ``engine_rated_power_w`` (engine rating, mechanical basis) if given,
+else the generator rating S_r; curves on power in kW use x directly.
     m_dot_CO2 = co2_kg_per_kg_fuel * m_dot_fuel
 
 Window of D (pu of S_base) for one step: max(0, p_prev - rho_p dt) <= D <= min(p_max,
@@ -73,7 +84,8 @@ class ACGeneratorSetParams(BaseModel):
     rs_pu: float = Field(0.0, ge=0.0)
     p_fixed_loss_w: float = Field(0.0, ge=0.0)
     sfoc: SfocSpec | None = None
-    fuel_power_basis: Literal["p_out", "p_internal"] = "p_out"
+    fuel_power_basis: Literal["p_out", "p_internal", "electrical", "mechanical"] = "p_out"
+    engine_rated_power_w: float | None = Field(None, gt=0.0)
     co2_kg_per_kg_fuel: float = Field(0.0, ge=0.0)
     f_ref_hz: float = Field(50.0, gt=0.0)
     f_no_load_hz: float | None = Field(None, gt=0.0)
@@ -217,8 +229,10 @@ class ACGeneratorSet(PlantUnit):
         d, q_out = -flows["ac"].p_w, -flows["ac"].q_var
         stator, fixed = self.losses_w(ctx, d, q_out)
         p_int = d + stator + fixed
-        x = p_int if c.fuel_power_basis == "p_internal" else d
-        sfoc = self._sfoc.sfoc_g_per_kwh(x / max(s_r, 1.0e-9), x / 1000.0)
+        mech = c.fuel_power_basis in ("p_internal", "mechanical")
+        x = p_int if mech else d
+        base = c.engine_rated_power_w if mech and c.engine_rated_power_w is not None else s_r
+        sfoc = self._sfoc.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
         fuel_flow = sfoc * (x / 1000.0) / 3.6e6
         co2_flow = fuel_flow * c.co2_kg_per_kg_fuel
         self.fuel_kg += fuel_flow * dt_s

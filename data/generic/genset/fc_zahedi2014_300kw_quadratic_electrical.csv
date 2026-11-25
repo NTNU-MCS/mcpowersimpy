@@ -1,0 +1,3 @@
+speed_mode,c0_g_per_h,a_g_per_kwh,b_g_per_kwh_per_kw
+fixed,12761.7,92.38,0.235
+variable,8488.1,115.65,0.202

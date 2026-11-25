@@ -118,6 +118,11 @@ All notable changes to this project are documented in this file. The format foll
   efficiency 0.927 from Regulation (EU) 2019/1781), `subsystems/dab_regulates_lvdc` (DAB holds
   LVDC with the hub converter in standby), with behaviour checks in
   `tests/system/test_wp2_scenarios.py`.
+- Public genset SFOC data (WP2, `data/generic/genset/`, provenance in `SOURCES.md`): NTNU HML
+  400 kW engine at fixed and variable speed (digitised from Sørensen et al. 2017, Fig. 7(b)),
+  Perkins 4008TAG1A data sheet table, Zahedi et al. 2014 Tables A.1 and A.2; genset
+  `fuel_power_basis` values `electrical` and `mechanical` (aliases of `p_out` and `p_internal`) and `engine_rated_power_w` (per-unit base of the SFOC lookup on the mechanical basis).
+  No snapshot scenario uses them (planned for WP7).
 - `StochasticHotelLoad` (D4.2 hotel model): phase base load, Ornstein-Uhlenbeck coloured noise
   with exact discretisation, scheduled block loads; seeded from the scenario seed and the unit
   name (`seed_rng`, called by the engine).

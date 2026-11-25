@@ -15,10 +15,21 @@ gensets on one AC bus), `P`, `standby`, `off`.
 
     P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)
     P_fixed  = p_fixed_loss_w if D > 0
-    P_int    = D + P_stator + P_fixed            (air-gap power)
+    P_int    = D + P_stator + P_fixed            (shaft power when P_fixed holds the generator
+                                                  core, friction and windage losses)
     P_loss   = P_ac + P_int = P_stator + P_fixed
-    m_fuel   = SFOC(x / S_r, x / 1000) x / 3.6e9 kg/s,  x = D (p_out) or P_int (p_internal)
+    m_fuel   = SFOC(x / P_base, x / 1000) x / 3.6e9 kg/s
     m_CO2    = co2_kg_per_kg_fuel m_fuel
+
+Fuel power basis x (`fuel_power_basis`): `electrical` (alias `p_out`, default) x = D;
+`mechanical` (alias `p_internal`) x = P_int = D / eta_gen, eta_gen = D / (D + P_stator + P_fixed),
+the conversion of an engine (shaft) SFOC curve through the generator efficiency. x is both the
+SFOC lookup argument and the fuel-flow multiplier. Curves on load in pu use x / P_base with
+P_base = `engine_rated_power_w` on the mechanical basis (engine rating) if given, else the
+generator rating S_r; curves on power in kW use x directly. Engine data
+sheets and the generic SFOC data of `data/generic/genset/` (Sørensen et al. 2017, Perkins
+4008TAG1A, Zahedi et al. 2014 Table A.1) are on the mechanical basis; Zahedi et al. Table A.2
+is on the electrical basis (`data/generic/SOURCES.md`).
 
 ## Load sharing at L1
 
@@ -64,7 +75,7 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 
 `p_min_pu`, `p_max_pu`, `enforce_p_min_when_running`, `q_ref_pu`, `q_min_pu`, `q_max_pu`,
 `ramp_p_pu_per_s`, `ramp_q_pu_per_s`, `s_rating_va`, `i_ac_max_a`, `rs_pu`, `p_fixed_loss_w`,
-`sfoc`, `fuel_power_basis`, `co2_kg_per_kg_fuel`, `f_ref_hz`, `f_no_load_hz`,
+`sfoc`, `fuel_power_basis`, `engine_rated_power_w`, `co2_kg_per_kg_fuel`, `f_ref_hz`, `f_no_load_hz`,
 `speed_droop_percent`, `governor` (`droop`, `isochronous`), `p_rated_for_droop_w`,
 `voltage_droop_percent`, `q_rated_for_droop_var`, initial values, limit-flag tolerances. The v0.1
 `v_ref_pu` is the unit field `v_ref_pu`.
@@ -87,6 +98,8 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 ## References
 
 - Not specified in D4.2 Ch. 4; generator model of the SST vessel cases (DeWaTra type).
+- T. I. Bø et al., "Marine vessel and power plant system simulator", IEEE Access 3 (2015)
+  2065-2079, doi:10.1109/ACCESS.2015.2496122 (model reference).
 - PowerSysSim background note (`PowerSysSim_Saber_Modeling_DRAFT.tex`, speed control: droop and
   isochronous modes); HES background note (`HESmdl`, static load-sharing equations based on droop
   curves).
