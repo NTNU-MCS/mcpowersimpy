@@ -169,6 +169,16 @@ def test_battery_with_all_features_keeps_the_contract() -> None:
         assert out["P_loss_W"] >= -1e-9
 
 
+def test_soh_table_from_the_generic_data_file() -> None:
+    f = str(REPO / "data/generic/battery/wang2011_lfp_life_model.csv")
+    b = battery(soh_model={"type": "wang2011", "a_points_file": f})
+    assert b.cfg.soh_model.a_points == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34),
+                                        (10.0, 155.12)]
+    assert any(p["kind"] == "battery_life_model" for p in b.provenance)
+    with pytest.raises(ValueError, match="exactly one"):
+        battery(soh_model={"type": "wang2011", "a_points": SYNTH_A, "a_points_file": f})
+
+
 def test_battery_rejects_inconsistent_windows() -> None:
     with pytest.raises(ValueError):
         battery(v_term_min_v=850.0, v_term_max_v=800.0)

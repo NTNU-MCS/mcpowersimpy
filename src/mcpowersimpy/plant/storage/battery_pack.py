@@ -110,7 +110,8 @@ class SohWang2011(_Strict):
     """
 
     type: Literal["wang2011"]
-    a_points: list[tuple[float, float]] = Field(min_length=1)
+    a_points: list[tuple[float, float]] | None = Field(None, min_length=1)
+    a_points_file: DataFile | None = None  # CSV columns c_rate, a_pu
     ea_j_per_mol: float = Field(31_700.0, gt=0.0)
     b_j_per_mol: float = 370.3
     z: float = Field(0.55, gt=0.0, le=1.0)
@@ -119,9 +120,23 @@ class SohWang2011(_Strict):
 
     @model_validator(mode="after")
     def _points(self) -> SohWang2011:
-        if any(a <= 0.0 for _, a in self.a_points):
+        if (self.a_points is None) == (self.a_points_file is None):
+            raise ValueError("give exactly one of a_points or a_points_file")
+        if self.a_points is not None and any(a <= 0.0 for _, a in self.a_points):
             raise ValueError("a_points: A must be positive")
         return self
+
+    def resolved(self, provenance: list) -> SohWang2011:
+        """Copy with ``a_points`` read from ``a_points_file`` (CSV columns c_rate, a_pu)."""
+        if self.a_points_file is None:
+            return self
+        path = Path(self.a_points_file)
+        register_provenance(provenance, path, kind="battery_life_model")
+        with path.open("r", encoding="utf-8") as f:
+            pts = [(float(r["c_rate"]), float(r["a_pu"])) for r in csv.DictReader(f)]
+        if not pts or any(a <= 0.0 for _, a in pts):
+            raise ValueError(f"{path}: need rows with positive a_pu")
+        return self.model_copy(update={"a_points": pts})
 
 
 class BatteryPackParams(_Strict):
@@ -184,6 +199,8 @@ class BatteryPack(PlantUnit):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = BatteryPackParams.model_validate(self.params)
+        if c.soh_model is not None:
+            c.soh_model = c.soh_model.resolved(self.provenance)
         self.soc, self.soh, self.vp, self.i_prev = c.soc_init, c.soh_init, c.vp_init_v, c.i_init_a
         th = c.thermal
         self.temp_c = (th.t_init_c if th.t_init_c is not None else th.t_amb_c) if th else math.nan

@@ -8,7 +8,7 @@ dc when p_min_pu < 0. With D = -P_ac / S_ac (pu delivered to the AC bus):
         efficiency or loss model at the axis port; f_inv(p, V_dc) as a 2-D table ``table_2d``
         with voltage_port ``dc``. Under the adopted sign convention (deviation No. 1) this is
         P_dc + P_ac = p_loss,inv.
-    max(p_min, p_prev - rho_p dt, -D_rev) <= D <= min(k p_max, p_prev + rho_p dt, D_ac, D_dc)
+    max(k p_min, p_prev - rho_p dt, -D_rev) <= D <= min(k p_max, p_prev + rho_p dt, D_ac, D_dc)
     D_ac = sqrt((sqrt(3) V_ac k I_ac,max)^2 - Q^2) / S_ac,   D_dc = eta V_dc I_dc,max / S_ac
 
 (D_dc with three fixed-point iterations, Q = q_cmd S_ac, as in v0.1). D_rev: reverse limit, the
@@ -149,7 +149,8 @@ class LvdcLvacInverter(EtaTwoPortBase):
         s = ac.base.s_base_va
         p_dc_out = dc.v_v * c.i_dc_max_a
         p_ac_in = self.p_other(ctx, "dc", -p_dc_out) if p_dc_out < 1.0e15 else INF
-        return max(0.0, min(abs(c.p_min_pu) * s, self._p_ac_cap_w(ctx), p_ac_in) / s)
+        p_static = abs(c.p_min_pu) * self.overload_ratio() * s
+        return max(0.0, min(p_static, self._p_ac_cap_w(ctx), p_ac_in) / s)
 
     def window_blocked(self, ctx: StepContext) -> bool:
         c = self.cfg
@@ -165,7 +166,7 @@ class LvdcLvacInverter(EtaTwoPortBase):
         else:
             lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.ramp_dt_s)
             hi = min(c.p_max_pu * self.overload_ratio(), hi_r, self.forward_cap_pu(ctx))
-            lo = max(c.p_min_pu, lo_r)
+            lo = max(c.p_min_pu * self.overload_ratio(), lo_r)
             if c.p_min_pu < 0.0:
                 lo = max(lo, -self.reverse_cap_pu(ctx))
             lo = min(lo, hi)
@@ -217,7 +218,7 @@ class LvdcLvacInverter(EtaTwoPortBase):
             "flag_ac_window_ok": float(c.v_ac_min_pu <= ac.v_pu <= c.v_ac_max_pu),
             "flag_v_window_limit": float(self.window_blocked(ctx)),
             "flag_overload_limit": float(
-                self.overload is not None and self.overload.budget_s <= 0.0 and ratio >= 1.0 - 1e-9
+                self.overload is not None and self.overload.ratio() <= 1.0 and ratio >= 1.0 - 1e-9
             ),
             "overload_budget_s": self.overload.budget_s if self.overload is not None else 0.0,
         }

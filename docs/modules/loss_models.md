@@ -71,6 +71,8 @@ used.
 - `OverloadBudget(factor, t_on_s, t_period_s)`: up to `factor` times rating while the overload
   time budget b > 0. b decreases by dt above rating and recovers at t_on / (t_period - t_on) per
   second at or below rating, so a full budget used at once is restored after t_period - t_on.
+  An exhausted budget locks the overload until b = t_on again; otherwise each recovery step would
+  re-enable a short overload and the unit would alternate between factor and rating.
 
 ## Notation and equation differences
 

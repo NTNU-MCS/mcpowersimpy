@@ -51,7 +51,9 @@ SoH law (optional `soh_model: {type: wang2011}`), the generalised life model of 
     r = i / Q_nom (pack C-rate, equal to the cell C-rate),  dAh = r C_cell dt / 3600 (discharge)
     equivalent throughput:  Ah_eq = ((1 - h) / B)^(1/z),  h <- 1 - B (Ah_eq + dAh)^z
 
-A(r) is interpolated in `a_points` (per unit, the published percent values / 100; required),
+A(r) is interpolated in `a_points` or read from `a_points_file` (CSV columns `c_rate`, `a_pu`;
+exactly one is required; per unit, the published percent values / 100; generic data set
+`data/generic/battery/wang2011_lfp_life_model.csv` from Table 3 of the source),
 E_a = 31 700 J/mol, b = 370.3 J/(mol C-rate), z = 0.55, C_cell = 2 Ah (the cell of the source,
 as recommended in the HES note), T from the thermal state or `temperature_c`. Charging does not
 age the cell in this law. **The constants are for LiFePO4 (graphite/LFP) cells and must be
@@ -84,7 +86,7 @@ Flags: `flag_current_limit`, `flag_ramp_limit`, `flag_soc_limit` (SoC gate or en
 `i_discharge_max_a`, `i_charge_max_a`, `di_max_a_per_s`, `c_discharge_max`, `c_charge_max`,
 `c_rate_envelope` (`delta_discharge`, `delta_charge`), `r0_ohm`, `rp_ohm`, `tau_p_s`, `p_max_pu`,
 `p_min_pu`, `ocv`, `v_min_v`, `v_max_v`, `v_term_min_v`, `v_term_max_v`, `thermal`
-(`c_th_j_per_k`, `r_th_k_per_w`, `t_amb_c`, `t_init_c`, `derating`), `soh_model` (`a_points`,
+(`c_th_j_per_k`, `r_th_k_per_w`, `t_amb_c`, `t_init_c`, `derating`), `soh_model` (`a_points` or `a_points_file`,
 `ea_j_per_mol`, `b_j_per_mol`, `z`, `cell_capacity_ah`, `temperature_c`), `i_limit_hit_tol_a`.
 Without the optional blocks the model is the WP1 model, except that C-rate limits use the
 nominal capacity (see Changes).
@@ -106,8 +108,8 @@ nominal capacity (see Changes).
   21 681 at 2C, 12 934 at 6C, 15 512 at 10C); the HES note calls it A and divides by 100 for
   per unit (316.30, 216.81, 129.34, 155.12). Here it is A(r) (`a_points`) and b is the C-rate
   coefficient of the exponent (370.3 J/(mol C-rate)). The HES note's 189.34 at 6C is a typo
-  (checked against Table 3). No A(r) table is built into the code (`a_points` is required;
-  generic values with provenance in `data/generic/`).
+  (checked against Table 3). No A(r) table is built into the code; the generic values with
+  provenance are in `data/generic/battery/wang2011_lfp_life_model.csv`.
 - A(r) is not monotonic in the C-rate (A(10 C) > A(6 C)). It is interpolated linearly between
   the table points without any monotonicity assumption and held constant outside the table.
 - Source definition of the throughput: Ah = cycle number x DOD x full cell capacity, with the

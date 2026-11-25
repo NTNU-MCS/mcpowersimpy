@@ -12,13 +12,13 @@ dc -> ac when p_min_pu < 0. With D = -P_dc / S_dc (pu delivered to the DC bus):
 
 Direction-dependent efficiency (Q1/Q3 curves) with a ``directional`` spec. Window of D:
 
-    max(p_min, p_prev - rho_p dt, -D_I,rev) <= D <= min(k p_max, p_prev + rho_p dt, D_I)
+    max(k p_min, p_prev - rho_p dt, -D_I,rev) <= D <= min(k p_max, p_prev + rho_p dt, D_I)
 
 D_I: forward AC current limit, from P_in,max = sqrt((sqrt(3) V_ll k I_ac,max)^2 - Q_ac^2) and
 D_I = eta(D_I) P_in,max (three fixed-point iterations, v0.1). D_I,rev: reverse limit, the DC
 input that delivers P_in,max to the AC bus. k = overload ratio (``overload``: k = factor while
 the overload time budget lasts, else 1; ``plant.common.OverloadBudget``), applied to p_max and
-I_ac,max. Optional interlock: with ``interlock_vdc_window`` the window collapses to zero while
+I_ac,max, and |p_min| in Q3. Optional interlock: with ``interlock_vdc_window`` the window collapses to zero while
 v_dc is outside [vdc_min_pu, vdc_max_pu]. P-loop dynamics in mode ``P``: exact first-order lag
 with ``tau_p_s`` on the reference (deviation No. 2; default 0). The averaged dq model and the
 DC-link capacitor are planned for v1.1 (deviation No. 3).
@@ -195,7 +195,7 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
         else:
             lo_r, hi_r = ramp_window(self.p_prev_pu, c.ramp_p_pu_per_s, ctx.ramp_dt_s)
             hi = min(c.p_max_pu * self.overload_ratio(), hi_r, self.current_cap_pu(ctx))
-            lo = max(c.p_min_pu, lo_r)
+            lo = max(c.p_min_pu * self.overload_ratio(), lo_r)
             if c.p_min_pu < 0.0:
                 lo = max(lo, -self.reverse_cap_pu(ctx))
             lo = min(lo, hi)
@@ -248,7 +248,7 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
             "flag_vdc_window_ok": float(c.vdc_min_pu <= v_dc <= c.vdc_max_pu),
             "flag_v_window_limit": float(self.window_blocked(ctx)),
             "flag_overload_limit": float(
-                self.overload is not None and self.overload.budget_s <= 0.0 and ratio >= 1.0 - 1e-9
+                self.overload is not None and self.overload.ratio() <= 1.0 and ratio >= 1.0 - 1e-9
             ),
             "overload_budget_s": self.overload.budget_s if self.overload is not None else 0.0,
         }

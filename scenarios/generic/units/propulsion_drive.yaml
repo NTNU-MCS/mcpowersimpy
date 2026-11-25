@@ -1,0 +1,34 @@
+# WP2: propulsion load with a drive efficiency (D4.2 Sec. 4.7.1). eta_drv = 0.927: rated-point
+# lower bound from Regulation (EU) 2019/1781 (IE3 motor 96.0 %, IE2 VSD losses at the 1000 kW
+# reference); derivation in data/generic/SOURCES.md. Load profile synthetic.
+schema_version: 1
+meta:
+  name: propulsion_drive
+  description: Propulsion profile on MVDC with the drive loss of an IE3 motor and IE2 drive
+runtime:
+  dt_s: 1.0
+  steps: 120
+  seed: 1
+buses:
+- name: MVDC
+  kind: DC
+  v_base_v: 5000.0
+  s_base_va: 1000000.0
+units:
+- name: mvdc_source
+  type: PowerSource
+  ports:
+    terminal: MVDC
+  mode: Vdc
+  params:
+    p_max_pu: 1.2
+- name: prop_load
+  type: TimeSeriesLoad
+  ports:
+    terminal: MVDC
+  params:
+    file: data/generic/load_profiles/dewatra_prop_hotel_profile.csv
+    p_col: p_prop_w
+    interpolation: linear
+    drive_efficiency: {type: constant, eta: 0.927}
+    drive_rating_w: 1000000.0

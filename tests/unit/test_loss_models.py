@@ -349,6 +349,11 @@ def test_overload_budget() -> None:
     assert b.budget_s == 0.0 and b.ratio() == 1.0
     b.update(0.8, 270.0)  # recovery rate 60 / 540 per s: 30 s of budget
     assert b.budget_s == pytest.approx(30.0)
+    assert b.ratio() == 1.0  # exhausted budget stays locked until fully restored
+    b.update(0.8, 270.0)
+    assert b.budget_s == pytest.approx(60.0) and b.ratio() == 1.5
+    b.update(1.4, 20.0)  # partial use does not lock
+    assert b.budget_s == pytest.approx(40.0) and b.ratio() == 1.5
     with pytest.raises(ValueError):
         OverloadBudget(1.5, 60.0, 60.0)
 

@@ -1,0 +1,81 @@
+# WP2: the DAB regulates the LVDC bus (mode Vdc) while the battery hub converter is stopped
+# (standby); the battery idles on its own bus. At t = 30 s the hub converter takes over LVDC
+# regulation with priority 1 and the DAB backs it up. Synthetic ratings and efficiencies.
+schema_version: 1
+meta:
+  name: dab_regulates_lvdc
+  description: LVDC held by the DAB with the hub converter in standby, hub converter takes over at 30 s
+runtime:
+  dt_s: 1.0
+  steps: 60
+  seed: 1
+buses:
+- name: MVDC
+  kind: DC
+  v_base_v: 5000.0
+  s_base_va: 1000000.0
+- name: LVDC
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 1000000.0
+- name: ESS
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 1000000.0
+units:
+- name: mvdc_source
+  type: PowerSource
+  ports:
+    terminal: MVDC
+  mode: Vdc
+  params:
+    p_max_pu: 1.2
+- name: dab1
+  type: DABMvdcLvdcConverter
+  ports:
+    mv: MVDC
+    lv: LVDC
+  mode: Vdc
+  balance_priority: 2
+  params:
+    efficiency: {type: quadratic_loss, a0_w: 1500.0, a1: 0.004, a2_per_w: 6.0e-9}
+    p_min_pu: -0.5
+    k_l: 1.35
+    delta_max_rad: 1.2
+    n_modules: 7
+    i_lv_module_max_a: 200.0
+- name: hub_conv
+  type: DcDcConverter
+  ports:
+    dc_in: ESS
+    dc_out: LVDC
+  mode: standby
+  balance_priority: 1
+  params:
+    efficiency: {type: quadratic_loss_current, a0_w: 800.0, a1_w_per_a: 1.0, a2_w_per_a2: 0.004}
+    efficiency_axis: {port: dc_in, quantity: current}
+    control_port: dc_in
+    p_max_pu: 0.5
+    i_max_a: 800.0
+- name: battery
+  type: BatteryPack
+  ports:
+    dc: ESS
+  mode: Vdc
+  params:
+    soc_init: 0.6
+    soc_min: 0.2
+    soc_max: 0.9
+    q_nom_ah: 1250.0
+    p_max_pu: 0.6
+    p_min_pu: -0.6
+    i_discharge_max_a: 750.0
+    i_charge_max_a: 750.0
+- name: lvdc_load
+  type: ConstantPowerLoad
+  ports:
+    terminal: LVDC
+  params:
+    p_w: 400000.0
+timeline:
+- {at_s: 30.0, action: mode, unit: hub_conv, mode: Vdc}

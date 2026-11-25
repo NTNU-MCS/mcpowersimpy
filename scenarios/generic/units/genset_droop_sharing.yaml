@@ -1,0 +1,50 @@
+# WP2: two gensets sharing one AC bus by droop (4 %, no-load 52 Hz); at L1 the sharing follows
+# the static droop laws (docs/modules/ac_generator_set.md): equal per-unit shares, f = 51 Hz.
+# Synthetic ratings; SFOC curve synthetic (data/generic/genset/sfoc_curve_generic.csv).
+schema_version: 1
+meta:
+  name: genset_droop_sharing
+  description: Two gensets (1 and 2 MVA) in droop sharing a 1.5 MW load, equal per-unit shares
+runtime:
+  dt_s: 1.0
+  steps: 30
+  seed: 1
+buses:
+- name: GEN_AC
+  kind: AC
+  v_base_v: 690.0
+  s_base_va: 1000000.0
+  f_base_hz: 50.0
+units:
+- name: gen_load
+  type: ConstantPowerLoad
+  ports:
+    terminal: GEN_AC
+  params:
+    p_w: 1500000.0
+- name: genset1
+  type: ACGeneratorSet
+  ports:
+    ac: GEN_AC
+  mode: droop
+  params:
+    p_max_pu: 1.0
+    s_rating_va: 1000000.0
+    f_ref_hz: 50.0
+    f_no_load_hz: 52.0
+    speed_droop_percent: 4.0
+    sfoc: {type: load_pu_csv, file: data/generic/genset/sfoc_curve_generic.csv,
+           extrapolate_below_min: true}
+- name: genset2
+  type: ACGeneratorSet
+  ports:
+    ac: GEN_AC
+  mode: droop
+  params:
+    p_max_pu: 2.0
+    s_rating_va: 2000000.0
+    f_ref_hz: 50.0
+    f_no_load_hz: 52.0
+    speed_droop_percent: 4.0
+    sfoc: {type: load_pu_csv, file: data/generic/genset/sfoc_curve_generic.csv,
+           extrapolate_below_min: true}

@@ -84,13 +84,17 @@ class OverloadBudget:
         b <- min(t_on_s, b + dt t_on_s / (t_period_s - t_on_s))     if r <= 1
 
     so a full budget used at once is restored after t_period_s - t_on_s at or below rating. The
-    admissible ratio for the next step is ``factor`` while b > 0, else 1.
+    admissible ratio for the next step is ``factor`` while b > 0 and the budget is not locked,
+    else 1. An exhausted budget (b = 0) locks the overload until b is restored to t_on_s, so
+    "factor for t_on_s per t_period_s" holds also when the load stays at the limit (without
+    the lock, each step of recovery would re-enable a short overload). Resolution: one step.
     """
 
     factor: float
     t_on_s: float
     t_period_s: float
     budget_s: float = math.nan
+    locked: bool = False
 
     def __post_init__(self) -> None:
         if not (self.factor >= 1.0 and self.t_on_s > 0.0 and self.t_period_s > self.t_on_s):
@@ -100,14 +104,18 @@ class OverloadBudget:
 
     def ratio(self) -> float:
         """Admissible load ratio (multiple of rating) for the next step."""
-        return self.factor if self.budget_s > 0.0 else 1.0
+        return self.factor if self.budget_s > 0.0 and not self.locked else 1.0
 
     def update(self, load_ratio: float, dt_s: float) -> None:
         if load_ratio > 1.0 + 1.0e-9:
             self.budget_s = max(0.0, self.budget_s - dt_s)
+            if self.budget_s <= 0.0:
+                self.locked = True
         else:
             rate = self.t_on_s / (self.t_period_s - self.t_on_s)
             self.budget_s = min(self.t_on_s, self.budget_s + dt_s * rate)
+            if self.budget_s >= self.t_on_s - 1.0e-9:
+                self.locked = False
 
 
 def solve_increasing(

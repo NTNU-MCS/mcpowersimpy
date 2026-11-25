@@ -105,6 +105,19 @@ All notable changes to this project are documented in this file. The format foll
   droop and isochronous sets (`core.solver.share_mixed`); static bus frequency channel `f_hz`.
 - Drive efficiency for `ConstantPowerLoad` and `TimeSeriesLoad` (D4.2 propulsion load: P_useful
   = eta_drv P, the unit loss is the drive loss) and the per-load channel `P_unserved_W`.
+- Loss-fit report (WP2, `reporting/fit_report.py`, `tools/fit_loss.py`,
+  `docs/verification/wp2_fit_report.md`): quadratic loss fits of the efficiency data against
+  the +-0.3 % target with the model of record (quadratic or table); acceptance tests on the
+  generic data and, locally, on the case-pack vendor curves (`tests/system/test_case_pack_fits.py`,
+  skipped without project data).
+- Generic data (WP2): `battery/wang2011_lfp_life_model.csv` (Wang et al. 2011, Table 3,
+  LiFePO4) read through `soh_model.a_points_file`; provenance of every new value and of the
+  sources checked and not used in `data/generic/SOURCES.md`.
+- Generic scenarios (WP2): `units/afe_q3_overload`, `units/battery_envelope_thermal_soh`,
+  `units/genset_droop_sharing`, `units/hotel_stochastic`, `units/propulsion_drive` (drive
+  efficiency 0.927 from Regulation (EU) 2019/1781), `subsystems/dab_regulates_lvdc` (DAB holds
+  LVDC with the hub converter in standby), with behaviour checks in
+  `tests/system/test_wp2_scenarios.py`.
 - `StochasticHotelLoad` (D4.2 hotel model): phase base load, Ornstein-Uhlenbeck coloured noise
   with exact discretisation, scheduled block loads; seeded from the scenario seed and the unit
   name (`seed_rng`, called by the engine).
@@ -199,6 +212,9 @@ All notable changes to this project are documented in this file. The format foll
   unserved energy (listed in the pack's `known_issues.yaml`) instead of being strict xfails.
 - Stale scenario paths in the tests.
 - Unused imports and variables reported by ruff.
+- Overload budget of the AFE and the inverter (WP2): the factor applies in both directions, and
+  an exhausted budget locks the overload until it is fully restored (before: one recovery step
+  re-enabled a short overload, so the unit alternated between factor and rating).
 - `AcTransformer`: the reference temperature of `r_pu` is a parameter (`r_ref_temp_c`, default
   75 °C) instead of being fixed in the code (WP2).
 

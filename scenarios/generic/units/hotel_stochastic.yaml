@@ -1,0 +1,38 @@
+# WP2: stochastic hotel load (D4.2 Sec. 4.7.3): phase base load, coloured noise and block loads.
+# All parameters are synthetic (data/generic/SOURCES.md).
+schema_version: 1
+meta:
+  name: hotel_stochastic
+  description: Hotel load with harbour and transit phases, HVAC noise and a crane block load
+runtime:
+  dt_s: 10.0
+  steps: 360
+  seed: 1
+buses:
+- name: LVAC
+  kind: AC
+  v_base_v: 690.0
+  s_base_va: 1000000.0
+  f_base_hz: 50.0
+units:
+- name: shore_supply
+  type: PowerSource
+  ports:
+    terminal: LVAC
+  mode: Vf
+  params:
+    p_max_pu: 1.0
+- name: hotel
+  type: StochasticHotelLoad
+  ports:
+    terminal: LVAC
+  params:
+    phases:
+    - {start_s: 0.0, p0_w: 150000.0}
+    - {start_s: 1800.0, p0_w: 220000.0}
+    noise:
+    - {amplitude_w: 15000.0, tau_s: 600.0}
+    - {amplitude_w: 5000.0, tau_s: 60.0}
+    blocks:
+    - {p_w: 80000.0, intervals_s: [[600.0, 1200.0]]}
+    noise_init: stationary

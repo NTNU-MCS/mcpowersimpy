@@ -28,14 +28,15 @@ reference passes an exact first-order lag with `tau_p_s` (default 0, deviation N
 
 ## Limits
 
-    max(p_min, p_prev - rho_p dt, -D_I,rev) <= D <= min(k p_max, p_prev + rho_p dt, D_I)
+    max(k p_min, p_prev - rho_p dt, -D_I,rev) <= D <= min(k p_max, p_prev + rho_p dt, D_I)
     P_in,max = sqrt((sqrt(3) V_ll k I_ac,max)^2 - Q_ac^2),  D_I = eta(D_I) P_in,max / S_dc
     D_I,rev = DC input that delivers P_in,max to the AC bus (only if p_min < 0)
 
 D_I uses three fixed-point iterations, as in v0.1. k is the overload ratio: with `overload`
 (factor, t_on_s, t_period_s; for example 1.5, 60 s, 600 s) k = factor while the overload time
-budget lasts, else 1 (`loss_models.md`); `flag_overload_limit` is set while the unit is held at
-rating with an empty budget. With `interlock_vdc_window` the window collapses to zero while
+budget lasts, else 1 (`loss_models.md`), in both directions; an exhausted budget locks the
+overload until it is fully restored. `flag_overload_limit` is set while the overload is
+unavailable and the unit runs at its rating. With `interlock_vdc_window` the window collapses to zero while
 v_dc is outside [vdc_min_pu, vdc_max_pu] (`flag_v_window_limit`); without it the window is a
 metric (`flag_vdc_window_ok`). Voltage-dependent power limiting near the window edges needs bus
 voltage dynamics and is planned for v1.1.

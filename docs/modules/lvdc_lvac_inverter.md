@@ -28,9 +28,9 @@ omega = omega0 - k_omega D, v = clip(v_ac0 - k_v q, v_ac_min, v_ac_max). GFL P t
 
 ## Limits
 
-    max(p_min, p_prev - rho_p dt, -D_rev) <= D <= min(k p_max, p_prev + rho_p dt, D_ac, D_dc)
+    max(k p_min, p_prev - rho_p dt, -D_rev) <= D <= min(k p_max, p_prev + rho_p dt, D_ac, D_dc)
     D_ac = sqrt((sqrt(3) V_ac k I_ac,max)^2 - Q^2) / S_ac,  D_dc = eta V_dc I_dc,max / S_ac
-    D_rev = min(|p_min|, D_ac, AC input that delivers V_dc I_dc,max to the DC bus)
+    D_rev = min(k |p_min|, D_ac, AC input that delivers V_dc I_dc,max to the DC bus)
 
 k: overload ratio (`overload`, as for the AFE). With `interlock_voltage_windows` the window
 collapses to zero while v_dc or v_ac is outside its window.
