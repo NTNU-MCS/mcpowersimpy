@@ -1,0 +1,4 @@
+parameter,unit,b0,b1_per_soh_pct,b2_per_degc,b3_per_soc_pct
+R0,micro_ohm,10424.73,-48.2181,-114.74,-1.40433
+R1,micro_ohm,13615.54,-68.0889,-87.527,-37.1084
+C1,farad,-11116.7,180.4576,237.4219,40.14711

@@ -1,0 +1,3 @@
+mode,c0,c_soc,c_crate,c_soc_crate,c_crate2,c_soc_crate2,c_crate3,crate_min,crate_max
+charging,98.2006,-0.0102,-0.8608,0.0140,-1.3007,-0.0036,0.3373,0.1,2.5
+discharging,96.3034,0.0486,-0.2323,-0.0309,-1.1432,0.0070,0.2499,0.5,3.0

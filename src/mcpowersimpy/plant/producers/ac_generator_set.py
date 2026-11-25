@@ -25,16 +25,18 @@ v0.1 (``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base o
     P_fixed  = p_fixed_loss_w if D > 0 else 0
     P_int    = D + P_stator + P_fixed      (internal power; P_loss = P_stator + P_fixed)
     m_dot_fuel = SFOC(x / P_base, x / 1000) * x / 3.6e9 [kg/s],  x = D or P_int (fuel_power_basis)
+    m_dot_CO2 = co2_kg_per_kg_fuel * m_dot_fuel
 
 Fuel power basis: ``electrical`` (alias ``p_out``, default) uses the electrical output D;
-``mechanical`` (alias ``p_internal``) uses the shaft power P_mech = P_int = D / eta_gen with
+``mechanical`` uses the shaft power P_mech = P_int = D / eta_gen with
 eta_gen = D / (D + P_stator + P_fixed), i.e. the conversion through the generator efficiency
 when ``p_fixed_loss_w`` holds the generator core, friction and windage losses. SFOC curves given
 against engine (shaft) power, such as engine data sheets, need the mechanical basis. The basis
-power x is both the SFOC lookup argument and the fuel-flow multiplier. Curves on load in pu use
-x / P_base with P_base = ``engine_rated_power_w`` (engine rating, mechanical basis) if given,
-else the generator rating S_r; curves on power in kW use x directly.
-    m_dot_CO2 = co2_kg_per_kg_fuel * m_dot_fuel
+power x is both the SFOC lookup argument and the fuel-flow multiplier. Curves on power in kW use
+x directly; curves on load in pu use x / P_base with P_base = ``engine_rated_power_w`` (the
+engine rating, required by validation with ``mechanical``; no fallback to the generator rating).
+``p_internal`` is the v0.1 name of the shaft-power basis and keeps its v0.1 per-unit base, the
+generator rating S_r.
 
 Window of D (pu of S_base) for one step: max(0, p_prev - rho_p dt) <= D <= min(p_max,
 p_prev + rho_p dt, D_cap), D_cap = min(sqrt(S_r^2 - Q^2), sqrt((sqrt(3) V I_max)^2 - Q^2)) with
@@ -50,7 +52,7 @@ import math
 from collections.abc import Mapping
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from mcpowersimpy.core.contract import (
     Category,
@@ -102,6 +104,14 @@ class ACGeneratorSetParams(BaseModel):
     energy_internal_init_kwh: float = 0.0
     i_limit_hit_tol_a: float = Field(0.5, ge=0.0)
     s_limit_hit_tol_va: float = Field(10.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def _engine_rating(self) -> ACGeneratorSetParams:
+        per_unit = getattr(self.sfoc, "type", None) in ("points", "load_pu_csv")
+        if self.fuel_power_basis == "mechanical" and per_unit and self.engine_rated_power_w is None:
+            raise ValueError("fuel_power_basis 'mechanical' with an SFOC curve on load in pu needs "
+                             "engine_rated_power_w (the per-unit base is the engine rating)")
+        return self
 
 
 @register_unit(ACGeneratorSetParams)
@@ -231,7 +241,8 @@ class ACGeneratorSet(PlantUnit):
         p_int = d + stator + fixed
         mech = c.fuel_power_basis in ("p_internal", "mechanical")
         x = p_int if mech else d
-        base = c.engine_rated_power_w if mech and c.engine_rated_power_w is not None else s_r
+        base = (c.engine_rated_power_w if c.fuel_power_basis == "mechanical"
+                and c.engine_rated_power_w is not None else s_r)
         sfoc = self._sfoc.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
         fuel_flow = sfoc * (x / 1000.0) / 3.6e6
         co2_flow = fuel_flow * c.co2_kg_per_kg_fuel

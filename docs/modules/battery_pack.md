@@ -138,5 +138,8 @@ differ only for soh_init < 1.
 - D4.2 Sec. 4.5 (battery energy storage system).
 - HES background note (`HESmdl`, Sec. "BESS C-rate and SoC constraints" and "BESS degradation"):
   PWL C-rate envelope, cell-level use of the life model.
+- Reference cell data for the ECM (not model inputs): Tran et al. (2021), LFP cell R0, R1, C1
+  vs SOH, T and SOC (`plant/storage/ecm_reference.py`); Ghimire et al. (2022) battery efficiency
+  vs SoC and C-rate (`data/generic/SOURCES.md`, with the cross-check table).
 - J. Wang et al., "Cycle-life model for graphite-LiFePO4 cells", Journal of Power Sources 196
   (2011) 3942-3948, doi:10.1016/j.jpowsour.2010.11.134.

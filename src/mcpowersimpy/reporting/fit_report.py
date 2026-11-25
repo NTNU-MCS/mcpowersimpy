@@ -33,6 +33,7 @@ class Dataset:
     reference: str = "output"
     voltage_v: float | None = None
     source: str = ""
+    row_filter: str = ""  # "column=value": keep matching rows only; x taken as |x|
 
 
 @dataclass
@@ -59,7 +60,10 @@ class DatasetFit:
 def load_points(ds: Dataset, root: Path) -> tuple[np.ndarray, np.ndarray]:
     with (root / ds.file).open("r", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
-    x = np.array([float(r[ds.x_col]) * ds.x_scale for r in rows])
+    if ds.row_filter:
+        col, val = ds.row_filter.split("=", 1)
+        rows = [r for r in rows if r[col] == val]
+    x = np.array([abs(float(r[ds.x_col])) * ds.x_scale for r in rows])
     e = np.array([float(r[ds.eta_col]) for r in rows])
     e = np.where(e > 1.0, e * 0.01, e)
     order = np.argsort(x, kind="stable")
@@ -90,6 +94,20 @@ def generic_datasets() -> list[Dataset]:
                 "power_kw", x_scale=1e3, source=syn),
         Dataset("bess_converter", "data/generic/bess_converter/eff_vs_power_generic.csv",
                 "power_kw", x_scale=1e3, source=syn),
+    ] + [
+        Dataset(f"ghimire2022_{comp}", f"data/generic/{group}/ghimire2022_{comp}_eta_vs_load.csv",
+                "load_pu", x_scale=1e6,
+                source="Ghimire et al. 2022, Table VIII, sampled 5-100 % (scaled to 1 MW)")
+        for comp, group in (("generator", "generator"), ("motor", "drive"),
+                            ("buck_charging", "bess_converter"),
+                            ("boost_discharging", "bess_converter"),
+                            ("inverter", "lvdc_lvac_inverter"),
+                            ("diode_rectifier", "rectifier"))
+    ] + [
+        Dataset(f"dab_chen2023_{d}", "data/generic/converters/dab_chen2023_4kv1kv.csv", "power_kw",
+                x_scale=1e3, row_filter=f"direction={d}",
+                source="Chen et al. 2023, Fig. 18 (digitised; 200 kW prototype)")
+        for d in ("forward_mv_to_lv", "reverse_lv_to_mv")
     ]
 
 

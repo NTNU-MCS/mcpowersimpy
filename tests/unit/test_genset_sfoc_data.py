@@ -126,16 +126,22 @@ def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
     """Hand calculation: S_r = 500 kVA generator, 400 kW engine, D = 300 kW, r_s = 0.02 pu,
     P_fixed = 5 kW. P_mech = 300 + 0.02 (0.6)^2 500 + 5 = 308.6 kW.
     Engine base: load = 308.6 / 400 = 0.7715 pu, SFOC = 210 + (0.0215 / 0.25)(205 - 210)
-    = 209.57 g/kWh; fuel = 209.57 * 308.6 / 3.6e6 kg/s. Generator base (no engine rating):
-    load = 308.6 / 500 = 0.6172 pu, SFOC = 220 + (0.1172 / 0.25)(210 - 220) = 215.312 g/kWh."""
+    = 209.57 g/kWh; fuel = 209.57 * 308.6 / 3.6e6 kg/s. Without the engine rating the
+    mechanical basis is rejected for a per-unit curve; the v0.1 name p_internal keeps the generator
+    base: load = 308.6 / 500 = 0.6172 pu, SFOC = 220 + (0.1172 / 0.25)(210 - 220) = 215.312."""
     pts = {"type": "points", "points": [[0.25, 240.0], [0.5, 220.0], [0.75, 210.0], [1.0, 205.0]]}
     flows = {"ac": PortFlow(-300e3)}
     out = genset(sfoc=pts, fuel_power_basis="mechanical",
                  engine_rated_power_w=400e3).commit(ctx(), flows, 1.0)
     assert out["sfoc_g_per_kwh"] == pytest.approx(209.57)
     assert out["fuel_flow_kg_s"] == pytest.approx(209.57 * 308.6 / 3.6e6)
-    out = genset(sfoc=pts, fuel_power_basis="mechanical").commit(ctx(), flows, 1.0)
+    with pytest.raises(ValueError, match="engine_rated_power_w"):
+        genset(sfoc=pts, fuel_power_basis="mechanical")
+    out = genset(sfoc=pts, fuel_power_basis="p_internal").commit(ctx(), flows, 1.0)
     assert out["sfoc_g_per_kwh"] == pytest.approx(215.312)
+    # A curve on power in kW needs no rating with the mechanical basis.
+    genset(sfoc={"type": "power_csv", "file": str(G / "sfoc_perkins_4008tag1a.csv")},
+           fuel_power_basis="mechanical")
     # The electrical basis keeps the generator rating as its base.
     out = genset(sfoc=pts, fuel_power_basis="electrical",
                  engine_rated_power_w=400e3).commit(ctx(), flows, 1.0)

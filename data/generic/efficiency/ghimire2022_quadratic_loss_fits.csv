@@ -1,0 +1,7 @@
+component,group,a0_pu,a1,a2_pu,max_abs_error_pct_5pct_grid,max_abs_error_pct_1pct_grid,passes_0p3pct
+generator,generator,0.00726255,0.0310426,0.0282513,0.0172,0.0172,yes
+motor,drive,0.0184629,0,0.0278718,0.0643,0.0661,yes
+buck_charging,bess_converter,0.000490853,0.0065243,0.0798958,0.0553,0.0553,yes
+boost_discharging,bess_converter,0.000428558,0.00242875,0.0838259,0.0486,0.0486,yes
+inverter,lvdc_lvac_inverter,0.00492204,0.0053169,0.0596644,0.0346,0.0419,yes
+diode_rectifier,rectifier,6.26152e-06,0.00288542,0.0191524,0.0035,0.0035,yes

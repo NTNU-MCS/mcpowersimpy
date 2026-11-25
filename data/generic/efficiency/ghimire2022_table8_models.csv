@@ -1,0 +1,7 @@
+component,group,p2,p1,p0,q2,q1,q0
+generator,generator,-0.026024,97.0165,5.3057,0,1,0.76677
+motor,drive,-0.02949,100.2849,11.7351,0,1,2.0215
+buck_charging,bess_converter,-0.07178,99.1532,14.1382,0,1,0.18274
+boost_discharging,bess_converter,44.1724,60965.5613,23646.058,1,609.9782,271.85
+inverter,lvdc_lvac_inverter,49.1921,76805.5233,23606.0005,1,770.2964,647.8977
+diode_rectifier,rectifier,0,-0.018601,99.69976,0,0,1

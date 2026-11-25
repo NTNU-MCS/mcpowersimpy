@@ -6,6 +6,15 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP2 (component models per D4.2 Ch. 4 and generic data with provenance) is complete: converter
+loss models and fits, AFE, DAB, inverter, DC hub and FC converter extensions, battery envelope,
+thermal state and SoH law, transformer tap, genset L1 load sharing, drive efficiency, stochastic
+hotel load, public generic datasets and the loss-fit report. Acceptance: hand-calculation tests
+per unit, efficiency within +-0.3 % absolute at every supplied point with the model of record
+(`docs/verification/wp2_fit_report.md`), no NaN/Inf, limit flags; the `sst_vessel` snapshot and
+the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 11 added
+(`docs/d42_deviations.md`).
+
 ### Added
 - Test hierarchy `tests/{unit,integration,system,regression}` with shared run checks: finite
   channels, bus residual <= 1e-3 pu, non-negative unit losses, no unserved energy.
@@ -121,8 +130,19 @@ All notable changes to this project are documented in this file. The format foll
 - Public genset SFOC data (WP2, `data/generic/genset/`, provenance in `SOURCES.md`): NTNU HML
   400 kW engine at fixed and variable speed (digitised from Sørensen et al. 2017, Fig. 7(b)),
   Perkins 4008TAG1A data sheet table, Zahedi et al. 2014 Tables A.1 and A.2; genset
-  `fuel_power_basis` values `electrical` and `mechanical` (aliases of `p_out` and `p_internal`) and `engine_rated_power_w` (per-unit base of the SFOC lookup on the mechanical basis).
-  No snapshot scenario uses them (planned for WP7).
+  `fuel_power_basis` values `electrical` (alias of `p_out`) and `mechanical` (shaft power) with
+  `engine_rated_power_w`, the per-unit base of the SFOC lookup on the mechanical basis, required
+  by validation for SFOC curves on load in pu (`p_internal` keeps its v0.1 base, the generator
+  rating). No scenario sets `fuel_power_basis`; no snapshot scenario uses the new data (planned
+  for WP7).
+- Public component datasets (WP2, provenance in `data/generic/SOURCES.md`): Ghimire et al. 2022
+  Table VIII component efficiency models (generator, motor, buck and boost DC/DC, inverter,
+  diode rectifier) with sampled tables (5 % convention), quadratic loss fits and the battery
+  efficiency models as a validation reference (`reporting/ghimire2022.py`,
+  `tools/gen_ghimire2022.py`); MV DAB efficiency digitised from Chen et al. 2023, Fig. 18
+  (measured and model-predicted points, both directions); LFP cell ECM coefficients of Tran et
+  al. 2021 with a clamped reference function (`plant/storage/ecm_reference.py`). The fit report
+  covers the new curves; no snapshot scenario uses them (planned for WP7).
 - `StochasticHotelLoad` (D4.2 hotel model): phase base load, Ornstein-Uhlenbeck coloured noise
   with exact discretisation, scheduled block loads; seeded from the scenario seed and the unit
   name (`seed_rng`, called by the engine).

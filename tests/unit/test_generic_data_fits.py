@@ -31,9 +31,9 @@ def test_model_of_record_meets_the_target_through_a_unit(name: str) -> None:
     assert f.passes()
     if f.model_of_record == "quadratic":
         eff = {"type": "quadratic_loss", "a0_w": f.fit.a0, "a1": f.fit.a1, "a2_per_w": f.fit.a2}
-    else:
-        eff = {"type": "power_csv_si", "file": str(ROOT / f.dataset.file),
-               "power_col": f.dataset.x_col, "power_scale_to_w": f.dataset.x_scale}
+    else:  # table: the (filtered) points as a pwl curve in pu of the 1 MVA bus base
+        eff = {"type": "pwl_1d", "points": [[x / 1e6, e] for x, e in zip(f.x, f.eta,
+                                                                       strict=True)]}
     unit = converter(eff)
     for x, e in zip(f.x, f.eta, strict=True):
         if x <= 0.0:
