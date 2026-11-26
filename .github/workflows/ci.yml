@@ -47,6 +47,9 @@ jobs:
       - name: Lint
         run: ruff check .
 
+      - name: Format check
+        run: ruff format --check .
+
       - name: Tests (fast tiers)
         if: env.FULL_SUITE != 'true'
         run: pytest -q -m "not slow"
