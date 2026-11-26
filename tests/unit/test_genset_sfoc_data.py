@@ -25,8 +25,7 @@ def table(name: str) -> dict[float, float]:
 
 def test_zahedi_table_a1_values() -> None:
     assert table("sfoc_zahedi2014_300kw_fixed.csv") == {85: 242, 150: 224, 220: 204.3, 300: 206}
-    assert table("sfoc_zahedi2014_300kw_variable.csv") == {85: 219, 150: 206.4, 220: 197,
-                                                          300: 206}
+    assert table("sfoc_zahedi2014_300kw_variable.csv") == {85: 219, 150: 206.4, 220: 197, 300: 206}
 
 
 @pytest.mark.parametrize(("mode", "sfoc_a1"), [("fixed", 206.0), ("variable", 206.0)])
@@ -47,10 +46,13 @@ def test_perkins_4008tag1a_table() -> None:
     assert 206 * 805 / 195 == pytest.approx(850.4, abs=0.5)
 
 
-@pytest.mark.parametrize(("name", "checks"), [
-    ("sfoc_sorensen2017_hml400kw_fixed1500rpm.csv", {100: 232, 200: 222, 300: 208, 400: 200}),
-    ("sfoc_sorensen2017_hml400kw_variable_speed.csv", {100: 220, 200: 220, 300: 205, 400: 200}),
-])
+@pytest.mark.parametrize(
+    ("name", "checks"),
+    [
+        ("sfoc_sorensen2017_hml400kw_fixed1500rpm.csv", {100: 232, 200: 222, 300: 208, 400: 200}),
+        ("sfoc_sorensen2017_hml400kw_variable_speed.csv", {100: 220, 200: 220, 300: 205, 400: 200}),
+    ],
+)
 def test_sorensen_digitisation_against_check_values(name: str, checks: dict) -> None:
     t = table(name)  # check values read independently by the maintainer
     for p, v in checks.items():
@@ -59,8 +61,11 @@ def test_sorensen_digitisation_against_check_values(name: str, checks: dict) -> 
 
 
 READ_TOL = 1.5  # g/kWh, reading uncertainty of the digitised curves
-NEW_FILES = sorted(p.name for p in G.glob("sfoc_*.csv")
-                   if p.name not in ("sfoc_curve_generic.csv", "sfoc_curve_perkins_approx.csv"))
+NEW_FILES = sorted(
+    p.name
+    for p in G.glob("sfoc_*.csv")
+    if p.name not in ("sfoc_curve_generic.csv", "sfoc_curve_perkins_approx.csv")
+)
 
 
 def test_variable_speed_not_above_fixed_speed() -> None:
@@ -131,8 +136,9 @@ def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
     base: load = 308.6 / 500 = 0.6172 pu, SFOC = 220 + (0.1172 / 0.25)(210 - 220) = 215.312."""
     pts = {"type": "points", "points": [[0.25, 240.0], [0.5, 220.0], [0.75, 210.0], [1.0, 205.0]]}
     flows = {"ac": PortFlow(-300e3)}
-    out = genset(sfoc=pts, fuel_power_basis="mechanical",
-                 engine_rated_power_w=400e3).commit(ctx(), flows, 1.0)
+    out = genset(sfoc=pts, fuel_power_basis="mechanical", engine_rated_power_w=400e3).commit(
+        ctx(), flows, 1.0
+    )
     assert out["sfoc_g_per_kwh"] == pytest.approx(209.57)
     assert out["fuel_flow_kg_s"] == pytest.approx(209.57 * 308.6 / 3.6e6)
     with pytest.raises(ValueError, match="engine_rated_power_w"):
@@ -140,19 +146,26 @@ def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
     out = genset(sfoc=pts, fuel_power_basis="p_internal").commit(ctx(), flows, 1.0)
     assert out["sfoc_g_per_kwh"] == pytest.approx(215.312)
     # A curve on power in kW needs no rating with the mechanical basis.
-    genset(sfoc={"type": "power_csv", "file": str(G / "sfoc_perkins_4008tag1a.csv")},
-           fuel_power_basis="mechanical")
+    genset(
+        sfoc={"type": "power_csv", "file": str(G / "sfoc_perkins_4008tag1a.csv")},
+        fuel_power_basis="mechanical",
+    )
     # The electrical basis keeps the generator rating as its base.
-    out = genset(sfoc=pts, fuel_power_basis="electrical",
-                 engine_rated_power_w=400e3).commit(ctx(), flows, 1.0)
+    out = genset(sfoc=pts, fuel_power_basis="electrical", engine_rated_power_w=400e3).commit(
+        ctx(), flows, 1.0
+    )
     assert out["sfoc_g_per_kwh"] == pytest.approx(220.0 + (0.1 / 0.25) * (210.0 - 220.0))
 
 
 @pytest.mark.parametrize("name", sorted(p.name for p in G.glob("sfoc_*.csv")))
 def test_every_sfoc_file_loads_as_a_curve(name: str) -> None:
-    col = "power_kw" if "power_kw" in (G / name).read_text(encoding="utf-8").split("\n")[0] \
-        else None
-    spec = ({"type": "power_csv", "file": str(G / name)} if col else
-            {"type": "load_pu_csv", "file": str(G / name)})
+    col = (
+        "power_kw" if "power_kw" in (G / name).read_text(encoding="utf-8").split("\n")[0] else None
+    )
+    spec = (
+        {"type": "power_csv", "file": str(G / name)}
+        if col
+        else {"type": "load_pu_csv", "file": str(G / name)}
+    )
     out = genset(sfoc=spec).commit(ctx(), {"ac": PortFlow(-200e3)}, 1.0)
     assert 150.0 < out["sfoc_g_per_kwh"] < 400.0

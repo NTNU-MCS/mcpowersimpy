@@ -11,9 +11,7 @@ from helpers import GENERIC_SCENARIOS, run_clean_problems, run_in_memory, scenar
 KNOWN_ISSUES: dict[str, str] = {}
 
 
-@pytest.mark.parametrize(
-    "path", scenario_params(GENERIC_SCENARIOS / "subsystems", KNOWN_ISSUES)
-)
+@pytest.mark.parametrize("path", scenario_params(GENERIC_SCENARIOS / "subsystems", KNOWN_ISSUES))
 def test_subsystem_scenario_runs_clean(path: Path) -> None:
     _, outputs = run_in_memory(path)
     assert outputs.summary["scenario"] == path.stem

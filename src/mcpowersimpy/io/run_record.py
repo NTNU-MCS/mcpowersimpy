@@ -51,7 +51,10 @@ def git_info(directory: Path | None = None) -> dict[str, Any] | None:
 
     def git(*args: str) -> str:
         out = subprocess.run(
-            ["git", "-C", str(here), *args], capture_output=True, text=True, timeout=10,
+            ["git", "-C", str(here), *args],
+            capture_output=True,
+            text=True,
+            timeout=10,
             check=True,
         )
         return out.stdout.strip()

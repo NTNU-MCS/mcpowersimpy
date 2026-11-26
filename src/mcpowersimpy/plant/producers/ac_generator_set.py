@@ -109,8 +109,10 @@ class ACGeneratorSetParams(BaseModel):
     def _engine_rating(self) -> ACGeneratorSetParams:
         per_unit = getattr(self.sfoc, "type", None) in ("points", "load_pu_csv")
         if self.fuel_power_basis == "mechanical" and per_unit and self.engine_rated_power_w is None:
-            raise ValueError("fuel_power_basis 'mechanical' with an SFOC curve on load in pu needs "
-                             "engine_rated_power_w (the per-unit base is the engine rating)")
+            raise ValueError(
+                "fuel_power_basis 'mechanical' with an SFOC curve on load in pu needs "
+                "engine_rated_power_w (the per-unit base is the engine rating)"
+            )
         return self
 
 
@@ -123,10 +125,25 @@ class ACGeneratorSet(PlantUnit):
     kpi_channels = ("fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg")
     derives_droop = True
     extra_channels = (
-        "P_stator_W", "P_fixed_W", "S_VA", "I_ac_A", "pf", "load_pu_on_rating",
-        "sfoc_g_per_kwh", "fuel_flow_kg_s", "fuel_kg", "co2_flow_kg_s", "co2_kg",
-        "energy_out_kwh", "energy_internal_kwh", "f_cmd_hz", "f_hz", "v_cmd_pu", "p_cap_pu",
-        "flag_current_limit", "flag_srating_limit",
+        "P_stator_W",
+        "P_fixed_W",
+        "S_VA",
+        "I_ac_A",
+        "pf",
+        "load_pu_on_rating",
+        "sfoc_g_per_kwh",
+        "fuel_flow_kg_s",
+        "fuel_kg",
+        "co2_flow_kg_s",
+        "co2_kg",
+        "energy_out_kwh",
+        "energy_internal_kwh",
+        "f_cmd_hz",
+        "f_hz",
+        "v_cmd_pu",
+        "p_cap_pu",
+        "flag_current_limit",
+        "flag_srating_limit",
     )
 
     def __init__(self, *args, **kwargs) -> None:
@@ -175,8 +192,9 @@ class ACGeneratorSet(PlantUnit):
     def q_cmd_pu(self, ctx: StepContext) -> float:
         c = self.cfg
         lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.ramp_dt_s)
-        return clamp(clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi),
-                     c.q_min_pu, c.q_max_pu)
+        return clamp(
+            clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi), c.q_min_pu, c.q_max_pu
+        )
 
     def cap_w(self, ctx: StepContext, q_var: float) -> float:
         c = self.cfg
@@ -190,8 +208,9 @@ class ACGeneratorSet(PlantUnit):
     def losses_w(self, ctx: StepContext, d_w: float, q_out: float) -> tuple[float, float]:
         s_r = self.s_rating(ctx)
         v = max(self.bus_of(ctx, "ac").v_pu, 1.0e-9)
-        stator = max(0.0, self.cfg.rs_pu * (d_w * d_w + q_out * q_out) / (s_r * s_r) / (v * v)
-                     * s_r)
+        stator = max(
+            0.0, self.cfg.rs_pu * (d_w * d_w + q_out * q_out) / (s_r * s_r) / (v * v) * s_r
+        )
         fixed = self.cfg.p_fixed_loss_w if d_w > 0.0 else 0.0
         return stator, fixed
 
@@ -209,8 +228,12 @@ class ACGeneratorSet(PlantUnit):
         lo = min(lo, hi)
         return {
             "ac": PortCapability(
-                -hi * s, -lo * s, -c.q_max_pu * s, -c.q_min_pu * s,
-                s_max_va=self.s_rating(ctx), i_max_a=c.i_ac_max_a,
+                -hi * s,
+                -lo * s,
+                -c.q_max_pu * s,
+                -c.q_min_pu * s,
+                s_max_va=self.s_rating(ctx),
+                i_max_a=c.i_ac_max_a,
             )
         }
 
@@ -241,8 +264,11 @@ class ACGeneratorSet(PlantUnit):
         p_int = d + stator + fixed
         mech = c.fuel_power_basis in ("p_internal", "mechanical")
         x = p_int if mech else d
-        base = (c.engine_rated_power_w if c.fuel_power_basis == "mechanical"
-                and c.engine_rated_power_w is not None else s_r)
+        base = (
+            c.engine_rated_power_w
+            if c.fuel_power_basis == "mechanical" and c.engine_rated_power_w is not None
+            else s_r
+        )
         sfoc = self._sfoc.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
         fuel_flow = sfoc * (x / 1000.0) / 3.6e6
         co2_flow = fuel_flow * c.co2_kg_per_kg_fuel
@@ -273,8 +299,9 @@ class ACGeneratorSet(PlantUnit):
             "f_hz": self.frequency_hz(d),
             "v_cmd_pu": self.v_ref_pu - c.voltage_droop_percent / 100.0 * q_out / q_r,
             "p_cap_pu": self.cap_w(ctx, abs(q_out)) / s,
-            "flag_current_limit": float(c.i_ac_max_a < 1.0e11
-                                        and i_a >= c.i_ac_max_a - c.i_limit_hit_tol_a),
+            "flag_current_limit": float(
+                c.i_ac_max_a < 1.0e11 and i_a >= c.i_ac_max_a - c.i_limit_hit_tol_a
+            ),
             "flag_srating_limit": float(s_va >= s_r - max(1.0, c.s_limit_hit_tol_va)),
         }
         self.p_prev_pu = d / s

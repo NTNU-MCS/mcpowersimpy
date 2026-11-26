@@ -130,8 +130,9 @@ def share_priority(x: float, lo: list[float], hi: list[float]) -> list[float]:
     return d
 
 
-def share_droop(x: float, p0: list[float], k: list[float], lo: list[float], hi: list[float]
-                ) -> list[float]:
+def share_droop(
+    x: float, p0: list[float], k: list[float], lo: list[float], hi: list[float]
+) -> list[float]:
     """Solve sum_i clip(p0_i + k_i * delta, lo_i, hi_i) = x for the common deviation delta."""
     n = len(k)
     if x >= math.fsum(hi):
@@ -171,8 +172,9 @@ def share_droop(x: float, p0: list[float], k: list[float], lo: list[float], hi: 
     raise RuntimeError("droop sharing found no solution")  # unreachable for lo <= hi
 
 
-def share_mixed(x: float, p0: list[float], k: list[float], lo: list[float], hi: list[float],
-                iso: list[bool]) -> list[float]:
+def share_mixed(
+    x: float, p0: list[float], k: list[float], lo: list[float], hi: list[float], iso: list[bool]
+) -> list[float]:
     """Droop set with isochronous units (PowerSysSim background note: isochronous load sharing).
 
     The isochronous units hold the reference (delta = 0), so the droop units deliver
@@ -187,8 +189,9 @@ def share_mixed(x: float, p0: list[float], k: list[float], lo: list[float], hi: 
     rem = x - math.fsum(fixed)
     iso_lo, iso_hi = math.fsum(lo[i] for i in ii), math.fsum(hi[i] for i in ii)
     if iso_lo <= rem <= iso_hi:
-        part = share_droop(rem, [p0[i] for i in ii], [k[i] for i in ii],
-                           [lo[i] for i in ii], [hi[i] for i in ii])
+        part = share_droop(
+            rem, [p0[i] for i in ii], [k[i] for i in ii], [lo[i] for i in ii], [hi[i] for i in ii]
+        )
         for i, d in zip(ii, part, strict=True):
             out[i] = d
         for i, d in zip(dd, fixed, strict=True):
@@ -197,8 +200,13 @@ def share_mixed(x: float, p0: list[float], k: list[float], lo: list[float], hi: 
     lim = hi if rem > iso_hi else lo
     for i in ii:
         out[i] = lim[i]
-    part = share_droop(x - math.fsum(lim[i] for i in ii), [p0[i] for i in dd],
-                       [k[i] for i in dd], [lo[i] for i in dd], [hi[i] for i in dd])
+    part = share_droop(
+        x - math.fsum(lim[i] for i in ii),
+        [p0[i] for i in dd],
+        [k[i] for i in dd],
+        [lo[i] for i in dd],
+        [hi[i] for i in dd],
+    )
     for i, d in zip(dd, part, strict=True):
         out[i] = d
     return out
@@ -401,9 +409,7 @@ class BalanceSolver:
     def _err(self, prob: _Problem, r: np.ndarray) -> float:
         return float(np.max(np.abs(r) / prob.base)) if r.size else 0.0
 
-    def _fd_jacobian(
-        self, prob: _Problem, foll: dict, z: np.ndarray, r: np.ndarray
-    ) -> np.ndarray:
+    def _fd_jacobian(self, prob: _Problem, foll: dict, z: np.ndarray, r: np.ndarray) -> np.ndarray:
         n = z.size
         jac = np.empty((n, n))
         for j in range(n):

@@ -121,8 +121,17 @@ class DABMvdcLvdcConverter(EtaTwoPortBase):
     in_port = "mv"
     out_port = "lv"
     extra_channels = (
-        "eta", "I_in_A", "I_out_A", "V_in_V", "V_out_V", "delta_rad", "p_cap_forward_pu",
-        "p_cap_reverse_pu", "flag_mv_window_ok", "flag_lv_window_ok", "flag_v_window_limit",
+        "eta",
+        "I_in_A",
+        "I_out_A",
+        "V_in_V",
+        "V_out_V",
+        "delta_rad",
+        "p_cap_forward_pu",
+        "p_cap_reverse_pu",
+        "flag_mv_window_ok",
+        "flag_lv_window_ok",
+        "flag_v_window_limit",
     )
 
     def __init__(self, *args, **kwargs) -> None:
@@ -214,8 +223,9 @@ class DABMvdcLvdcConverter(EtaTwoPortBase):
         c = self.cfg
         s = self.bus_of(ctx, "lv").base.s_base_va
         p_pu = -flows["lv"].p_w / s
-        delta = clamp(phi_inv(p_pu / max(self._gain(ctx), 1.0e-9)), -c.delta_max_rad,
-                      c.delta_max_rad)
+        delta = clamp(
+            phi_inv(p_pu / max(self._gain(ctx), 1.0e-9)), -c.delta_max_rad, c.delta_max_rad
+        )
         a, b = flows["mv"].p_w, flows["lv"].p_w
         big, small = max(abs(a), abs(b)), min(abs(a), abs(b))
         mv, lv = self.bus_of(ctx, "mv"), self.bus_of(ctx, "lv")

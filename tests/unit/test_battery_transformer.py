@@ -21,9 +21,18 @@ from mcpowersimpy.plant.storage.battery_pack import R_GAS, BatteryPack, SohWang2
 REG = default_registry()
 REPO = Path(__file__).resolve().parents[2]
 
-BASE = {"q_nom_ah": 1000.0, "soc_min": 0.2, "soc_max": 0.8, "p_max_pu": 10.0,
-        "p_min_pu": -10.0, "i_discharge_max_a": 1.0e5, "i_charge_max_a": 1.0e5,
-        "c_discharge_max": 1.0, "c_charge_max": 0.8, "r0_ohm": 0.02}
+BASE = {
+    "q_nom_ah": 1000.0,
+    "soc_min": 0.2,
+    "soc_max": 0.8,
+    "p_max_pu": 10.0,
+    "p_min_pu": -10.0,
+    "i_discharge_max_a": 1.0e5,
+    "i_charge_max_a": 1.0e5,
+    "c_discharge_max": 1.0,
+    "c_charge_max": 0.8,
+    "r0_ohm": 0.02,
+}
 SYNTH_A = [[0.0, 1.0], [10.0, 2.0]]  # synthetic A(r) table for the equation tests
 
 
@@ -43,8 +52,9 @@ def test_general_linear_ocv_law_and_per_unit_mirror() -> None:
     assert out["v_ocv_pu"] == pytest.approx(650.0 / 800.0)  # DC1 V_base = 800 V
 
 
-@pytest.mark.parametrize(("soc", "dis", "chg"), [(0.2, 0.9, 0.8), (0.5, 0.95, 0.72),
-                                                 (0.8, 1.0, 0.64)])
+@pytest.mark.parametrize(
+    ("soc", "dis", "chg"), [(0.2, 0.9, 0.8), (0.5, 0.95, 0.72), (0.8, 1.0, 0.64)]
+)
 def test_pwl_c_rate_envelope_matches_the_hes_coefficients(soc, dis, chg) -> None:
     d_plus, d_minus, s_min, s_max, r_max, r_min = 0.1, 0.2, 0.2, 0.8, 1.0, -0.8
     # HES note: rho- = a s + b (charge, negative), rho+ = c s + d (discharge).
@@ -52,8 +62,9 @@ def test_pwl_c_rate_envelope_matches_the_hes_coefficients(soc, dis, chg) -> None
     b_ = (s_max - (1.0 - d_minus) * s_min) / (s_max - s_min) * r_min
     c = d_plus / (s_max - s_min) * r_max
     d = ((1.0 - d_plus) * s_max - s_min) / (s_max - s_min) * r_max
-    bat = battery(soc_init=soc, c_rate_envelope={"delta_discharge": d_plus,
-                                                  "delta_charge": d_minus})
+    bat = battery(
+        soc_init=soc, c_rate_envelope={"delta_discharge": d_plus, "delta_charge": d_minus}
+    )
     rho_dis, rho_chg = bat.c_rate_limits()
     assert rho_dis == pytest.approx(c * soc + d) == pytest.approx(dis)
     assert -rho_chg == pytest.approx(a * soc + b_) == pytest.approx(-chg)
@@ -97,8 +108,9 @@ def test_thermal_state_exact_step_and_steady_state() -> None:
         t = BatteryPack.thermal_step(t, 1000.0, th, 500.0)
     assert t == pytest.approx(35.0)
     # In the unit: first step loss r0 i^2 (v_p = 0).
-    b = battery(soc_init=0.5, thermal={"c_th_j_per_k": 2.0e5, "r_th_k_per_w": 0.01,
-                                       "t_amb_c": 25.0})
+    b = battery(
+        soc_init=0.5, thermal={"c_th_j_per_k": 2.0e5, "r_th_k_per_w": 0.01, "t_amb_c": 25.0}
+    )
     i = 200.0
     out = b.commit(ctx(dt_s=10.0), {"dc": PortFlow(-b.power_of_current(i))}, 10.0)
     assert out["T_C"] == pytest.approx(25.0)
@@ -106,8 +118,15 @@ def test_thermal_state_exact_step_and_steady_state() -> None:
 
 
 def test_temperature_derating() -> None:
-    b = battery(soc_init=0.5, thermal={"c_th_j_per_k": 1e5, "r_th_k_per_w": 0.01,
-                                       "t_init_c": 50.0, "derating": [[40.0, 1.0], [60.0, 0.5]]})
+    b = battery(
+        soc_init=0.5,
+        thermal={
+            "c_th_j_per_k": 1e5,
+            "r_th_k_per_w": 0.01,
+            "t_init_c": 50.0,
+            "derating": [[40.0, 1.0], [60.0, 0.5]],
+        },
+    )
     assert b.derating() == pytest.approx(0.75)
     assert b.current_limits() == pytest.approx((750.0, 600.0))
 
@@ -135,7 +154,7 @@ def test_a_table_need_not_be_monotonic() -> None:
     def a_of(r: float) -> float:
         return BatteryPack.wang_b(m, r, t_c) / math.exp((-31_700.0 + 370.3 * r) / k)
 
-    assert a_of(4.0) == pytest.approx(1.5)   # between 2 C and 6 C
+    assert a_of(4.0) == pytest.approx(1.5)  # between 2 C and 6 C
     assert a_of(8.0) == pytest.approx(1.25)  # between 6 C and 10 C, rising
     assert a_of(12.0) == pytest.approx(1.5) and a_of(0.1) == pytest.approx(3.0)  # held
 
@@ -153,10 +172,14 @@ def test_soh_in_the_unit_uses_the_thermal_state() -> None:
 
 
 def test_battery_with_all_features_keeps_the_contract() -> None:
-    feats = {"c_rate_envelope": {"delta_discharge": 0.1, "delta_charge": 0.2},
-             "thermal": {"c_th_j_per_k": 1e6, "r_th_k_per_w": 0.01},
-             "soh_model": {"type": "wang2011", "a_points": SYNTH_A},
-             "v_term_min_v": 750.0, "v_term_max_v": 850.0, "soh_init": 0.9}
+    feats = {
+        "c_rate_envelope": {"delta_discharge": 0.1, "delta_charge": 0.2},
+        "thermal": {"c_th_j_per_k": 1e6, "r_th_k_per_w": 0.01},
+        "soh_model": {"type": "wang2011", "a_points": SYNTH_A},
+        "v_term_min_v": 750.0,
+        "v_term_max_v": 850.0,
+        "soh_init": 0.9,
+    }
     probe = battery(soc_init=0.5, **feats)
     cap = probe.capability(ctx())["dc"]
     for p in np.linspace(cap.p_min_w, cap.p_max_w, 9):
@@ -172,8 +195,7 @@ def test_battery_with_all_features_keeps_the_contract() -> None:
 def test_soh_table_from_the_generic_data_file() -> None:
     f = str(REPO / "data/generic/battery/wang2011_lfp_life_model.csv")
     b = battery(soh_model={"type": "wang2011", "a_points_file": f})
-    assert b.cfg.soh_model.a_points == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34),
-                                        (10.0, 155.12)]
+    assert b.cfg.soh_model.a_points == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34), (10.0, 155.12)]
     assert any(p["kind"] == "battery_life_model" for p in b.provenance)
     with pytest.raises(ValueError, match="exactly one"):
         battery(soh_model={"type": "wang2011", "a_points": SYNTH_A, "a_points_file": f})
@@ -193,8 +215,9 @@ TR_PORTS = {"primary": "AC1", "secondary": "AC2"}
 
 def transformer(bus_map=None, **params):
     b = bus_map if bus_map is not None else buses()
-    return REG.get("AcTransformer").cls("t", TR_PORTS, params=params,
-                                       port_kinds={p: b[x].kind for p, x in TR_PORTS.items()})
+    return REG.get("AcTransformer").cls(
+        "t", TR_PORTS, params=params, port_kinds={p: b[x].kind for p, x in TR_PORTS.items()}
+    )
 
 
 @pytest.mark.parametrize("load", [0.25, 0.5, 0.75, 1.0])

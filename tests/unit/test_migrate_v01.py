@@ -23,38 +23,61 @@ REG = ideal_registry()
 TMAP = {
     "Load": TypeMap("IdealLoad", "load", {"bus": "dc"}),
     "Source": TypeMap("IdealSource", "source", {"bus": "dc"}),
-    "Battery": TypeMap("IdealSource", "storage", {"bus": "dc"},
-                       rename_params={"p_charge_max_w": "p_absorb_max_w"}),
-    "Conv": TypeMap("EtaTwoPort", "converter", {"in_bus": "a", "out_bus": "b"}, regulates="b",
-                    drop_params=("legacy_flag",)),
+    "Battery": TypeMap(
+        "IdealSource", "storage", {"bus": "dc"}, rename_params={"p_charge_max_w": "p_absorb_max_w"}
+    ),
+    "Conv": TypeMap(
+        "EtaTwoPort",
+        "converter",
+        {"in_bus": "a", "out_bus": "b"},
+        regulates="b",
+        drop_params=("legacy_flag",),
+    ),
     "Gen": TypeMap("IdealAcSource", "source", {"bus": "ac"}),
     "Trafo": TypeMap("AcEtaTwoPort", "passive", {"in_bus": "a", "out_bus": "b"}),
-    "Afe": TypeMap("AcDcEtaTwoPort", "converter", {"in_bus": "a", "out_bus": "b"},
-                   regulates="b"),
+    "Afe": TypeMap("AcDcEtaTwoPort", "converter", {"in_bus": "a", "out_bus": "b"}, regulates="b"),
 }
 
 BESS_SPLIT_V01: dict[str, Any] = {
     "meta": {"name": "bess_split", "description": "split BESS"},
     "runtime": {"dt": 0.1, "steps": 20, "seed": 123, "dispatch_max_iter": 8},
     "buses": [
-        {"name": "MVDC", "kind": "DC", "nominal_v": 1500.0, "v_base_v": 1500.0,
-         "s_base_va": 2.0e6},
-        {"name": "LVDC", "kind": "DC", "nominal_v": 800.0, "v_base_v": 800.0,
-         "s_base_va": 1.0e6},
-        {"name": "ESS_DC", "kind": "DC", "nominal_v": 800.0, "v_base_v": 800.0,
-         "s_base_va": 1.0e6},
+        {"name": "MVDC", "kind": "DC", "nominal_v": 1500.0, "v_base_v": 1500.0, "s_base_va": 2.0e6},
+        {"name": "LVDC", "kind": "DC", "nominal_v": 800.0, "v_base_v": 800.0, "s_base_va": 1.0e6},
+        {"name": "ESS_DC", "kind": "DC", "nominal_v": 800.0, "v_base_v": 800.0, "s_base_va": 1.0e6},
     ],
     "modules": [
-        {"name": "hotel", "type": "Load", "category": "power_consumers", "bus": "LVDC",
-         "params": {"p_w": 200e3}},
-        {"name": "sst", "type": "Conv", "category": "power_converters", "in_bus": "MVDC",
-         "out_bus": "LVDC", "params": {"eta": 0.98, "p_max_w": 100e3, "mode": "power_control",
-                                        "legacy_flag": 1}},
+        {
+            "name": "hotel",
+            "type": "Load",
+            "category": "power_consumers",
+            "bus": "LVDC",
+            "params": {"p_w": 200e3},
+        },
+        {
+            "name": "sst",
+            "type": "Conv",
+            "category": "power_converters",
+            "in_bus": "MVDC",
+            "out_bus": "LVDC",
+            "params": {"eta": 0.98, "p_max_w": 100e3, "mode": "power_control", "legacy_flag": 1},
+        },
         {"name": "gen", "type": "Source", "category": "power_producers", "bus": "MVDC"},
-        {"name": "ess_conv", "type": "Conv", "category": "power_converters",
-         "in_bus": "ESS_DC", "out_bus": "LVDC", "params": {"eta": 0.97}},
-        {"name": "battery", "type": "Battery", "category": "power_cs_producers",
-         "bus": "ESS_DC", "params": {"running": True, "p_charge_max_w": 50e3}},
+        {
+            "name": "ess_conv",
+            "type": "Conv",
+            "category": "power_converters",
+            "in_bus": "ESS_DC",
+            "out_bus": "LVDC",
+            "params": {"eta": 0.97},
+        },
+        {
+            "name": "battery",
+            "type": "Battery",
+            "category": "power_cs_producers",
+            "bus": "ESS_DC",
+            "params": {"running": True, "p_charge_max_w": 50e3},
+        },
     ],
 }
 
@@ -64,11 +87,15 @@ def test_bess_split_structure_and_balancing_order() -> None:
     doc = res.document
     assert list(doc) == ["schema_version", "meta", "runtime", "buses", "units"]
     assert doc["runtime"] == {"dt_s": 0.1, "steps": 20, "seed": 123}
-    assert doc["buses"][0] == {"name": "MVDC", "kind": "DC", "v_base_v": 1500.0,
-                               "s_base_va": 2.0e6}
+    assert doc["buses"][0] == {"name": "MVDC", "kind": "DC", "v_base_v": 1500.0, "s_base_va": 2.0e6}
     u = {x["name"]: x for x in doc["units"]}
-    assert u["hotel"] == {"name": "hotel", "type": "IdealLoad", "ports": {"dc": "LVDC"},
-                          "params": {"p_w": 200e3}, "mode": "P"}
+    assert u["hotel"] == {
+        "name": "hotel",
+        "type": "IdealLoad",
+        "ports": {"dc": "LVDC"},
+        "params": {"p_w": 200e3},
+        "mode": "P",
+    }
     assert u["sst"]["ports"] == {"a": "MVDC", "b": "LVDC"}
     assert u["sst"]["params"] == {"eta": 0.98, "p_max_w": 100e3}
     # LVDC: plain converter first, storage path second (v0.1 dispatch order, D2).
@@ -102,32 +129,64 @@ def test_voltage_owners_ac_island_and_setpoints() -> None:
             "operation_case": "gfm_genset",
             "strict_voltage_ownership": True,
             "bus_voltage_owners": {
-                "GEN_AC": {"unit": "gen", "variable": "ac_voltage_frequency", "v_ref_pu": 1.02,
-                           "f_ref_hz": 60.0},
+                "GEN_AC": {
+                    "unit": "gen",
+                    "variable": "ac_voltage_frequency",
+                    "v_ref_pu": 1.02,
+                    "f_ref_hz": 60.0,
+                },
                 "MVAC": {"unit": "gen", "variable": "ac_voltage_frequency", "f_ref_hz": 60.0},
                 "MVDC": {"unit": "load", "variable": "dc_voltage"},
             },
         },
         "buses": [
-            {"name": "GEN_AC", "kind": "AC", "nominal_v": 440.0, "v_base_v": 440.0,
-             "s_base_va": 1e6},
-            {"name": "MVAC", "kind": "AC", "nominal_v": 3300.0, "v_base_v": 3300.0,
-             "s_base_va": 1e6},
-            {"name": "LVAC", "kind": "AC", "nominal_v": 690.0, "v_base_v": 690.0,
-             "s_base_va": 1e6},
-            {"name": "MVDC", "kind": "DC", "nominal_v": 5000.0, "v_base_v": 4800.0,
-             "s_base_va": 1e6},
+            {
+                "name": "GEN_AC",
+                "kind": "AC",
+                "nominal_v": 440.0,
+                "v_base_v": 440.0,
+                "s_base_va": 1e6,
+            },
+            {
+                "name": "MVAC",
+                "kind": "AC",
+                "nominal_v": 3300.0,
+                "v_base_v": 3300.0,
+                "s_base_va": 1e6,
+            },
+            {"name": "LVAC", "kind": "AC", "nominal_v": 690.0, "v_base_v": 690.0, "s_base_va": 1e6},
+            {
+                "name": "MVDC",
+                "kind": "DC",
+                "nominal_v": 5000.0,
+                "v_base_v": 4800.0,
+                "s_base_va": 1e6,
+            },
         ],
         "modules": [
             {"name": "gen", "type": "Gen", "bus": "GEN_AC"},
-            {"name": "tr", "type": "Trafo", "in_bus": "GEN_AC", "out_bus": "MVAC",
-             "params": {"eta": 0.99, "mode": "run"}},
-            {"name": "afe", "type": "Afe", "in_bus": "MVAC", "out_bus": "MVDC",
-             "params": {"eta": 0.98}},
+            {
+                "name": "tr",
+                "type": "Trafo",
+                "in_bus": "GEN_AC",
+                "out_bus": "MVAC",
+                "params": {"eta": 0.99, "mode": "run"},
+            },
+            {
+                "name": "afe",
+                "type": "Afe",
+                "in_bus": "MVAC",
+                "out_bus": "MVDC",
+                "params": {"eta": 0.98},
+            },
             {"name": "load", "type": "Load", "bus": "MVDC", "params": {"p_w": 100e3}},
         ],
-        "supervisor": {"enabled": True, "type": "RuleBasedPmsEems", "units": {"genset": "gen"},
-                       "bess": {"soc_target": 0.5}},
+        "supervisor": {
+            "enabled": True,
+            "type": "RuleBasedPmsEems",
+            "units": {"genset": "gen"},
+            "bess": {"soc_target": 0.5},
+        },
     }
     res = migrate(v01, TMAP)
     doc = res.document
@@ -137,8 +196,12 @@ def test_voltage_owners_ac_island_and_setpoints() -> None:
     u = {x["name"]: x for x in doc["units"]}
     assert u["gen"]["mode"] == "Vf" and u["gen"]["v_ref_pu"] == 1.02
     assert u["tr"]["mode"] == "passive" and u["afe"]["mode"] == "Vdc"
-    assert doc["supervisor"] == {"type": "RuleBasedPmsEems", "units": {"genset": "gen"},
-                                 "bus_roles": {}, "config": {"bess": {"soc_target": 0.5}}}
+    assert doc["supervisor"] == {
+        "type": "RuleBasedPmsEems",
+        "units": {"genset": "gen"},
+        "bus_roles": {},
+        "config": {"bess": {"soc_target": 0.5}},
+    }
     text = "\n".join(res.notes)
     assert "bus 'MVAC': v0.1 owner 'gen' balances it through a passive unit" in text
     assert "bus 'MVDC': v0.1 owner 'load' is not balancing in v1" in text
@@ -175,8 +238,10 @@ def test_disabled_supervisor_is_omitted() -> None:
 @pytest.mark.parametrize(
     ("change", "fragment"),
     [
-        (lambda d: d["modules"].append({"name": "x", "type": "Warp", "bus": "LVDC"}),
-         "v0.1 type 'Warp' is not mapped"),
+        (
+            lambda d: d["modules"].append({"name": "x", "type": "Warp", "bus": "LVDC"}),
+            "v0.1 type 'Warp' is not mapped",
+        ),
         (lambda d: d.update(extra=1), "unknown v0.1 top-level keys"),
         (lambda d: d["runtime"].update(turbo=1), "unknown runtime keys"),
         (lambda d: d["modules"][1].pop("out_bus"), "missing 'out_bus'"),
@@ -211,12 +276,19 @@ def test_cli_writes_output_and_notes(tmp_path: Path, monkeypatch, capsys) -> Non
     monkeypatch.setitem(V01_TYPE_MAP, "Load", TMAP["Load"])
     monkeypatch.setitem(V01_TYPE_MAP, "Source", TMAP["Source"])
     src = tmp_path / "v01.yaml"
-    src.write_text(yaml.safe_dump({
-        "runtime": {"dt": 1.0, "steps": 3},
-        "buses": [{"name": "B", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1e6}],
-        "modules": [{"name": "s", "type": "Source", "bus": "B"},
-                    {"name": "l", "type": "Load", "bus": "B", "params": {"p_w": 1e3}}],
-    }), encoding="utf-8")
+    src.write_text(
+        yaml.safe_dump(
+            {
+                "runtime": {"dt": 1.0, "steps": 3},
+                "buses": [{"name": "B", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1e6}],
+                "modules": [
+                    {"name": "s", "type": "Source", "bus": "B"},
+                    {"name": "l", "type": "Load", "bus": "B", "params": {"p_w": 1e3}},
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
     out = tmp_path / "v1.yaml"
     assert _tool().main([str(src), "-o", str(out)]) == 0
     doc = yaml.safe_load(out.read_text(encoding="utf-8"))
@@ -226,8 +298,9 @@ def test_cli_writes_output_and_notes(tmp_path: Path, monkeypatch, capsys) -> Non
 
 def test_cli_reports_unmapped_types(tmp_path: Path, capsys) -> None:
     src = tmp_path / "v01.yaml"
-    src.write_text(yaml.safe_dump({"modules": [{"name": "x", "type": "Gizmo", "bus": "B"}]}),
-                   encoding="utf-8")
+    src.write_text(
+        yaml.safe_dump({"modules": [{"name": "x", "type": "Gizmo", "bus": "B"}]}), encoding="utf-8"
+    )
     assert _tool().main([str(src)]) == 2
     assert "v0.1 type 'Gizmo' is not mapped" in capsys.readouterr().err
     sys.modules.pop("migrate_v01_tool", None)
@@ -244,10 +317,19 @@ def _chain(**battery_params: Any) -> dict[str, Any]:
         "buses": [{"name": "LV", **DC}, {"name": "ESS", **DC}],
         "modules": [
             {"name": "src", "type": "DispatchablePowerSource", "bus": "LV"},
-            {"name": "conv", "type": "BidirDCLinkConverter", "in_bus": "ESS", "out_bus": "LV",
-             "params": {"eta": 0.97}},
-            {"name": "bat", "type": "BatteryPack", "bus": "ESS",
-             "params": {"soc_init": 0.4, **battery_params}},
+            {
+                "name": "conv",
+                "type": "BidirDCLinkConverter",
+                "in_bus": "ESS",
+                "out_bus": "LV",
+                "params": {"eta": 0.97},
+            },
+            {
+                "name": "bat",
+                "type": "BatteryPack",
+                "bus": "ESS",
+                "params": {"soc_init": 0.4, **battery_params},
+            },
         ],
     }
 
@@ -255,8 +337,11 @@ def _chain(**battery_params: Any) -> dict[str, Any]:
 def test_charging_plan_becomes_soc_charge_plan_supervisor() -> None:
     res = migrate(_chain(charge_enable=True, soc_ref=0.8, charge_via="conv", k_charge=2.0))
     sup = res.document["supervisor"]
-    assert sup == {"type": "SocChargePlan", "units": {"battery": "bat", "bess_converter": "conv"},
-                   "config": {"soc_ref": 0.8, "k_charge": 2.0, "p_charge_max_pu": 0.0}}
+    assert sup == {
+        "type": "SocChargePlan",
+        "units": {"battery": "bat", "bess_converter": "conv"},
+        "config": {"soc_ref": 0.8, "k_charge": 2.0, "p_charge_max_pu": 0.0},
+    }
     bat = next(u for u in res.document["units"] if u["name"] == "bat")
     assert bat["params"] == {"soc_init": 0.4}
     # Inactive plan: dropped with a note, no supervisor.
@@ -274,25 +359,30 @@ def test_charging_plan_becomes_soc_charge_plan_supervisor() -> None:
 def test_supervisor_type_roles_and_enabled_default() -> None:
     v01 = {
         "runtime": {"dt": 1.0, "steps": 2},
-        "buses": [{"name": "MV", "kind": "DC", "v_base_v": 5000.0, "s_base_va": 1.0e6},
-                  {"name": "LVX", **DC},
-                  {"name": "ACX", "kind": "AC", "v_base_v": 690.0, "s_base_va": 1.0e6}],
+        "buses": [
+            {"name": "MV", "kind": "DC", "v_base_v": 5000.0, "s_base_va": 1.0e6},
+            {"name": "LVX", **DC},
+            {"name": "ACX", "kind": "AC", "v_base_v": 690.0, "s_base_va": 1.0e6},
+        ],
         "modules": [
             {"name": "src", "type": "DispatchablePowerSource", "bus": "MV"},
             {"name": "d", "type": "DABMvdcLvdcConverter", "in_bus": "MV", "out_bus": "LVX"},
             {"name": "inv", "type": "LvdcLvacInverter", "in_bus": "LVX", "out_bus": "ACX"},
             {"name": "l", "type": "ConstantPowerLoad", "bus": "ACX", "params": {"p_w": 1e3}},
         ],
-        "supervisor": {"enabled": True, "type": "RuleBasedPmsEems",
-                       "mode": "average_fuel_strategic_loading", "units": {"dab": "d"},
-                       "bess": {"soc_target": 0.5}},
+        "supervisor": {
+            "enabled": True,
+            "type": "RuleBasedPmsEems",
+            "mode": "average_fuel_strategic_loading",
+            "units": {"dab": "d"},
+            "bess": {"soc_target": 0.5},
+        },
     }
     res = migrate(v01)
     sup = res.document["supervisor"]
     assert sup["type"] == "AverageFuelStrategicLoadingPms"  # v0.1 selected by mode
     assert sup["bus_roles"] == {"lvdc": "LVX", "lvac": "ACX"}
-    assert sup["config"] == {"mode": "average_fuel_strategic_loading",
-                             "bess": {"soc_target": 0.5}}
+    assert sup["config"] == {"mode": "average_fuel_strategic_loading", "bess": {"soc_target": 0.5}}
     assert any("unit role 'battery' not set" in n for n in res.notes)
     validate_scenario(res.document)
     del v01["supervisor"]["enabled"]  # v0.1 default: disabled
@@ -305,8 +395,15 @@ def test_controls_key_dropped_and_fc_converter_modes(tmp_path: Path) -> None:
             "runtime": {"dt": 1.0, "steps": 2},
             "controls": {"setpoints_pu": {"c": 0.5}},
             "buses": [{"name": "FC", **DC}, {"name": "LV", **DC}],
-            "modules": [{"name": "c", "type": "FcLvdcConv", "in_bus": "FC", "out_bus": "LV",
-                         "params": {"mode": mode, "v_set_pu": 1.02, "i_set_a": 5.0}}],
+            "modules": [
+                {
+                    "name": "c",
+                    "type": "FcLvdcConv",
+                    "in_bus": "FC",
+                    "out_bus": "LV",
+                    "params": {"mode": mode, "v_set_pu": 1.02, "i_set_a": 5.0},
+                }
+            ],
         }
 
     res = migrate(fc("CP"))

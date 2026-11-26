@@ -86,7 +86,9 @@ def test_quadratic_balancing_converter() -> None:
         [
             IdealSource("src", {"dc": "MV"}, mode="Vdc"),
             QuadTwoPort(
-                "conv", {"a": "MV", "b": "LV"}, mode="Vdc",
+                "conv",
+                {"a": "MV", "b": "LV"},
+                mode="Vdc",
                 params={"a0_w": 200.0, "c_per_w": 2e-7},
             ),
             IdealLoad("load", {"dc": "LV"}, params={"p_w": 100e3}),
@@ -285,8 +287,9 @@ def test_droop_sharing(p0: tuple, pmax2: float, expected: tuple) -> None:
         [dc("B")],
         [
             IdealSource("s1", {"dc": "B"}, mode="droop", droop=Droop(1e6, p0[0])),
-            IdealSource("s2", {"dc": "B"}, mode="droop", droop=Droop(2e6, p0[1]),
-                        params={"p_max_w": pmax2}),
+            IdealSource(
+                "s2", {"dc": "B"}, mode="droop", droop=Droop(2e6, p0[1]), params={"p_max_w": pmax2}
+            ),
             IdealLoad("l", {"dc": "B"}, params={"p_w": 90e3}),
         ],
     )
@@ -488,8 +491,9 @@ def test_multi_step_warm_start_reuses_jacobian() -> None:
         [dc("MV"), dc("LV")],
         [
             IdealSource("src", {"dc": "MV"}, mode="Vdc"),
-            QuadTwoPort("conv", {"a": "MV", "b": "LV"}, mode="Vdc",
-                        params={"a0_w": 200.0, "c_per_w": 2e-7}),
+            QuadTwoPort(
+                "conv", {"a": "MV", "b": "LV"}, mode="Vdc", params={"a0_w": 200.0, "c_per_w": 2e-7}
+            ),
             IdealLoad("load", {"dc": "LV"}),
         ],
     )

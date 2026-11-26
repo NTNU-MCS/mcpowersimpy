@@ -78,8 +78,9 @@ def attach_comments(text: str, comments: dict[tuple[str, str], str]) -> str:
 def migrated_text(source: str, doc: dict) -> str:
     """v1 YAML text with the header and the carried-over parameter comments."""
     raw = unit_comments(source)
-    types = {m.get("name"): m.get("type") for m in (yaml.safe_load(source) or {}).get("modules")
-             or []}
+    types = {
+        m.get("name"): m.get("type") for m in (yaml.safe_load(source) or {}).get("modules") or []
+    }
     comments: dict[tuple[str, str], str] = {}
     for (unit, key), text in raw.items():
         tm = V01_TYPE_MAP.get(types.get(unit, ""))

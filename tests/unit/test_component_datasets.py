@@ -25,9 +25,14 @@ ROOT = Path(__file__).resolve().parents[2]
 G = ROOT / "data" / "generic"
 MODELS = {m.component: m for m in load_models(G / "efficiency" / "ghimire2022_table8_models.csv")}
 # Table VIII: eta_P (peak) and eta_F (at 100 %) in %.
-PAPER = {"generator": (94.34, 93.74), "motor": (95.65, 95.52), "buck_charging": (98.10, 91.94),
-         "boost_discharging": (98.58, 92.07), "inverter": (96.20, 93.47),
-         "diode_rectifier": (99.69, 97.83)}
+PAPER = {
+    "generator": (94.34, 93.74),
+    "motor": (95.65, 95.52),
+    "buck_charging": (98.10, 91.94),
+    "boost_discharging": (98.58, 92.07),
+    "inverter": (96.20, 93.47),
+    "diode_rectifier": (99.69, 97.83),
+}
 
 
 @pytest.mark.parametrize("name", sorted(PAPER))
@@ -48,10 +53,14 @@ def test_sampled_tables_and_fits_are_current(name: str) -> None:
     m = MODELS[name]
     rows = read_csv(G / m.group / f"ghimire2022_{name}_eta_vs_load.csv")
     assert [float(r["load_pu"]) for r in rows] == pytest.approx(list(LOAD_GRID_PCT / 100.0))
-    assert [float(r["eta"]) for r in rows] == pytest.approx(list(m.eta_pct(LOAD_GRID_PCT) / 100),
-                                                          abs=1e-6)
-    fit_row = next(r for r in read_csv(G / "efficiency" / "ghimire2022_quadratic_loss_fits.csv")
-                   if r["component"] == name)
+    assert [float(r["eta"]) for r in rows] == pytest.approx(
+        list(m.eta_pct(LOAD_GRID_PCT) / 100), abs=1e-6
+    )
+    fit_row = next(
+        r
+        for r in read_csv(G / "efficiency" / "ghimire2022_quadratic_loss_fits.csv")
+        if r["component"] == name
+    )
     cf = fit_component(m)
     assert float(fit_row["a0_pu"]) == pytest.approx(cf.fit.a0, rel=1e-5, abs=1e-9)
     assert cf.passes and fit_row["passes_0p3pct"] == "yes"
@@ -60,10 +69,15 @@ def test_sampled_tables_and_fits_are_current(name: str) -> None:
 def test_five_percent_convention_through_a_unit() -> None:
     """Below 5 % load the efficiency is held at its 5 % value (pwl end hold)."""
     m = MODELS["inverter"]
-    eff = {"type": "pwl_csv_1d", "file": str(G / "lvdc_lvac_inverter" /
-                                             "ghimire2022_inverter_eta_vs_load.csv")}
-    inv = default_registry().get("LvdcLvacInverter").cls(
-        "i", {"dc": "DC1", "ac": "AC1"}, params={"efficiency": eff})
+    eff = {
+        "type": "pwl_csv_1d",
+        "file": str(G / "lvdc_lvac_inverter" / "ghimire2022_inverter_eta_vs_load.csv"),
+    }
+    inv = (
+        default_registry()
+        .get("LvdcLvacInverter")
+        .cls("i", {"dc": "DC1", "ac": "AC1"}, params={"efficiency": eff})
+    )
     eta5 = float(m.eta_pct(5.0)) / 100.0
     for p in (0.01e6, 0.03e6, 0.05e6):
         assert inv.eta_axis(ctx(), -p) == pytest.approx(eta5, abs=1e-6)
@@ -107,7 +121,8 @@ def test_tran2021_sample_and_units() -> None:
 def test_tran2021_clamp_and_trends() -> None:
     edge = tran2021_cell(TRAN, 65.0, 5.0, 10.0)
     assert tran2021_cell(TRAN, 50.0, -10.0, 0.0) == pytest.approx(edge) or (
-        tran2021_cell(TRAN, 50.0, -10.0, 0.0).r0_ohm == edge.r0_ohm)
+        tran2021_cell(TRAN, 50.0, -10.0, 0.0).r0_ohm == edge.r0_ohm
+    )
     assert tran2021_cell(TRAN, 50.0, -10.0, 0.0).clamped
     for soh in (65.0, 92.0):
         for t in (5.0, 25.0, 45.0):
@@ -120,11 +135,18 @@ def test_tran2021_clamp_and_trends() -> None:
     assert tran2021_cell(TRAN, 65, 25, 50).c1_f < tran2021_cell(TRAN, 92, 25, 50).c1_f
 
 
-@pytest.mark.parametrize(("mode", "soc", "crate"), [
-    ("charging", 30, 1.0), ("charging", 50, 1.0), ("charging", 50, 2.0),
-    ("discharging", 50, 0.5), ("discharging", 50, 1.0), ("discharging", 80, 1.0),
-    ("discharging", 80, 2.0),
-])
+@pytest.mark.parametrize(
+    ("mode", "soc", "crate"),
+    [
+        ("charging", 30, 1.0),
+        ("charging", 50, 1.0),
+        ("charging", 50, 2.0),
+        ("discharging", 50, 0.5),
+        ("discharging", 50, 1.0),
+        ("discharging", 80, 1.0),
+        ("discharging", 80, 2.0),
+    ],
+)
 def test_tran_steady_state_efficiency_close_to_ghimire(mode: str, soc: float, crate: float) -> None:
     """Steady-state ECM efficiency of a 20 Ah, 3.3 V cell at SOH 100 %, 25 degC versus the
     Ghimire et al. battery model: within 1.1 % abs at 0.5 to 2 C (validation reference only)."""
@@ -136,15 +158,27 @@ def test_tran_steady_state_efficiency_close_to_ghimire(mode: str, soc: float, cr
 
 
 def test_reverse_dab_table_model_in_a_unit() -> None:
-    rows = [r for r in read_csv(G / "converters" / "dab_chen2023_4kv1kv.csv")
-            if r["direction"] == "reverse_lv_to_mv"]
+    rows = [
+        r
+        for r in read_csv(G / "converters" / "dab_chen2023_4kv1kv.csv")
+        if r["direction"] == "reverse_lv_to_mv"
+    ]
     pts = sorted((abs(float(r["p_pu"])), float(r["eta"])) for r in rows)
-    fwd = [(float(r["p_pu"]), float(r["eta"])) for r in read_csv(
-        G / "converters" / "dab_chen2023_4kv1kv.csv") if r["direction"] == "forward_mv_to_lv"]
-    eff = {"type": "directional", "forward": {"type": "pwl_1d", "points": sorted(fwd)},
-           "reverse": {"type": "pwl_1d", "points": [list(p) for p in pts]}}
-    dab = default_registry().get("DABMvdcLvdcConverter").cls(
-        "d", {"mv": "DC2", "lv": "DC1"}, params={"efficiency": eff, "p_min_pu": -1.0})
+    fwd = [
+        (float(r["p_pu"]), float(r["eta"]))
+        for r in read_csv(G / "converters" / "dab_chen2023_4kv1kv.csv")
+        if r["direction"] == "forward_mv_to_lv"
+    ]
+    eff = {
+        "type": "directional",
+        "forward": {"type": "pwl_1d", "points": sorted(fwd)},
+        "reverse": {"type": "pwl_1d", "points": [list(p) for p in pts]},
+    }
+    dab = (
+        default_registry()
+        .get("DABMvdcLvdcConverter")
+        .cls("d", {"mv": "DC2", "lv": "DC1"}, params={"efficiency": eff, "p_min_pu": -1.0})
+    )
     # Reverse 100 kW at the LV port: eta(0.1 pu on the 1 MVA bus) = first reverse point 0.9034.
     f = dab.transfer(ctx(), "lv", PortFlow(1.0e5))
     assert -f["mv"].p_w / 1.0e5 == pytest.approx(0.9034, abs=1e-6)

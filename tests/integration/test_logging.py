@@ -35,7 +35,8 @@ def test_profiles_select_nested_channel_sets() -> None:
     assert "unit.battery_pack.dc.p_pu" not in names["kpi"]
     assert "supervisor.bess_charge_draw_w" in names["standard"] - names["kpi"]
     assert names["full"] - names["standard"] == {
-        "solver.iterations", *(f"bus.{b}.p_residual_w" for b in ("MVDC", "LVDC", "ESS_DC"))
+        "solver.iterations",
+        *(f"bus.{b}.p_residual_w" for b in ("MVDC", "LVDC", "ESS_DC")),
     }
     _, out = _run(profile="kpi", channels=["unit.battery_pack.*", "supervisor.*"])
     assert "unit.battery_pack.dc.p_pu" in out.timeseries
@@ -48,8 +49,12 @@ def test_decimation_records_every_nth_step_and_keeps_the_kpis() -> None:
     assert len(every.timeseries) == 40 and len(dec.timeseries) == 6  # k = 0, 7, ..., 35
     np.testing.assert_array_equal(dec.timeseries.column("t_s"), every.timeseries.column("t_s")[::7])
     assert dec.summary["kpis"] == every.summary["kpis"]  # integrated every step
-    assert dec.summary["logging"] == {"profile": "standard", "decimation": 7,
-                                      "channels": len(dec.timeseries.names), "rows": 6}
+    assert dec.summary["logging"] == {
+        "profile": "standard",
+        "decimation": 7,
+        "channels": len(dec.timeseries.names),
+        "rows": 6,
+    }
 
 
 class _ChattyLoad(IdealLoad):
@@ -64,8 +69,10 @@ def test_a_unit_must_return_exactly_its_declared_channels() -> None:
         "schema_version": 1,
         "runtime": {"dt_s": 1.0, "steps": 1},
         "buses": [{"name": "B", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e6}],
-        "units": [{"name": "s", "type": "IdealSource", "bus": "B", "mode": "Vdc"},
-                  {"name": "l", "type": "_ChattyLoad", "bus": "B", "params": {"p_w": 1.0}}],
+        "units": [
+            {"name": "s", "type": "IdealSource", "bus": "B", "mode": "Vdc"},
+            {"name": "l", "type": "_ChattyLoad", "bus": "B", "params": {"p_w": 1.0}},
+        ],
     }
     with pytest.raises(ValueError, match="unit 'l': metrics .* differ from its declared"):
         Engine(validate_scenario(doc, registry=reg), reg).run()
@@ -86,8 +93,9 @@ def test_run_record(tmp_path: Path) -> None:
     # Overlay with CRLF line endings: the hashes are over LF-normalised text.
     base = tmp_path / "base.yaml"  # data paths made absolute (outside the repository)
     data_dir = (GENERIC_SCENARIOS.parents[1] / "data").as_posix()
-    base.write_text(SCENARIO.read_text(encoding="utf-8").replace("data/", data_dir + "/"),
-                    encoding="utf-8")
+    base.write_text(
+        SCENARIO.read_text(encoding="utf-8").replace("data/", data_dir + "/"), encoding="utf-8"
+    )
     top = tmp_path / "top.yaml"
     top.write_bytes(b"extends: base.yaml\r\nmeta:\r\n  name: top\r\n")
     sc = load_scenario_v1(top)
@@ -124,4 +132,3 @@ def test_report_on_a_v1_run(tmp_path: Path) -> None:
     report = (tmp_path / "report" / "kpi_report.md").read_text(encoding="utf-8")
     assert "Total fuel consumed" in report
     assert (tmp_path / "report" / "plots" / "load_and_supply.png").is_file()
-

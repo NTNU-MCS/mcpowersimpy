@@ -21,8 +21,9 @@ REG = default_registry()
 def load(type_name: str, bus: str = "DC1", **params):
     from plant_samples import buses
 
-    return REG.get(type_name).cls("l", {"terminal": bus}, params=params,
-                                  port_kinds={"terminal": buses()[bus].kind})
+    return REG.get(type_name).cls(
+        "l", {"terminal": bus}, params=params, port_kinds={"terminal": buses()[bus].kind}
+    )
 
 
 # -- drive efficiency ----------------------------------------------------------------------
@@ -51,8 +52,12 @@ def test_pwl_drive_efficiency_on_the_drive_rating() -> None:
 
 
 def test_unserved_power_when_capped() -> None:
-    u = load("TimeSeriesLoad", bus="AC1", file="data/generic/load_profiles/lvac_step_profile.csv",
-             drive_efficiency={"type": "constant", "eta": 0.9})
+    u = load(
+        "TimeSeriesLoad",
+        bus="AC1",
+        file="data/generic/load_profiles/lvac_step_profile.csv",
+        drive_efficiency={"type": "constant", "eta": 0.9},
+    )
     c = ctx(t_s=0.0)
     demand = u.demand_w(0.0)
     assert demand > 0.0
@@ -76,16 +81,24 @@ HOTEL = {
 }
 
 
-@pytest.mark.parametrize(("t", "p"), [(-5.0, 200e3), (50.0, 200e3), (150.0, 250e3),
-                                      (200.0, 200e3), (305.0, 250e3), (700.0, 150e3)])
+@pytest.mark.parametrize(
+    ("t", "p"),
+    [(-5.0, 200e3), (50.0, 200e3), (150.0, 250e3), (200.0, 200e3), (305.0, 250e3), (700.0, 150e3)],
+)
 def test_hotel_deterministic_parts(t: float, p: float) -> None:
     u = load("StochasticHotelLoad", bus="AC1", **HOTEL)
     assert u.demand_w(t) == pytest.approx(p)
 
 
 def test_hotel_clip_and_noise_amplitude() -> None:
-    u = load("StochasticHotelLoad", bus="AC1", phases=[{"start_s": 0.0, "p0_w": 10e3}],
-             noise=[{"amplitude_w": 1e3, "tau_s": 60.0}], p_min_w=9.5e3, p_max_w=10.5e3)
+    u = load(
+        "StochasticHotelLoad",
+        bus="AC1",
+        phases=[{"start_s": 0.0, "p0_w": 10e3}],
+        noise=[{"amplitude_w": 1e3, "tau_s": 60.0}],
+        p_min_w=9.5e3,
+        p_max_w=10.5e3,
+    )
     u.xi = np.array([-2.0])
     assert u.demand_w(0.0) == pytest.approx(9.5e3)  # 10 kW - 2 kW clipped at p_min
     u.xi = np.array([0.3])
@@ -93,8 +106,9 @@ def test_hotel_clip_and_noise_amplitude() -> None:
 
 
 def test_ou_statistics_and_reproducibility() -> None:
-    params = dict(phases=[{"start_s": 0.0, "p0_w": 0.0}],
-                  noise=[{"amplitude_w": 1.0, "tau_s": 10.0}], seed=7)
+    params = dict(
+        phases=[{"start_s": 0.0, "p0_w": 0.0}], noise=[{"amplitude_w": 1.0, "tau_s": 10.0}], seed=7
+    )
     u = load("StochasticHotelLoad", bus="AC1", **params)
     n = 100_000
     xs = np.empty(n)

@@ -85,9 +85,7 @@ def write_run(
     out_dir.mkdir(parents=True, exist_ok=True)
     fmt = fmt or scenario.logging.format
     ts_path = write_timeseries(outputs.timeseries, out_dir / f"timeseries.{fmt}", fmt)
-    record = build_run_record(
-        scenario, outputs, scenario_path, wall_time_s, fmt, ts_path.name
-    )
+    record = build_run_record(scenario, outputs, scenario_path, wall_time_s, fmt, ts_path.name)
     run_path = out_dir / "run.json"
     run_path.write_text(
         json.dumps(_clean(record), indent=2, default=_json_default, allow_nan=False) + "\n",

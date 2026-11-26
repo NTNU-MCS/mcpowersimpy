@@ -41,4 +41,3 @@ def test_cli_smoke(tmp_path: Path) -> None:
     with (tmp_path / "csv" / "timeseries.csv").open("r", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert list(rows[0]) == list(df.columns)
-

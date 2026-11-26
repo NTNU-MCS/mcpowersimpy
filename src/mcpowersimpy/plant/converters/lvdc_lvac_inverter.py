@@ -101,9 +101,19 @@ class LvdcLvacInverter(EtaTwoPortBase):
     out_port = "ac"
     default_eta = 0.97
     extra_channels = (
-        "eta", "I_ac_A", "I_dc_A", "S_ac_VA", "p_cap_forward_pu", "p_cap_reverse_pu",
-        "f_cmd_hz", "v_ac_cmd_pu", "flag_dc_window_ok", "flag_ac_window_ok",
-        "flag_v_window_limit", "flag_overload_limit", "overload_budget_s",
+        "eta",
+        "I_ac_A",
+        "I_dc_A",
+        "S_ac_VA",
+        "p_cap_forward_pu",
+        "p_cap_reverse_pu",
+        "f_cmd_hz",
+        "v_ac_cmd_pu",
+        "flag_dc_window_ok",
+        "flag_ac_window_ok",
+        "flag_v_window_limit",
+        "flag_overload_limit",
+        "overload_budget_s",
     )
 
     def __init__(self, *args, **kwargs) -> None:
@@ -120,8 +130,9 @@ class LvdcLvacInverter(EtaTwoPortBase):
     def q_cmd_pu(self, ctx: StepContext) -> float:
         c = self.cfg
         lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.ramp_dt_s)
-        return clamp(clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi),
-                     c.q_min_pu, c.q_max_pu)
+        return clamp(
+            clamp(clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu), lo, hi), c.q_min_pu, c.q_max_pu
+        )
 
     def _p_ac_cap_w(self, ctx: StepContext) -> float:
         ac = self.bus_of(ctx, "ac")
@@ -172,8 +183,13 @@ class LvdcLvacInverter(EtaTwoPortBase):
             lo = min(lo, hi)
         return {
             "dc": PortCapability(-INF, INF),
-            "ac": PortCapability(-hi * s, -lo * s, -c.q_max_pu * s, -c.q_min_pu * s,
-                                 i_max_a=c.i_ac_max_a * self.overload_ratio()),
+            "ac": PortCapability(
+                -hi * s,
+                -lo * s,
+                -c.q_max_pu * s,
+                -c.q_min_pu * s,
+                i_max_a=c.i_ac_max_a * self.overload_ratio(),
+            ),
         }
 
     def reference(self, ctx: StepContext) -> PortFlow:

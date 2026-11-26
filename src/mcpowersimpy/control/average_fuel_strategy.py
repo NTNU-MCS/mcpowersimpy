@@ -55,7 +55,8 @@ def _mode_flags(mode: str) -> dict[str, float]:
     m = mode.lower().strip()
     return {
         "mode_average_fuel_strategic_loading": 1.0
-        if m in (
+        if m
+        in (
             "average_fuel_strategic_loading",
             "avg_fuel_strategic_loading",
             "strategic_loading",
@@ -491,7 +492,9 @@ def _apply_dab_support_allocator(
         return {"action": "none", "achieved_support_w": 0.0}
 
     lvdc_s_base_va = view.s_base(view.output_bus(dab))  # DAB output: LV side
-    inv_eta = float(peak_cfg.get("lvac_eta_assumed", peak_cfg.get("lvac_inverter_eta_assumed", 0.96)))
+    inv_eta = float(
+        peak_cfg.get("lvac_eta_assumed", peak_cfg.get("lvac_inverter_eta_assumed", 0.96))
+    )
     branch_w = _lvdc_branch_demand_w(
         view=view,
         inv_eta_assumed=inv_eta,
@@ -747,8 +750,8 @@ def apply_average_fuel_strategic_loading_pms(
     eta_roundtrip = _clamp(float(avg_cfg.get("eta_bess_roundtrip", eta_c * eta_d)), 1.0e-3, 1.0)
     # If only eta_bess_roundtrip is given, split it approximately.
     if "eta_charge" not in avg_cfg and "eta_discharge" not in avg_cfg:
-        eta_c = eta_roundtrip ** 0.5
-        eta_d = eta_roundtrip ** 0.5
+        eta_c = eta_roundtrip**0.5
+        eta_d = eta_roundtrip**0.5
 
     cycle_period_s = max(1.0, float(avg_cfg.get("cycle_period_s", 300.0)))
     candidate_count = max(3, int(avg_cfg.get("candidate_count", 31)))
@@ -797,7 +800,9 @@ def apply_average_fuel_strategic_loading_pms(
         and t_s >= mission_duration_s - terminal_recovery_window_s
     )
 
-    disable_strategy_in_terminal_window = bool(avg_cfg.get("disable_strategy_in_terminal_window", True))
+    disable_strategy_in_terminal_window = bool(
+        avg_cfg.get("disable_strategy_in_terminal_window", True)
+    )
     strategy_start_allowed = not (disable_strategy_in_terminal_window and in_terminal_window)
 
     relax_cap_when_charging = bool(dab_cfg.get("relax_cap_when_charging", True))
@@ -825,7 +830,9 @@ def apply_average_fuel_strategic_loading_pms(
             "paper_strategic_soc_lower": strategic_soc_lower,
             "paper_strategic_soc_upper": strategic_soc_upper,
             "avg_fuel_soc_recovery_enabled": 1.0 if soc_recovery_enabled else 0.0,
-            "avg_fuel_terminal_soc_correction_enabled": 1.0 if terminal_soc_correction_enabled else 0.0,
+            "avg_fuel_terminal_soc_correction_enabled": 1.0
+            if terminal_soc_correction_enabled
+            else 0.0,
             "avg_fuel_in_terminal_window": 1.0 if in_terminal_window else 0.0,
             "avg_fuel_peak_support_soc_min": peak_support_soc_min,
             "avg_fuel_fallback_peak_support_enabled": 1.0 if fallback_peak_support_enabled else 0.0,
@@ -869,7 +876,9 @@ def apply_average_fuel_strategic_loading_pms(
         bess_lvdc_output_cap_w=bess_lvdc_output_cap_w,
     )
 
-    strategic_support_capacity_w = min(supportable_branch_w, bess_lvdc_output_cap_w) + reverse_mvdc_support_potential_w
+    strategic_support_capacity_w = (
+        min(supportable_branch_w, bess_lvdc_output_cap_w) + reverse_mvdc_support_potential_w
+    )
     strategic_support_capacity_pu = strategic_support_capacity_w / max(genset_base_w, 1.0e-9)
 
     if battery is not None:
@@ -895,9 +904,7 @@ def apply_average_fuel_strategic_loading_pms(
     )
 
     p_charge_cap_pu = (
-        min(p_charge_max_pu, max(0.0, batt_charge_cap_pu))
-        if strategic_charge_allowed
-        else 0.0
+        min(p_charge_max_pu, max(0.0, batt_charge_cap_pu)) if strategic_charge_allowed else 0.0
     )
     p_discharge_cap_pu = (
         min(
@@ -909,9 +916,7 @@ def apply_average_fuel_strategic_loading_pms(
         else 0.0
     )
     p_recovery_charge_cap_pu = (
-        min(p_charge_max_pu, max(0.0, batt_charge_cap_pu))
-        if charge_allowed
-        else 0.0
+        min(p_charge_max_pu, max(0.0, batt_charge_cap_pu)) if charge_allowed else 0.0
     )
 
     metrics.update(
@@ -1081,11 +1086,16 @@ def apply_average_fuel_strategic_loading_pms(
                                 )
                                 charge_commanded = True
 
-                                state["progress_kwh"] = float(state.get("progress_kwh", 0.0)) + (
-                                    p_charge_max_pu_applied * genset_base_w / 1000.0
-                                ) * (dt_s / 3600.0) * eta_c
+                                state["progress_kwh"] = (
+                                    float(state.get("progress_kwh", 0.0))
+                                    + (p_charge_max_pu_applied * genset_base_w / 1000.0)
+                                    * (dt_s / 3600.0)
+                                    * eta_c
+                                )
 
-                        if float(state.get("progress_kwh", 0.0)) >= float(state.get("e_charge_target_kwh", 1.0e9)):
+                        if float(state.get("progress_kwh", 0.0)) >= float(
+                            state.get("e_charge_target_kwh", 1.0e9)
+                        ):
                             _switch_phase(state, "low", t_s)
                             phase_switched = True
 
@@ -1117,15 +1127,21 @@ def apply_average_fuel_strategic_loading_pms(
                                     source="strategic_low",
                                 )
                                 support_allocator_action = str(support_result.get("action", "none"))
-                                achieved_support_w = float(support_result.get("achieved_support_w", 0.0))
-                                achieved_discharge_pu = achieved_support_w / max(genset_base_w, 1.0e-9)
+                                achieved_support_w = float(
+                                    support_result.get("achieved_support_w", 0.0)
+                                )
+                                achieved_discharge_pu = achieved_support_w / max(
+                                    genset_base_w, 1.0e-9
+                                )
 
                             if achieved_discharge_pu > 1.0e-9:
                                 state["progress_kwh"] = float(state.get("progress_kwh", 0.0)) + (
                                     achieved_discharge_pu * genset_base_w / 1000.0
                                 ) * (dt_s / 3600.0) / max(eta_d, 1.0e-9)
 
-                        if float(state.get("progress_kwh", 0.0)) >= float(state.get("e_discharge_target_kwh", 1.0e9)):
+                        if float(state.get("progress_kwh", 0.0)) >= float(
+                            state.get("e_discharge_target_kwh", 1.0e9)
+                        ):
                             _reset_state(state, reason="cycle_completed")
                             cycle_completed = True
 
@@ -1182,11 +1198,16 @@ def apply_average_fuel_strategic_loading_pms(
         elif support_allocator_action in ("forward_cap", "reverse"):
             # The support allocator already set either a forward DAB cap or a
             # reverse manual setpoint. Do not override it here.
-            applied_dab_p_max_pu = float(metrics.get("dab_allocator_applied_p_max_pu", physical_dab_p_max_pu))
+            applied_dab_p_max_pu = float(
+                metrics.get("dab_allocator_applied_p_max_pu", physical_dab_p_max_pu)
+            )
             metrics.setdefault("dab_charge_cap_applied", 0.0)
             metrics.setdefault("dab_peak_support_cap_applied", 1.0)
             metrics.setdefault("dab_avg_fuel_cap_applied", 0.0)
-            metrics.setdefault("dab_reverse_support_cap_applied", 1.0 if support_allocator_action == "reverse" else 0.0)
+            metrics.setdefault(
+                "dab_reverse_support_cap_applied",
+                1.0 if support_allocator_action == "reverse" else 0.0,
+            )
 
         else:
             applied_dab_p_max_pu = physical_dab_p_max_pu

@@ -88,9 +88,7 @@ class Engine:
         self.all_channels = self.declared_channels()
         unit_kpi = {u.name: frozenset(u.kpi_channels) for u in self.net.units.values()}
         log = scenario.logging
-        self.log_channels = select_channels(
-            self.all_channels, log.profile, log.channels, unit_kpi
-        )
+        self.log_channels = select_channels(self.all_channels, log.profile, log.channels, unit_kpi)
         selected_late = set(select_channels(["supervisor.x"], log.profile, log.channels))
 
         def late_ok(name: str) -> bool:
@@ -115,11 +113,18 @@ class Engine:
             out.append(f"bus.{name}.v_pu")
             if bus.kind is PortKind.AC:
                 out.append(f"bus.{name}.f_pu")
-            out += [f"bus.{name}.{c}" for c in
-                    ("p_residual_w", "p_residual_pu", "unserved_w", "curtailed_w")]
+            out += [
+                f"bus.{name}.{c}"
+                for c in ("p_residual_w", "p_residual_pu", "unserved_w", "curtailed_w")
+            ]
         out += [f"tie.{t}.p_w" for t in self.net.ties]
-        out += ["system.unserved_power_w", "system.curtailed_power_w",
-                "system.max_abs_bus_residual_pu", "solver.iterations", "solver.converged"]
+        out += [
+            "system.unserved_power_w",
+            "system.curtailed_power_w",
+            "system.max_abs_bus_residual_pu",
+            "solver.iterations",
+            "solver.converged",
+        ]
         return out
 
     # -- configured state and commands -------------------------------------------------------
@@ -179,9 +184,7 @@ class Engine:
                 seed_rng(seed)
         dt = self.timebase.dt_s
         dec = self.decimation
-        ts = TimeSeries(
-            self.log_channels, math.ceil(self.timebase.steps / dec), late=self._late_ok
-        )
+        ts = TimeSeries(self.log_channels, math.ceil(self.timebase.steps / dec), late=self._late_ok)
         acc = _Accumulator(list(net.buses))
         for k, t in self.timebase:
             self._restore()
@@ -304,8 +307,13 @@ class Engine:
             "provenance": provenance,
             "events": self.event_log,
             "lifecycle_events": [
-                {"unit": u.name, "t_s": e.t_s, "from": e.from_state.value,
-                 "to": e.to_state.value, "cause": e.cause}
+                {
+                    "unit": u.name,
+                    "t_s": e.t_s,
+                    "from": e.from_state.value,
+                    "to": e.to_state.value,
+                    "cause": e.cause,
+                }
                 for u in self.net.units.values()
                 for e in u.lifecycle.events
             ],

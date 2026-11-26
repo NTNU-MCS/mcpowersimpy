@@ -48,7 +48,14 @@ def test_full_start_stop_sequence_with_timers() -> None:
     lc.advance(0.1, t + 1.2)
     assert lc.state is S.OFF
     assert [e.to_state for e in lc.events] == [
-        S.PRECHARGE, S.READY, S.OFF, S.PRECHARGE, S.READY, S.RUN, S.STOPPING, S.OFF,
+        S.PRECHARGE,
+        S.READY,
+        S.OFF,
+        S.PRECHARGE,
+        S.READY,
+        S.RUN,
+        S.STOPPING,
+        S.OFF,
     ]
     assert lc.events[1].cause == "timer precharge_s"
     assert lc.events[-1].t_s == pytest.approx(t + 1.2)
@@ -96,7 +103,10 @@ def test_reset_outside_fault_is_rejected(state: LifecycleState) -> None:
 def test_trip_from_every_state() -> None:
     timers = LifecycleTimers(precharge_s=1.0, stopping_s=1.0)
     for start, cmds in [
-        (S.OFF, []), (S.OFF, ["START"]), (S.RUN, []), (S.RUN, ["STOP"]),
+        (S.OFF, []),
+        (S.OFF, ["START"]),
+        (S.RUN, []),
+        (S.RUN, ["STOP"]),
     ]:
         lc = Lifecycle(initial=start, timers=timers)
         for c in cmds:

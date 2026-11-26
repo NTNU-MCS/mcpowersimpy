@@ -21,8 +21,9 @@ from mcpowersimpy.config.schema import DataFile
 from mcpowersimpy.core.resources import register_provenance
 
 
-def _interp(x: float, xs: tuple[float, ...], ys: tuple[float, ...], below: bool, above: bool
-            ) -> float:
+def _interp(
+    x: float, xs: tuple[float, ...], ys: tuple[float, ...], below: bool, above: bool
+) -> float:
     """Piecewise-linear interpolation on sorted ``xs`` (scalar; numpy.interp inside the range)."""
     if x < xs[0]:
         if below:
@@ -126,15 +127,25 @@ def _to_g(value: float, unit: str) -> float:
     return 1000.0 * value if unit == "kg/kWh" else value
 
 
-def _csv_points(path: str, x_col: str, y_col: str, x_scale: float, unit: str,
-                provenance: list[dict[str, Any]], kind: str) -> list[tuple[float, float]]:
+def _csv_points(
+    path: str,
+    x_col: str,
+    y_col: str,
+    x_scale: float,
+    unit: str,
+    provenance: list[dict[str, Any]],
+    kind: str,
+) -> list[tuple[float, float]]:
     p = Path(path)
     register_provenance(provenance, p, kind=kind)
     pts: list[tuple[float, float]] = []
     with p.open("r", newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
-        if reader.fieldnames is None or x_col not in reader.fieldnames \
-                or y_col not in reader.fieldnames:
+        if (
+            reader.fieldnames is None
+            or x_col not in reader.fieldnames
+            or y_col not in reader.fieldnames
+        ):
             raise ValueError(f"SFOC CSV '{p}' needs columns '{x_col}' and '{y_col}'")
         for row in reader:
             pts.append((float(row[x_col]) * x_scale, _to_g(float(row[y_col]), unit)))
@@ -153,16 +164,33 @@ def build_sfoc(spec: BaseModel | None, provenance: list[dict[str, Any]]) -> Sfoc
         pts = sorted((x, _to_g(y, spec.unit)) for x, y in spec.points)
         axis = "load_pu"
     elif isinstance(spec, LoadCsvSfocSpec):
-        pts = _csv_points(spec.file, spec.load_col, spec.sfoc_col, spec.load_scale, spec.unit,
-                          provenance, "sfoc_csv_load_pu")
+        pts = _csv_points(
+            spec.file,
+            spec.load_col,
+            spec.sfoc_col,
+            spec.load_scale,
+            spec.unit,
+            provenance,
+            "sfoc_csv_load_pu",
+        )
         axis = "load_pu"
     elif isinstance(spec, PowerCsvSfocSpec):
-        pts = _csv_points(spec.file, spec.power_col, spec.sfoc_col, spec.power_scale_to_kw,
-                          spec.unit, provenance, "sfoc_csv_power_kw")
+        pts = _csv_points(
+            spec.file,
+            spec.power_col,
+            spec.sfoc_col,
+            spec.power_scale_to_kw,
+            spec.unit,
+            provenance,
+            "sfoc_csv_power_kw",
+        )
         axis = "power_kw"
     else:  # pragma: no cover - guarded by the discriminated union
         raise TypeError(type(spec))
     return SfocCurve(
-        tuple(p[0] for p in pts), tuple(p[1] for p in pts), axis,
-        spec.extrapolate_below_min, spec.extrapolate_above_max,
+        tuple(p[0] for p in pts),
+        tuple(p[1] for p in pts),
+        axis,
+        spec.extrapolate_below_min,
+        spec.extrapolate_above_max,
     )

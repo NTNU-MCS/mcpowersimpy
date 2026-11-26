@@ -78,8 +78,13 @@ def test_built_network_balances() -> None:
 
 @pytest.mark.parametrize(
     ("path", "key"),
-    [((), "extra_top"), (("runtime",), "dt"), (("buses", 0), "nominal_v"),
-     (("units", 0), "category"), (("meta",), "author")],
+    [
+        ((), "extra_top"),
+        (("runtime",), "dt"),
+        (("buses", 0), "nominal_v"),
+        (("units", 0), "category"),
+        (("meta",), "author"),
+    ],
 )
 def test_unknown_keys_are_rejected(path: tuple, key: str) -> None:
     doc = base_doc()
@@ -246,8 +251,10 @@ def test_timeline_events_parse_and_cross_check() -> None:
         ({"at_s": 1.0, "action": "mode", "unit": "load", "mode": "Vdc"}, "does not support"),
         ({"at_s": 1.0, "action": "tie", "tie": "Q", "closed": True}, "unknown tie 'Q'"),
         ({"at_s": 99.0, "action": "tie", "tie": "T", "closed": True}, "after the end"),
-        ({"at_s": 1.0, "action": "reference", "unit": "conv", "p_w": 0.0, "q_var": 2.0},
-         "reactive reference"),
+        (
+            {"at_s": 1.0, "action": "reference", "unit": "conv", "p_w": 0.0, "q_var": 2.0},
+            "reactive reference",
+        ),
         ({"at_s": 1.0, "action": "explode", "unit": "conv"}, "action"),
         ({"at_s": -1.0, "action": "tie", "tie": "T", "closed": True}, "greater than or equal"),
         ({"at_s": 1.0, "action": "lifecycle", "unit": "load", "command": "BOOM"}, "command"),
@@ -260,8 +267,11 @@ def test_timeline_events_parse_and_cross_check() -> None:
 
 def test_supervisor_references() -> None:
     doc = base_doc()
-    doc["supervisor"] = {"type": "RuleBasedPmsEems", "units": {"dab": "conv"},
-                         "bus_roles": {"lvdc": "LV"}}
+    doc["supervisor"] = {
+        "type": "RuleBasedPmsEems",
+        "units": {"dab": "conv"},
+        "bus_roles": {"lvdc": "LV"},
+    }
     assert validate(doc).supervisor.every_n_steps == 1
     doc["supervisor"]["units"]["battery"] = "nope"
     doc["supervisor"]["bus_roles"]["lvac"] = "NOPE"

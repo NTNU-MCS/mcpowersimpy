@@ -40,9 +40,15 @@ def test_type_category_and_package(type_name: str) -> None:
 
 @pytest.mark.parametrize(
     "module",
-    ["mcpowersimpy.plant_modules", "mcpowersimpy.legacy", "mcpowersimpy.registry",
-     "mcpowersimpy.core.runtime", "mcpowersimpy.core.dispatch",
-     "mcpowersimpy.core.voltage_ownership", "mcpowersimpy.config.loader"],
+    [
+        "mcpowersimpy.plant_modules",
+        "mcpowersimpy.legacy",
+        "mcpowersimpy.registry",
+        "mcpowersimpy.core.runtime",
+        "mcpowersimpy.core.dispatch",
+        "mcpowersimpy.core.voltage_ownership",
+        "mcpowersimpy.config.loader",
+    ],
 )
 def test_removed_modules_are_gone(module: str) -> None:
     with pytest.raises(ModuleNotFoundError):

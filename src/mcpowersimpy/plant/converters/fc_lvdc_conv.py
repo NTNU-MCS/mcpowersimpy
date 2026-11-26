@@ -85,7 +85,13 @@ class FcLvdcConv(EtaTwoPortBase):
     in_port = "dc_in"
     out_port = "dc_out"
     extra_channels = (
-        "eta", "I_in_A", "I_out_A", "V_in_V", "V_out_V", "flag_i_limit", "flag_v_window_limit",
+        "eta",
+        "I_in_A",
+        "I_out_A",
+        "V_in_V",
+        "V_out_V",
+        "flag_i_limit",
+        "flag_v_window_limit",
     )
 
     def __init__(self, *args, **kwargs) -> None:

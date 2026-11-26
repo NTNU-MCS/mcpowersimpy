@@ -77,6 +77,7 @@ class PiecewiseLinearEfficiency(EfficiencyModel):
     Piecewise linear eta(load_pu) interpolation.
     points: tuple of (load_pu, eta)
     """
+
     points: Tuple[Tuple[float, float], ...]
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
@@ -96,6 +97,7 @@ class CurrentCsvSIEfficiency(EfficiencyModel):
     Efficiency curve eta(current_a), where current is given in SI units.
     Intended for supplier curves such as efficiency vs output current.
     """
+
     points: Tuple[Tuple[float, float], ...]
     extrapolate_below_min: bool = False
     extrapolate_above_max: bool = False
@@ -149,6 +151,7 @@ class PowerCsvSIEfficiency(EfficiencyModel):
     Efficiency curve eta(power), where power is given in SI units.
     By default the operating axis uses output_power_w supplied by the unit.
     """
+
     points_w: Tuple[Tuple[float, float], ...]
     extrapolate_below_min: bool = False
     extrapolate_above_max: bool = False
@@ -202,6 +205,7 @@ class QuadraticLossEfficiency(EfficiencyModel):
     The two-port applies the loss in both directions (P_B = -P_A + P_loss) and draws a0_w at zero
     transfer. ``eta`` (metrics and capability estimates) is P / (P + P_loss), 1 at P = 0.
     """
+
     a0_w: float = 0.0
     a1: float = 0.0
     a2_per_w: float = 0.0
@@ -235,6 +239,7 @@ class QuadraticLossEfficiency(EfficiencyModel):
 class QuadraticLossCurrentEfficiency(EfficiencyModel):
     """Loss model P_loss = a0_w + a1_w_per_a |I| + a2_w_per_a2 I^2 at the axis-port current I
     (D4.2 DC hub: c0 + c1 |i_b| + c2 i_b^2 at the battery-side current)."""
+
     a0_w: float = 0.0
     a1_w_per_a: float = 0.0
     a2_w_per_a2: float = 0.0
@@ -268,6 +273,7 @@ class QuadraticLossCurrentEfficiency(EfficiencyModel):
 class DirectionalEfficiency(EfficiencyModel):
     """Separate models for forward flow (input port to output port) and reverse flow, selected
     by ``op['forward']`` (default forward). Example: AFE rectifier (Q1) and inverter (Q3)."""
+
     forward: EfficiencyModel
     reverse: EfficiencyModel
 
@@ -285,8 +291,11 @@ class DirectionalEfficiency(EfficiencyModel):
         return self._pick(op).loss_w(p_axis_w, load_pu, **op)
 
     def meta(self) -> Dict[str, Any]:
-        return {"type": "directional", "forward": self.forward.meta(),
-                "reverse": self.reverse.meta()}
+        return {
+            "type": "directional",
+            "forward": self.forward.meta(),
+            "reverse": self.reverse.meta(),
+        }
 
 
 @dataclass(frozen=True)
@@ -294,6 +303,7 @@ class Table2DEfficiency(EfficiencyModel):
     """eta(P, V) on a full grid: power ``powers_w`` (axis-port power magnitude, W) and voltage
     ``voltages_v`` of port ``voltage_port`` (V); bilinear interpolation, end values held outside
     the grid. D4.2 inverter loss f_inv(p_lvac, V_lvdc)."""
+
     powers_w: Tuple[float, ...]
     voltages_v: Tuple[float, ...]
     etas: Tuple[Tuple[float, ...], ...]  # etas[j][i]: voltage j, power i
@@ -309,8 +319,12 @@ class Table2DEfficiency(EfficiencyModel):
         return _clip_eta(float(np.interp(v, np.asarray(self.voltages_v, dtype=float), rows)))
 
     def meta(self) -> Dict[str, Any]:
-        return {"type": "table_2d", "powers_w": list(self.powers_w),
-                "voltages_v": list(self.voltages_v), "voltage_port": self.voltage_port}
+        return {
+            "type": "table_2d",
+            "powers_w": list(self.powers_w),
+            "voltages_v": list(self.voltages_v),
+            "voltage_port": self.voltage_port,
+        }
 
 
 # -- quadratic loss fit -----------------------------------------------------------------------
@@ -320,6 +334,7 @@ class Table2DEfficiency(EfficiencyModel):
 class LossFit:
     """Result of ``fit_quadratic_loss``: P_loss = a0 + a1 x + a2 x^2 (x in W or A) and the
     absolute efficiency error of the fitted model at every supplied point."""
+
     a0: float
     a1: float
     a2: float
@@ -400,7 +415,10 @@ def fit_quadratic_loss(
     )
     return LossFit(a0, a1, a2, quantity, reference, errs)
 
-def build_efficiency_model(cfg: Dict[str, Any], base_dir: Path | None = None,provenance_list=None) -> EfficiencyModel:
+
+def build_efficiency_model(
+    cfg: Dict[str, Any], base_dir: Path | None = None, provenance_list=None
+) -> EfficiencyModel:
     """
     Supported examples:
       {"type": "constant", "eta": 0.98}
@@ -539,7 +557,9 @@ def load_table_2d(
     return Table2DEfficiency(tuple(powers), tuple(volts), etas, voltage_port)
 
 
-def load_pwl_csv(file_path: str, base_dir: Path, provenance_list, x_col: str = "load_pu", y_col: str = "eta") -> PiecewiseLinearEfficiency:
+def load_pwl_csv(
+    file_path: str, base_dir: Path, provenance_list, x_col: str = "load_pu", y_col: str = "eta"
+) -> PiecewiseLinearEfficiency:
     p = resolve_data_path(file_path, base_dir)
     register_provenance(provenance_list, p, kind="efficiency_curve")
 
@@ -558,8 +578,15 @@ def load_pwl_csv(file_path: str, base_dir: Path, provenance_list, x_col: str = "
     return PiecewiseLinearEfficiency(points=points)
 
 
-def load_current_csv_si(file_path: str, base_dir: Path, provenance_list, current_col: str = "current_a", eta_col: str = "eta", 
-                        extrapolate_below_min: bool = False, extrapolate_above_max: bool = False) -> CurrentCsvSIEfficiency:
+def load_current_csv_si(
+    file_path: str,
+    base_dir: Path,
+    provenance_list,
+    current_col: str = "current_a",
+    eta_col: str = "eta",
+    extrapolate_below_min: bool = False,
+    extrapolate_above_max: bool = False,
+) -> CurrentCsvSIEfficiency:
     p = resolve_data_path(file_path, base_dir)
     register_provenance(provenance_list, p, kind="efficiency_curve")
 
@@ -580,6 +607,7 @@ def load_current_csv_si(file_path: str, base_dir: Path, provenance_list, current
         extrapolate_below_min=extrapolate_below_min,
         extrapolate_above_max=extrapolate_above_max,
     )
+
 
 def load_power_csv_si(
     file_path: str,

@@ -26,39 +26,103 @@ def doc() -> dict:
             {"name": "LVAC", "kind": "AC", "v_base_v": 690.0, "s_base_va": 1e6, "f_base_hz": 50},
         ],
         "units": [
-            {"name": "genset", "type": "ACGeneratorSet", "bus": "GEN_AC", "mode": "Vf",
-             "params": {"p_max_pu": 1.2, "rs_pu": 0.01, "i_ac_max_a": 1400.0,
-                        "co2_kg_per_kg_fuel": 3.206,
-                        "sfoc": {"type": "load_pu_csv",
-                                 "file": f"{G}/genset/sfoc_curve_perkins_approx.csv",
-                                 "extrapolate_below_min": True}}},
-            {"name": "tr", "type": "AcTransformer",
-             "ports": {"primary": "GEN_AC", "secondary": "MVAC"},
-             "params": {"core_loss_w": 1395.0, "r_pu": 0.00786, "x_pu": 0.0593,
-                        "winding_temp_c": 120.0}},
-            {"name": "afe", "type": "AFEMvacMvdcConverter", "ports": {"ac": "MVAC", "dc": "MVDC"},
-             "mode": "Vdc", "params": {"efficiency": dict(POWER_CSV,
-                                                          file=f"{G}/afe/eff_vs_power.csv"),
-                                       "i_ac_max_a": 200.0}},
+            {
+                "name": "genset",
+                "type": "ACGeneratorSet",
+                "bus": "GEN_AC",
+                "mode": "Vf",
+                "params": {
+                    "p_max_pu": 1.2,
+                    "rs_pu": 0.01,
+                    "i_ac_max_a": 1400.0,
+                    "co2_kg_per_kg_fuel": 3.206,
+                    "sfoc": {
+                        "type": "load_pu_csv",
+                        "file": f"{G}/genset/sfoc_curve_perkins_approx.csv",
+                        "extrapolate_below_min": True,
+                    },
+                },
+            },
+            {
+                "name": "tr",
+                "type": "AcTransformer",
+                "ports": {"primary": "GEN_AC", "secondary": "MVAC"},
+                "params": {
+                    "core_loss_w": 1395.0,
+                    "r_pu": 0.00786,
+                    "x_pu": 0.0593,
+                    "winding_temp_c": 120.0,
+                },
+            },
+            {
+                "name": "afe",
+                "type": "AFEMvacMvdcConverter",
+                "ports": {"ac": "MVAC", "dc": "MVDC"},
+                "mode": "Vdc",
+                "params": {
+                    "efficiency": dict(POWER_CSV, file=f"{G}/afe/eff_vs_power.csv"),
+                    "i_ac_max_a": 200.0,
+                },
+            },
             {"name": "prop", "type": "ConstantPowerLoad", "bus": "MVDC", "params": {"p_w": 4e5}},
-            {"name": "dab", "type": "DABMvdcLvdcConverter", "ports": {"mv": "MVDC", "lv": "LVDC"},
-             "mode": "Vdc", "balance_priority": 1,
-             "params": {"p_max_pu": 0.2, "p_min_pu": -0.5, "k_l": 1.35, "delta_max_rad": 1.2,
-                        "efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv")}},
-            {"name": "ess_conv", "type": "DcDcConverter",
-             "ports": {"dc_in": "ESS_DC", "dc_out": "LVDC"}, "mode": "Vdc", "balance_priority": 2,
-             "params": {"efficiency": dict(POWER_CSV,
-                                           file=f"{G}/bess_converter/eff_vs_power_generic.csv")}},
-            {"name": "battery", "type": "BatteryPack", "bus": "ESS_DC", "mode": "Vdc",
-             "params": {"q_nom_ah": 1250.0, "soc_min": 0.2, "soc_max": 0.8, "p_max_pu": 0.6,
-                        "p_min_pu": -0.6,
-                        "ocv": {"type": "csv", "file": f"{G}/battery/ocv_linear.csv"}}},
+            {
+                "name": "dab",
+                "type": "DABMvdcLvdcConverter",
+                "ports": {"mv": "MVDC", "lv": "LVDC"},
+                "mode": "Vdc",
+                "balance_priority": 1,
+                "params": {
+                    "p_max_pu": 0.2,
+                    "p_min_pu": -0.5,
+                    "k_l": 1.35,
+                    "delta_max_rad": 1.2,
+                    "efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv"),
+                },
+            },
+            {
+                "name": "ess_conv",
+                "type": "DcDcConverter",
+                "ports": {"dc_in": "ESS_DC", "dc_out": "LVDC"},
+                "mode": "Vdc",
+                "balance_priority": 2,
+                "params": {
+                    "efficiency": dict(
+                        POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv"
+                    )
+                },
+            },
+            {
+                "name": "battery",
+                "type": "BatteryPack",
+                "bus": "ESS_DC",
+                "mode": "Vdc",
+                "params": {
+                    "q_nom_ah": 1250.0,
+                    "soc_min": 0.2,
+                    "soc_max": 0.8,
+                    "p_max_pu": 0.6,
+                    "p_min_pu": -0.6,
+                    "ocv": {"type": "csv", "file": f"{G}/battery/ocv_linear.csv"},
+                },
+            },
             {"name": "aux", "type": "ConstantPowerLoad", "bus": "LVDC", "params": {"p_w": 1e5}},
-            {"name": "inv", "type": "LvdcLvacInverter", "ports": {"dc": "LVDC", "ac": "LVAC"},
-             "mode": "Vf", "params": {"efficiency": dict(
-                 POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_generic.csv")}},
-            {"name": "hotel", "type": "TimeSeriesLoad", "bus": "LVAC",
-             "params": {"file": f"{G}/load_profiles/lvac_step_profile.csv", "p_scale": 0.5}},
+            {
+                "name": "inv",
+                "type": "LvdcLvacInverter",
+                "ports": {"dc": "LVDC", "ac": "LVAC"},
+                "mode": "Vf",
+                "params": {
+                    "efficiency": dict(
+                        POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_generic.csv"
+                    )
+                },
+            },
+            {
+                "name": "hotel",
+                "type": "TimeSeriesLoad",
+                "bus": "LVAC",
+                "params": {"file": f"{G}/load_profiles/lvac_step_profile.csv", "p_scale": 0.5},
+            },
         ],
     }
 

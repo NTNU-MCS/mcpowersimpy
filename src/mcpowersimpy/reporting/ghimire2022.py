@@ -49,10 +49,15 @@ class RationalModel:
 
 def load_models(path: Path) -> list[RationalModel]:
     with path.open(encoding="utf-8") as f:
-        return [RationalModel(r["component"], r["group"],
-                              (float(r["p2"]), float(r["p1"]), float(r["p0"])),
-                              (float(r["q2"]), float(r["q1"]), float(r["q0"])))
-                for r in csv.DictReader(f)]
+        return [
+            RationalModel(
+                r["component"],
+                r["group"],
+                (float(r["p2"]), float(r["p1"]), float(r["p0"])),
+                (float(r["q2"]), float(r["q1"]), float(r["q0"])),
+            )
+            for r in csv.DictReader(f)
+        ]
 
 
 @dataclass(frozen=True)
@@ -86,13 +91,26 @@ class BatteryEfficiencyModel:
     def eta_pct(self, soc_pct: float, c_rate: float) -> float:
         x, y = soc_pct, c_rate
         c = self.c
-        return (c[0] + c[1] * x + c[2] * y + c[3] * x * y + c[4] * y * y + c[5] * x * y * y
-                + c[6] * y**3)
+        return (
+            c[0]
+            + c[1] * x
+            + c[2] * y
+            + c[3] * x * y
+            + c[4] * y * y
+            + c[5] * x * y * y
+            + c[6] * y**3
+        )
 
 
 def load_battery_models(path: Path) -> dict[str, BatteryEfficiencyModel]:
     keys = ("c0", "c_soc", "c_crate", "c_soc_crate", "c_crate2", "c_soc_crate2", "c_crate3")
     with path.open(encoding="utf-8") as f:
-        return {r["mode"]: BatteryEfficiencyModel(r["mode"], tuple(float(r[k]) for k in keys),
-                                                  float(r["crate_min"]), float(r["crate_max"]))
-                for r in csv.DictReader(f)}
+        return {
+            r["mode"]: BatteryEfficiencyModel(
+                r["mode"],
+                tuple(float(r[k]) for k in keys),
+                float(r["crate_min"]),
+                float(r["crate_max"]),
+            )
+            for r in csv.DictReader(f)
+        }

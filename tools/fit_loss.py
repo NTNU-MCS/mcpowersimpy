@@ -40,8 +40,10 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render_markdown(fits, args.title, not args.pass_fail), encoding="utf-8")
     for f in fits:
-        print(f"{f.dataset.name}: quadratic {'pass' if f.fit.passes() else 'fail'}, "
-              f"record {f.model_of_record}, within target {'yes' if f.passes() else 'no'}")
+        print(
+            f"{f.dataset.name}: quadratic {'pass' if f.fit.passes() else 'fail'}, "
+            f"record {f.model_of_record}, within target {'yes' if f.passes() else 'no'}"
+        )
 
 
 if __name__ == "__main__":

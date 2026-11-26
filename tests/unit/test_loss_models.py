@@ -21,8 +21,7 @@ REG = default_registry()
 Q = {"type": "quadratic_loss", "a0_w": 500.0, "a1": 0.01, "a2_per_w": 1.0e-8}
 
 
-def unit(type_name: str, ports: dict[str, str], bus_map: dict | None = None, mode=None,
-         **params):
+def unit(type_name: str, ports: dict[str, str], bus_map: dict | None = None, mode=None, **params):
     b = bus_map if bus_map is not None else buses()
     kinds = {p: b[bus].kind for p, bus in ports.items()}
     return REG.get(type_name).cls("u", ports, mode=mode, params=params, port_kinds=kinds)
@@ -55,10 +54,18 @@ def test_quadratic_loss_both_directions_and_standby() -> None:
 
 def test_dc_hub_d42_discharge_and_charge_cases() -> None:
     """D4.2 Sec. 4.3.1 with p_loss = c0 + c1 |i_b| + c2 i_b^2 at the battery-side current."""
-    hub = unit("DcDcConverter", {"dc_in": "ESS", "dc_out": "DC1"}, hub_buses(),
-               efficiency={"type": "quadratic_loss_current", "a0_w": 1000.0, "a1_w_per_a": 2.0,
-                           "a2_w_per_a2": 0.01},
-               efficiency_axis={"port": "dc_in", "quantity": "current"})
+    hub = unit(
+        "DcDcConverter",
+        {"dc_in": "ESS", "dc_out": "DC1"},
+        hub_buses(),
+        efficiency={
+            "type": "quadratic_loss_current",
+            "a0_w": 1000.0,
+            "a1_w_per_a": 2.0,
+            "a2_w_per_a2": 0.01,
+        },
+        efficiency_axis={"port": "dc_in", "quantity": "current"},
+    )
     c = ctx(bus_map=hub_buses())
     # Discharge i_b = 400 A at 750 V: p_in = 300 kW, loss = 1000 + 800 + 1600 = 3400 W.
     f = hub.transfer(c, "dc_in", PortFlow(300_000.0))
@@ -74,20 +81,32 @@ def test_dc_hub_d42_discharge_and_charge_cases() -> None:
 
 def test_axis_quantity_must_match_the_curve() -> None:
     with pytest.raises(ValueError, match="current axis"):
-        unit("DcDcConverter", {"dc_in": "DC2", "dc_out": "DC1"},
-             efficiency={"type": "quadratic_loss_current", "a0_w": 1.0})
+        unit(
+            "DcDcConverter",
+            {"dc_in": "DC2", "dc_out": "DC1"},
+            efficiency={"type": "quadratic_loss_current", "a0_w": 1.0},
+        )
     with pytest.raises(ValueError, match="same axis quantity"):
-        unit("DcDcConverter", {"dc_in": "DC2", "dc_out": "DC1"},
-             efficiency={"type": "directional", "forward": Q,
-                         "reverse": {"type": "quadratic_loss_current"}})
+        unit(
+            "DcDcConverter",
+            {"dc_in": "DC2", "dc_out": "DC1"},
+            efficiency={
+                "type": "directional",
+                "forward": Q,
+                "reverse": {"type": "quadratic_loss_current"},
+            },
+        )
 
 
 # -- directional efficiency and the AFE -------------------------------------------------------
 
 
 AFE_PORTS = {"ac": "AC2", "dc": "DC2"}
-DIR = {"type": "directional", "forward": {"type": "constant", "eta": 0.98},
-       "reverse": {"type": "constant", "eta": 0.96}}
+DIR = {
+    "type": "directional",
+    "forward": {"type": "constant", "eta": 0.98},
+    "reverse": {"type": "constant", "eta": 0.96},
+}
 
 
 def test_afe_directional_q1_and_q3() -> None:
@@ -117,8 +136,7 @@ def test_afe_loss_referred_to_the_ac_side() -> None:
 
 def test_afe_reverse_current_cap() -> None:
     # S_max = sqrt(3) * 3300 V * 50 A; Q = 0; DC input = S_max / 0.96 (reverse curve).
-    afe = unit("AFEMvacMvdcConverter", AFE_PORTS, efficiency=DIR, p_min_pu=-1.0,
-               i_ac_max_a=50.0)
+    afe = unit("AFEMvacMvdcConverter", AFE_PORTS, efficiency=DIR, p_min_pu=-1.0, i_ac_max_a=50.0)
     s_max = math.sqrt(3.0) * 3300.0 * 50.0
     assert afe.reverse_cap_pu(ctx()) == pytest.approx(s_max / 0.96 / 1e6, rel=1e-8)
     assert afe.capability(ctx())["dc"].p_max_w == pytest.approx(s_max / 0.96, rel=1e-8)
@@ -126,8 +144,12 @@ def test_afe_reverse_current_cap() -> None:
 
 def test_afe_overload_budget_sequence() -> None:
     """150 % for 60 s per 600 s: 60 s at 1.5 pu, then limited to 1.0 pu, restored after 540 s."""
-    afe = unit("AFEMvacMvdcConverter", AFE_PORTS, efficiency={"type": "constant", "eta": 1.0},
-               overload={"factor": 1.5, "t_on_s": 60.0, "t_period_s": 600.0})
+    afe = unit(
+        "AFEMvacMvdcConverter",
+        AFE_PORTS,
+        efficiency={"type": "constant", "eta": 1.0},
+        overload={"factor": 1.5, "t_on_s": 60.0, "t_period_s": 600.0},
+    )
     for _ in range(60):
         c = ctx()
         cap = afe.capability(c)["dc"]
@@ -176,8 +198,9 @@ def test_dab_d42_loss_fit_both_directions() -> None:
 
 def test_dab_isop_module_current_limit() -> None:
     # 7 modules x 100 A on LV: 700 A * 800 V = 560 kW < phase-shift and static limits.
-    dab = unit("DABMvdcLvdcConverter", DAB_PORTS, n_modules=7, i_lv_module_max_a=100.0,
-               p_max_pu=2.0, **DAB)
+    dab = unit(
+        "DABMvdcLvdcConverter", DAB_PORTS, n_modules=7, i_lv_module_max_a=100.0, p_max_pu=2.0, **DAB
+    )
     assert dab.i_lv_max_a == pytest.approx(700.0)
     assert dab.forward_cap_pu(ctx()) == pytest.approx(0.56)
     assert dab.capability(ctx())["lv"].p_min_w == pytest.approx(-0.56e6)
@@ -194,8 +217,15 @@ def test_dab_phase_shift_lag() -> None:
 def test_dab_voltage_window_interlock() -> None:
     b = buses()
     b["DC1"].v_pu = 0.9  # below 0.9375 (750 V of 800 V)
-    dab = unit("DABMvdcLvdcConverter", DAB_PORTS, b, interlock_voltage_windows=True,
-               v_lv_min_pu=0.9375, v_lv_max_pu=1.0625, **DAB)
+    dab = unit(
+        "DABMvdcLvdcConverter",
+        DAB_PORTS,
+        b,
+        interlock_voltage_windows=True,
+        v_lv_min_pu=0.9375,
+        v_lv_max_pu=1.0625,
+        **DAB,
+    )
     cap = dab.capability(ctx(bus_map=b))["lv"]
     assert (cap.p_min_w, cap.p_max_w) == (0.0, 0.0)
 
@@ -206,8 +236,13 @@ INV_PORTS = {"dc": "DC1", "ac": "AC1"}
 
 
 def test_inverter_rectifier_direction_and_reverse_cap() -> None:
-    inv = unit("LvdcLvacInverter", INV_PORTS, p_min_pu=-0.5, i_dc_max_a=300.0,
-               efficiency={"type": "constant", "eta": 0.97})
+    inv = unit(
+        "LvdcLvacInverter",
+        INV_PORTS,
+        p_min_pu=-0.5,
+        i_dc_max_a=300.0,
+        efficiency={"type": "constant", "eta": 0.97},
+    )
     c = ctx()
     assert inv.transfer(c, "ac", PortFlow(3.0e5))["dc"].p_w == pytest.approx(-0.97 * 3.0e5)
     # DC output 300 A * 800 V = 240 kW needs 240e3 / 0.97 W at the AC port.
@@ -243,8 +278,16 @@ HUB = {"control_port": "dc_in", "efficiency": {"type": "constant", "eta": 0.98}}
 
 def test_dcdc_current_mode_slew_and_window_mapping() -> None:
     b = hub_buses()
-    hub = unit("DcDcConverter", {"dc_in": "ESS", "dc_out": "DC1"}, b, mode="I",
-               i_set_a=400.0, di_max_a_per_s=100.0, i_max_a=1000.0, **HUB)
+    hub = unit(
+        "DcDcConverter",
+        {"dc_in": "ESS", "dc_out": "DC1"},
+        b,
+        mode="I",
+        i_set_a=400.0,
+        di_max_a_per_s=100.0,
+        i_max_a=1000.0,
+        **HUB,
+    )
     c = ctx(bus_map=b)
     assert hub.ref_port() == "dc_in"
     assert hub.reference(c).p_w == pytest.approx(400.0 * 750.0)
@@ -262,8 +305,9 @@ def test_dcdc_current_mode_slew_and_window_mapping() -> None:
 
 def test_dcdc_current_limit_flag_and_lag() -> None:
     b = hub_buses()
-    hub = unit("DcDcConverter", {"dc_in": "ESS", "dc_out": "DC1"}, b, i_max_a=200.0,
-               tau_i_s=2.0, **HUB)
+    hub = unit(
+        "DcDcConverter", {"dc_in": "ESS", "dc_out": "DC1"}, b, i_max_a=200.0, tau_i_s=2.0, **HUB
+    )
     c = ctx(bus_map=b)
     hub.set_reference(300.0 * 750.0)  # CP at the battery side: i_b* = p_b* / v_b = 300 A
     assert hub.reference(c).p_w == pytest.approx(300.0 * 750.0 * (1.0 - math.exp(-0.5)))
@@ -278,8 +322,13 @@ def test_dcdc_current_limit_flag_and_lag() -> None:
 
 def test_fc_converter_option_a_loss_and_limits() -> None:
     q = {"type": "quadratic_loss", "a0_w": 300.0, "a1": 0.01, "a2_per_w": 5.0e-8}
-    conv = unit("FcLvdcConv", {"dc_in": "DC2", "dc_out": "DC1"}, efficiency=q,
-                i_max_a=200.0, i_fc_max_a=40.0)
+    conv = unit(
+        "FcLvdcConv",
+        {"dc_in": "DC2", "dc_out": "DC1"},
+        efficiency=q,
+        i_max_a=200.0,
+        i_fc_max_a=40.0,
+    )
     c = ctx()
     # p_out = 100 kW: d0 + d1 p + d2 p^2 = 300 + 1000 + 500 = 1800 W.
     assert conv.transfer(c, "dc_out", PortFlow(-1.0e5))["dc_in"].p_w == pytest.approx(101_800.0)
@@ -362,25 +411,55 @@ def test_overload_budget() -> None:
 
 CONFIGS = [
     ("DcDcConverter", {"dc_in": "DC2", "dc_out": "DC1"}, "dc_out", {"efficiency": Q}),
-    ("DcDcConverter", {"dc_in": "ESS", "dc_out": "DC1"}, "dc_in",
-     {"efficiency": {"type": "quadratic_loss_current", "a0_w": 800.0, "a1_w_per_a": 1.0,
-                     "a2_w_per_a2": 0.01},
-      "efficiency_axis": {"port": "dc_in", "quantity": "current"}, "control_port": "dc_in",
-      "i_max_a": 900.0}),
-    ("AFEMvacMvdcConverter", AFE_PORTS, "dc",
-     {"efficiency": {"type": "directional", "forward": Q,
-                     "reverse": dict(Q, a0_w=900.0)},
-      "efficiency_axis": {"port": "ac"}, "p_min_pu": -0.8}),
+    (
+        "DcDcConverter",
+        {"dc_in": "ESS", "dc_out": "DC1"},
+        "dc_in",
+        {
+            "efficiency": {
+                "type": "quadratic_loss_current",
+                "a0_w": 800.0,
+                "a1_w_per_a": 1.0,
+                "a2_w_per_a2": 0.01,
+            },
+            "efficiency_axis": {"port": "dc_in", "quantity": "current"},
+            "control_port": "dc_in",
+            "i_max_a": 900.0,
+        },
+    ),
+    (
+        "AFEMvacMvdcConverter",
+        AFE_PORTS,
+        "dc",
+        {
+            "efficiency": {"type": "directional", "forward": Q, "reverse": dict(Q, a0_w=900.0)},
+            "efficiency_axis": {"port": "ac"},
+            "p_min_pu": -0.8,
+        },
+    ),
     ("DABMvdcLvdcConverter", DAB_PORTS, "lv", dict(DAB, efficiency=Q)),
-    ("LvdcLvacInverter", INV_PORTS, "ac",
-     {"efficiency": {"type": "directional", "forward": {"type": "constant", "eta": 0.97},
-                     "reverse": {"type": "constant", "eta": 0.95}}, "p_min_pu": -0.6}),
+    (
+        "LvdcLvacInverter",
+        INV_PORTS,
+        "ac",
+        {
+            "efficiency": {
+                "type": "directional",
+                "forward": {"type": "constant", "eta": 0.97},
+                "reverse": {"type": "constant", "eta": 0.95},
+            },
+            "p_min_pu": -0.6,
+        },
+    ),
     ("FcLvdcConv", {"dc_in": "DC2", "dc_out": "DC1"}, "dc_out", {"efficiency": Q}),
 ]
 
 
-@pytest.mark.parametrize(("type_name", "ports", "drive", "params"), CONFIGS,
-                         ids=[f"{c[0]}-{i}" for i, c in enumerate(CONFIGS)])
+@pytest.mark.parametrize(
+    ("type_name", "ports", "drive", "params"),
+    CONFIGS,
+    ids=[f"{c[0]}-{i}" for i, c in enumerate(CONFIGS)],
+)
 def test_new_configurations_keep_the_contract(type_name, ports, drive, params) -> None:
     b = hub_buses()
     c = ctx(bus_map=b)

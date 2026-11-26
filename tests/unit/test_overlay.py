@@ -30,8 +30,13 @@ BASE: dict[str, Any] = {
     ],
     "ties": [{"name": "T", "bus_a": "B1", "bus_b": "B2", "closed": False}],
     "units": [
-        {"name": "s1", "type": "IdealSource", "bus": "B1", "mode": "Vdc",
-         "params": {"p_max_w": 200e3}},
+        {
+            "name": "s1",
+            "type": "IdealSource",
+            "bus": "B1",
+            "mode": "Vdc",
+            "params": {"p_max_w": 200e3},
+        },
         {"name": "s2", "type": "IdealSource", "bus": "B2", "mode": "Vdc"},
         {"name": "l1", "type": "IdealLoad", "bus": "B1", "params": {"p_w": 50e3}},
         {"name": "l2", "type": "IdealLoad", "bus": "B2", "params": {"p_w": 30e3}},
@@ -51,12 +56,15 @@ def names(doc: dict[str, Any], key: str) -> list[str]:
 
 def test_deep_merge_of_params_and_mappings(tmp_path: Path) -> None:
     write(tmp_path / "base.yaml", BASE)
-    over = write(tmp_path / "over.yaml", {
-        "extends": "base.yaml",
-        "meta": {"name": "over"},
-        "runtime": {"steps": 20},
-        "units": [{"name": "l1", "params": {"p_w": 70e3}}],
-    })
+    over = write(
+        tmp_path / "over.yaml",
+        {
+            "extends": "base.yaml",
+            "meta": {"name": "over"},
+            "runtime": {"steps": 20},
+            "units": [{"name": "l1", "params": {"p_w": 70e3}}],
+        },
+    )
     doc = load_document(over)
     assert doc["meta"] == {"name": "over", "description": "two buses with a tie"}
     assert doc["runtime"] == {"dt_s": 1.0, "steps": 20}
@@ -67,17 +75,20 @@ def test_deep_merge_of_params_and_mappings(tmp_path: Path) -> None:
 
 def test_add_and_remove_units_buses_and_ties(tmp_path: Path) -> None:
     write(tmp_path / "base.yaml", BASE)
-    over = write(tmp_path / "single_bus.yaml", {
-        "extends": "base.yaml",
-        "buses": [{"name": "B2", "remove": True}],
-        "ties": [{"name": "T", "remove": True}],
-        "units": [
-            {"name": "s2", "remove": True},
-            {"name": "l2", "remove": True},
-            {"name": "l3", "type": "IdealLoad", "bus": "B1", "params": {"p_w": 10e3}},
-        ],
-        "timeline": [],
-    })
+    over = write(
+        tmp_path / "single_bus.yaml",
+        {
+            "extends": "base.yaml",
+            "buses": [{"name": "B2", "remove": True}],
+            "ties": [{"name": "T", "remove": True}],
+            "units": [
+                {"name": "s2", "remove": True},
+                {"name": "l2", "remove": True},
+                {"name": "l3", "type": "IdealLoad", "bus": "B1", "params": {"p_w": 10e3}},
+            ],
+            "timeline": [],
+        },
+    )
     doc = load_document(over)
     assert names(doc, "buses") == ["B1"]
     assert doc["ties"] == []
@@ -90,28 +101,49 @@ def test_add_and_remove_units_buses_and_ties(tmp_path: Path) -> None:
 
 def test_type_change_replaces_the_item(tmp_path: Path) -> None:
     write(tmp_path / "base.yaml", BASE)
-    over = write(tmp_path / "over.yaml", {
-        "extends": "base.yaml",
-        "units": [{"name": "l1", "type": "IdealSource", "bus": "B1", "mode": "P",
-                   "params": {"p_w": 5e3}}],
-    })
+    over = write(
+        tmp_path / "over.yaml",
+        {
+            "extends": "base.yaml",
+            "units": [
+                {
+                    "name": "l1",
+                    "type": "IdealSource",
+                    "bus": "B1",
+                    "mode": "P",
+                    "params": {"p_w": 5e3},
+                }
+            ],
+        },
+    )
     l1 = next(u for u in load_document(over)["units"] if u["name"] == "l1")
-    assert l1 == {"name": "l1", "type": "IdealSource", "bus": "B1", "mode": "P",
-                  "params": {"p_w": 5e3}}
+    assert l1 == {
+        "name": "l1",
+        "type": "IdealSource",
+        "bus": "B1",
+        "mode": "P",
+        "params": {"p_w": 5e3},
+    }
 
 
 def test_three_level_chain_with_relative_paths(tmp_path: Path) -> None:
     (tmp_path / "base").mkdir()
     (tmp_path / "cases").mkdir()
     write(tmp_path / "base" / "base.yaml", BASE)
-    write(tmp_path / "cases" / "mid.yaml", {
-        "extends": "../base/base.yaml",
-        "units": [{"name": "l2", "remove": True}],
-    })
-    top = write(tmp_path / "cases" / "top.yaml", {
-        "extends": "mid.yaml",
-        "units": [{"name": "l2", "type": "IdealLoad", "bus": "B2", "params": {"p_w": 1e3}}],
-    })
+    write(
+        tmp_path / "cases" / "mid.yaml",
+        {
+            "extends": "../base/base.yaml",
+            "units": [{"name": "l2", "remove": True}],
+        },
+    )
+    top = write(
+        tmp_path / "cases" / "top.yaml",
+        {
+            "extends": "mid.yaml",
+            "units": [{"name": "l2", "type": "IdealLoad", "bus": "B2", "params": {"p_w": 1e3}}],
+        },
+    )
     doc = load_document(top)
     assert names(doc, "units") == ["s1", "s2", "l1", "l2"]
     assert doc["units"][3]["params"] == {"p_w": 1e3}
@@ -124,10 +156,14 @@ def test_three_level_chain_with_relative_paths(tmp_path: Path) -> None:
         ({"buses": [{"name": "B9", "remove": True}]}, "removes unknown bus 'B9'"),
         ({"units": [{"name": "l1", "remove": True, "params": {}}]}, "takes no other keys"),
         ({"units": [{"name": "l1", "remove": False}]}, "remove must be true"),
-        ({"units": [{"name": "l1", "remove": True}, {"name": "l1", "remove": True}]},
-         "removes unknown unit 'l1'"),
-        ({"units": [{"name": "l1", "remove": True}, {"name": "l1", "type": "IdealLoad"}]},
-         "removed and redefined"),
+        (
+            {"units": [{"name": "l1", "remove": True}, {"name": "l1", "remove": True}]},
+            "removes unknown unit 'l1'",
+        ),
+        (
+            {"units": [{"name": "l1", "remove": True}, {"name": "l1", "type": "IdealLoad"}]},
+            "removed and redefined",
+        ),
         ({"units": [{"type": "IdealLoad"}]}, "without name"),
         ({"units": {"name": "l1"}}, "must be a list"),
     ],
@@ -159,6 +195,7 @@ def test_base_document_is_not_mutated() -> None:
     import copy
 
     before = copy.deepcopy(BASE)
-    merge_documents(BASE, {"units": [{"name": "l1", "params": {"p_w": 1.0}},
-                                     {"name": "s2", "remove": True}]})
+    merge_documents(
+        BASE, {"units": [{"name": "l1", "params": {"p_w": 1.0}}, {"name": "s2", "remove": True}]}
+    )
     assert BASE == before

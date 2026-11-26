@@ -174,16 +174,35 @@ class BatteryPackParams(_Strict):
             raise ValueError("soc_min must be below soc_max")
         if self.v_min_v > self.v_max_v:
             raise ValueError("v_min_v exceeds v_max_v")
-        if (self.v_term_min_v is not None and self.v_term_max_v is not None
-                and self.v_term_min_v >= self.v_term_max_v):
+        if (
+            self.v_term_min_v is not None
+            and self.v_term_max_v is not None
+            and self.v_term_min_v >= self.v_term_max_v
+        ):
             raise ValueError("v_term_min_v must be below v_term_max_v")
         return self
 
 
 BASE_CHANNELS = (
-    "soc", "soh", "V_ocv_V", "v_ocv_pu", "V_b_V", "v_b_pu", "I_b_A", "vp_V", "P_r0_W", "P_rp_W",
-    "P_ocv_W", "P_cap_W", "c_rate", "I_dis_max_A", "I_chg_max_A", "flag_current_limit",
-    "flag_ramp_limit", "flag_soc_limit", "flag_v_window_limit",
+    "soc",
+    "soh",
+    "V_ocv_V",
+    "v_ocv_pu",
+    "V_b_V",
+    "v_b_pu",
+    "I_b_A",
+    "vp_V",
+    "P_r0_W",
+    "P_rp_W",
+    "P_ocv_W",
+    "P_cap_W",
+    "c_rate",
+    "I_dis_max_A",
+    "I_chg_max_A",
+    "flag_current_limit",
+    "flag_ramp_limit",
+    "flag_soc_limit",
+    "flag_v_window_limit",
 )
 
 
@@ -279,8 +298,10 @@ class BatteryPack(PlantUnit):
         rho_dis, rho_chg = self.c_rate_limits()
         v_dis, v_chg = self.voltage_window_limits()
         f = self.derating()
-        return (f * min(c.i_discharge_max_a, rho_dis * c.q_nom_ah, v_dis),
-                f * min(c.i_charge_max_a, rho_chg * c.q_nom_ah, v_chg))
+        return (
+            f * min(c.i_discharge_max_a, rho_dis * c.q_nom_ah, v_dis),
+            f * min(c.i_charge_max_a, rho_chg * c.q_nom_ah, v_chg),
+        )
 
     def power_range_w(self, ctx: StepContext) -> tuple[float, float]:
         """Battery power range p_b from the power, SoC and current limits, without the current
@@ -340,12 +361,12 @@ class BatteryPack(PlantUnit):
     def wang_b(m: SohWang2011, c_rate: float, t_c: float) -> float:
         pts = sorted(m.a_points)
         a = float(np.interp(c_rate, [p[0] for p in pts], [p[1] for p in pts]))
-        return a * math.exp((-m.ea_j_per_mol + m.b_j_per_mol * c_rate)
-                            / (R_GAS * (t_c + T_ZERO_C)))
+        return a * math.exp((-m.ea_j_per_mol + m.b_j_per_mol * c_rate) / (R_GAS * (t_c + T_ZERO_C)))
 
     @staticmethod
-    def soh_step(h: float, c_rate: float, t_c: float, m: SohWang2011, dt_s: float
-                 ) -> tuple[float, float]:
+    def soh_step(
+        h: float, c_rate: float, t_c: float, m: SohWang2011, dt_s: float
+    ) -> tuple[float, float]:
         """(h, dAh): one discharge step of the life law in equivalent-throughput form."""
         if c_rate <= 0.0:
             return h, 0.0
@@ -369,11 +390,13 @@ class BatteryPack(PlantUnit):
         v_b = ocv - c.r0_ohm * i - vp0
         v_dis, v_chg = self.voltage_window_limits()
         rho_dis, rho_chg = self.c_rate_limits()
-        soc_gate = ((p_b >= 0.0 and self.soc <= c.soc_min + 1e-6)
-                    or (p_b <= 0.0 and self.soc >= c.soc_max - 1e-6))
+        soc_gate = (p_b >= 0.0 and self.soc <= c.soc_min + 1e-6) or (
+            p_b <= 0.0 and self.soc >= c.soc_max - 1e-6
+        )
         env_bind = c.c_rate_envelope is not None and (
             (i > 0.0 and i >= rho_dis * c.q_nom_ah - tol)
-            or (i < 0.0 and -i >= rho_chg * c.q_nom_ah - tol))
+            or (i < 0.0 and -i >= rho_chg * c.q_nom_ah - tol)
+        )
         p_loss = c.r0_ohm * i * i + vp0 * vp0 / c.rp_ohm
         extra = {
             "V_ocv_V": ocv,
@@ -388,12 +411,14 @@ class BatteryPack(PlantUnit):
             "c_rate": i / c.q_nom_ah,
             "I_dis_max_A": i_dis,
             "I_chg_max_A": i_chg,
-            "flag_current_limit": float((p_b > 0.0 and i >= i_dis - tol)
-                                        or (p_b < 0.0 and i <= -i_chg + tol)),
+            "flag_current_limit": float(
+                (p_b > 0.0 and i >= i_dis - tol) or (p_b < 0.0 and i <= -i_chg + tol)
+            ),
             "flag_ramp_limit": float(abs(i - self.i_prev) >= d - tol and d < 1.0e8),
             "flag_soc_limit": float(soc_gate or env_bind),
-            "flag_v_window_limit": float((i > 0.0 and i >= v_dis - tol)
-                                         or (i < 0.0 and -i >= v_chg - tol)),
+            "flag_v_window_limit": float(
+                (i > 0.0 and i >= v_dis - tol) or (i < 0.0 and -i >= v_chg - tol)
+            ),
         }
         if c.c_rate_envelope is not None:
             extra.update({"r_dis_max": rho_dis, "r_chg_max": rho_chg})

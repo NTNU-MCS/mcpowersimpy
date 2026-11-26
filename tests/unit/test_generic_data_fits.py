@@ -22,7 +22,8 @@ FITS = {d.name: fit_dataset(d, ROOT) for d in generic_datasets()}
 
 def converter(eff: dict):
     return REG.get("DcDcConverter").cls(
-        "c", {"dc_in": "DC2", "dc_out": "DC1"}, params={"efficiency": eff, "p_max_pu": 10.0})
+        "c", {"dc_in": "DC2", "dc_out": "DC1"}, params={"efficiency": eff, "p_max_pu": 10.0}
+    )
 
 
 @pytest.mark.parametrize("name", sorted(FITS))
@@ -32,8 +33,7 @@ def test_model_of_record_meets_the_target_through_a_unit(name: str) -> None:
     if f.model_of_record == "quadratic":
         eff = {"type": "quadratic_loss", "a0_w": f.fit.a0, "a1": f.fit.a1, "a2_per_w": f.fit.a2}
     else:  # table: the (filtered) points as a pwl curve in pu of the 1 MVA bus base
-        eff = {"type": "pwl_1d", "points": [[x / 1e6, e] for x, e in zip(f.x, f.eta,
-                                                                       strict=True)]}
+        eff = {"type": "pwl_1d", "points": [[x / 1e6, e] for x, e in zip(f.x, f.eta, strict=True)]}
     unit = converter(eff)
     for x, e in zip(f.x, f.eta, strict=True):
         if x <= 0.0:

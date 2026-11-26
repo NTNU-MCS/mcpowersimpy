@@ -93,8 +93,14 @@ class Table2DEff(_Eff):
 
 
 SingleEfficiencySpec = Annotated[
-    ConstantEff | PwlEff | PwlCsvEff | CurrentCsvEff | PowerCsvEff | QuadraticLossEff
-    | QuadraticLossCurrentEff | Table2DEff,
+    ConstantEff
+    | PwlEff
+    | PwlCsvEff
+    | CurrentCsvEff
+    | PowerCsvEff
+    | QuadraticLossEff
+    | QuadraticLossCurrentEff
+    | Table2DEff,
     Field(discriminator="type"),
 ]
 
@@ -127,8 +133,15 @@ class DirectionalEff(_Eff):
 
 
 EfficiencySpec = Annotated[
-    ConstantEff | PwlEff | PwlCsvEff | CurrentCsvEff | PowerCsvEff | QuadraticLossEff
-    | QuadraticLossCurrentEff | Table2DEff | DirectionalEff,
+    ConstantEff
+    | PwlEff
+    | PwlCsvEff
+    | CurrentCsvEff
+    | PowerCsvEff
+    | QuadraticLossEff
+    | QuadraticLossCurrentEff
+    | Table2DEff
+    | DirectionalEff,
     Field(discriminator="type"),
 ]
 
@@ -157,6 +170,7 @@ def voltage_ports(spec: object) -> set[str]:
     if kind == "table_2d":
         return {spec.voltage_port}  # type: ignore[attr-defined]
     return set()
+
 
 # v0.1 aliases accepted by core.efficiency.build_efficiency_model, mapped to canonical names
 # (used by the v0.1 migration).

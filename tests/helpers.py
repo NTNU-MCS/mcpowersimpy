@@ -67,8 +67,10 @@ def run_clean_problems(
     if kpis.get("nonconverged_steps", 0):
         problems.append(f"solver not converged in {kpis['nonconverged_steps']} steps")
     if kpis.get("loss_problem_steps", 0):
-        problems.append(f"unit flow problems in {kpis['loss_problem_steps']} steps: "
-                        f"{kpis.get('loss_problems', [])[:3]}")
+        problems.append(
+            f"unit flow problems in {kpis['loss_problem_steps']} steps: "
+            f"{kpis.get('loss_problems', [])[:3]}"
+        )
     return problems
 
 

@@ -34,12 +34,21 @@ def golden_key(cls_name, bus, params, setpoint, dt, t, in_bus, out_bus) -> str:
             return Path(v).name
         return v
 
-    return json.dumps([cls_name, bus, norm(params), setpoint, dt, t, in_bus, out_bus],
-                      sort_keys=True)
+    return json.dumps(
+        [cls_name, bus, norm(params), setpoint, dt, t, in_bus, out_bus], sort_keys=True
+    )
 
 
-def v01_step(cls_name: str, bus: str, params: dict, setpoint: float, dt: float = 1.0,
-             t: float = 1.0, in_bus: str | None = None, out_bus: str | None = None):
+def v01_step(
+    cls_name: str,
+    bus: str,
+    params: dict,
+    setpoint: float,
+    dt: float = 1.0,
+    t: float = 1.0,
+    in_bus: str | None = None,
+    out_bus: str | None = None,
+):
     """Bus injections (W, positive into the bus) and metrics of the v0.1 class (stored)."""
     case = REFERENCE[golden_key(cls_name, bus, params, setpoint, dt, t, in_bus, out_bus)]
     return case["injections_w"], case["metrics"], None
@@ -61,8 +70,13 @@ def test_constant_power_load(fc_dir: Path) -> None:
 @pytest.mark.parametrize("interp", ["previous", "linear"])
 @pytest.mark.parametrize("t", [0.0, 1.5, 3.0, 4.2, 100.0])
 def test_time_series_load(interp: str, t: float, fc_dir: Path) -> None:
-    params = {"file": f"{G}/load_profiles/dewatra_prop_hotel_profile_6h.csv", "p_col": "p_prop_w",
-              "interpolation": interp, "t_offset_s": 0.5, "p_scale": 1.1}
+    params = {
+        "file": f"{G}/load_profiles/dewatra_prop_hotel_profile_6h.csv",
+        "p_col": "p_prop_w",
+        "interpolation": interp,
+        "t_offset_s": 0.5,
+        "p_scale": 1.1,
+    }
     inj, _, _ = v01_step("TimeSeriesLoad", "AC1", params, 0.0, t=t)
     v1 = make("TimeSeriesLoad", fc_dir, **params)
     assert v1.reference(ctx(t_s=t)).p_w == pytest.approx(-inj["AC1"], rel=REL)
@@ -90,12 +104,14 @@ BESS_EFF = dict(POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv")
 @pytest.mark.parametrize(
     ("v01_cls", "setpoint", "eff"),
     [
-        ("DCLinkConverter", 0.3,
-         {"type": "pwl_csv_1d", "file": f"{G}/efficiency/pwl_example.csv"}),
+        ("DCLinkConverter", 0.3, {"type": "pwl_csv_1d", "file": f"{G}/efficiency/pwl_example.csv"}),
         ("BidirDCLinkConverter", 0.3, BESS_EFF),
         ("BidirDCLinkConverter", -0.2, BESS_EFF),
-        ("BidirDCLinkConverter", 0.25, {"type": "quadratic_loss", "a0_w": 500.0, "a1": 0.01,
-                          "a2_per_w": 1e-8}),
+        (
+            "BidirDCLinkConverter",
+            0.25,
+            {"type": "quadratic_loss", "a0_w": 500.0, "a1": 0.01, "a2_per_w": 1e-8},
+        ),
     ],
 )
 def test_dcdc_converter(v01_cls, setpoint: float, eff: dict, fc_dir: Path) -> None:
@@ -108,10 +124,20 @@ def test_dcdc_converter(v01_cls, setpoint: float, eff: dict, fc_dir: Path) -> No
 
 def test_dcdc_current_axis_matches_v01_output_current(tmp_path: Path, fc_dir: Path) -> None:
     eff = {"type": "current_csv_si", "file": _current_csv(tmp_path)}
-    inj, _, _ = v01_step("BidirDCLinkConverter", "DC1", {"p_max_pu": 0.5, "efficiency": eff}, 0.3,
-                         in_bus="DC2", out_bus="DC1")
-    v1 = make("DcDcConverter", fc_dir, efficiency=eff,
-              efficiency_axis={"port": "dc_out", "quantity": "current"})
+    inj, _, _ = v01_step(
+        "BidirDCLinkConverter",
+        "DC1",
+        {"p_max_pu": 0.5, "efficiency": eff},
+        0.3,
+        in_bus="DC2",
+        out_bus="DC1",
+    )
+    v1 = make(
+        "DcDcConverter",
+        fc_dir,
+        efficiency=eff,
+        efficiency_axis={"port": "dc_out", "quantity": "current"},
+    )
     flows = v1.transfer(ctx(), "dc_out", PortFlow(-0.3e6))
     assert flows["dc_in"].p_w == pytest.approx(-inj["DC2"], rel=REL)
 
@@ -126,8 +152,12 @@ def test_fc_lvdc_conv_cp(fc_dir: Path) -> None:
 
 # -- SST converters --------------------------------------------------------------------------
 
-AFE = {"efficiency": dict(POWER_CSV, file=f"{G}/afe/eff_vs_power.csv"), "i_ac_max_a": 200.0,
-       "q_ref_pu": 0.05, "p_max_pu": 1.0}
+AFE = {
+    "efficiency": dict(POWER_CSV, file=f"{G}/afe/eff_vs_power.csv"),
+    "i_ac_max_a": 200.0,
+    "q_ref_pu": 0.05,
+    "p_max_pu": 1.0,
+}
 
 
 @pytest.mark.parametrize("setpoint", [0.6, 1.0])
@@ -145,19 +175,31 @@ def test_afe(setpoint: float, fc_dir: Path) -> None:
     assert flows["ac"].q_var == pytest.approx(m["q_in_var"], rel=REL)
 
 
-DAB = {"efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv"),
-       "p_min_pu": -0.5, "k_l": 1.35, "delta_max_rad": 1.2, "i_mv_max_a": 205.0,
-       "i_lv_max_a": 1300.0}
+DAB = {
+    "efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv"),
+    "p_min_pu": -0.5,
+    "k_l": 1.35,
+    "delta_max_rad": 1.2,
+    "i_mv_max_a": 205.0,
+    "i_lv_max_a": 1300.0,
+}
 
 
-@pytest.mark.parametrize(("setpoint", "extra"), [
-    (0.4, {}), (-0.3, {}), (0.9, {}), (0.6, {"ramp_delta_rad_per_s": 0.2}),
-    (0.5, {"ramp_p_pu_per_s": 0.1}),
-])
+@pytest.mark.parametrize(
+    ("setpoint", "extra"),
+    [
+        (0.4, {}),
+        (-0.3, {}),
+        (0.9, {}),
+        (0.6, {"ramp_delta_rad_per_s": 0.2}),
+        (0.5, {"ramp_p_pu_per_s": 0.1}),
+    ],
+)
 def test_dab(setpoint: float, extra: dict, fc_dir: Path) -> None:
     params = dict(DAB, **extra)
-    inj, m, _ = v01_step("DABMvdcLvdcConverter", "DC1", params, setpoint, in_bus="DC2",
-                         out_bus="DC1")
+    inj, m, _ = v01_step(
+        "DABMvdcLvdcConverter", "DC1", params, setpoint, in_bus="DC2", out_bus="DC1"
+    )
     v1 = make("DABMvdcLvdcConverter", fc_dir, **params)
     c = ctx()
     assert v1.forward_cap_pu(c) == pytest.approx(m["p_cap_forward_pu"], rel=REL)
@@ -169,8 +211,12 @@ def test_dab(setpoint: float, extra: dict, fc_dir: Path) -> None:
     assert v1.commit(c, flows, 1.0)["delta_rad"] == pytest.approx(m["delta_rad"], rel=1e-7)
 
 
-INV = {"efficiency": dict(POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_generic.csv"),
-       "i_ac_max_a": 837.0, "i_dc_max_a": 1300.0, "q_ref_pu": 0.1}
+INV = {
+    "efficiency": dict(POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_generic.csv"),
+    "i_ac_max_a": 837.0,
+    "i_dc_max_a": 1300.0,
+    "q_ref_pu": 0.1,
+}
 
 
 @pytest.mark.parametrize("setpoint", [0.5, 1.0])
@@ -186,10 +232,22 @@ def test_inverter(setpoint: float, fc_dir: Path) -> None:
     assert -flows["ac"].q_var == pytest.approx(m["q_ac_var"], rel=REL)
 
 
-TR_V01 = {"core_loss_w": 1395.0, "r_pu": 0.00786, "x_pu": 0.0593, "winding_temp_c": 120.0,
-          "i_in_max_a": 1330.0, "i_out_max_a": 176.0}
-TR_V1 = {"core_loss_w": 1395.0, "r_pu": 0.00786, "x_pu": 0.0593, "winding_temp_c": 120.0,
-         "i_primary_max_a": 1330.0, "i_secondary_max_a": 176.0}
+TR_V01 = {
+    "core_loss_w": 1395.0,
+    "r_pu": 0.00786,
+    "x_pu": 0.0593,
+    "winding_temp_c": 120.0,
+    "i_in_max_a": 1330.0,
+    "i_out_max_a": 176.0,
+}
+TR_V1 = {
+    "core_loss_w": 1395.0,
+    "r_pu": 0.00786,
+    "x_pu": 0.0593,
+    "winding_temp_c": 120.0,
+    "i_primary_max_a": 1330.0,
+    "i_secondary_max_a": 176.0,
+}
 
 
 @pytest.mark.parametrize("setpoint", [0.0, 0.6, 0.95])
@@ -209,11 +267,21 @@ def test_transformer(setpoint: float, fc_dir: Path) -> None:
 
 # -- generator set, battery, fuel cell -------------------------------------------------------
 
-GEN = {"p_max_pu": 1.2, "rs_pu": 0.01, "i_ac_max_a": 1400.0, "co2_kg_per_kg_fuel": 3.206,
-       "p_fixed_loss_w": 800.0, "speed_droop_percent": 4.0, "voltage_droop_percent": 2.5,
-       "ramp_p_pu_per_s": 0.5,
-       "sfoc": {"type": "load_pu_csv", "file": f"{G}/genset/sfoc_curve_perkins_approx.csv",
-                "extrapolate_below_min": True}}
+GEN = {
+    "p_max_pu": 1.2,
+    "rs_pu": 0.01,
+    "i_ac_max_a": 1400.0,
+    "co2_kg_per_kg_fuel": 3.206,
+    "p_fixed_loss_w": 800.0,
+    "speed_droop_percent": 4.0,
+    "voltage_droop_percent": 2.5,
+    "ramp_p_pu_per_s": 0.5,
+    "sfoc": {
+        "type": "load_pu_csv",
+        "file": f"{G}/genset/sfoc_curve_perkins_approx.csv",
+        "extrapolate_below_min": True,
+    },
+}
 GEN_V01 = dict(GEN, sfoc=dict(GEN["sfoc"], type="csv"))
 
 
@@ -227,17 +295,33 @@ def test_generator_set(setpoint: float, basis: str, fc_dir: Path) -> None:
     assert p == pytest.approx(-inj["AC1"], rel=REL)
     flows = {"ac": PortFlow(p, 0.0)}
     out = v1.commit(c, flows, 1.0)
-    for v1_key, v01_key in [("P_stator_W", "p_stator_loss_w"), ("P_int_W", "p_internal_w"),
-                            ("fuel_flow_kg_s", "fuel_flow_kg_s"), ("co2_kg", "co2_kg"),
-                            ("sfoc_g_per_kwh", "sfoc_g_per_kwh"), ("f_cmd_hz", "f_cmd_hz"),
-                            ("energy_out_kwh", "energy_out_kwh")]:
+    for v1_key, v01_key in [
+        ("P_stator_W", "p_stator_loss_w"),
+        ("P_int_W", "p_internal_w"),
+        ("fuel_flow_kg_s", "fuel_flow_kg_s"),
+        ("co2_kg", "co2_kg"),
+        ("sfoc_g_per_kwh", "sfoc_g_per_kwh"),
+        ("f_cmd_hz", "f_cmd_hz"),
+        ("energy_out_kwh", "energy_out_kwh"),
+    ]:
         assert out[v1_key] == pytest.approx(m[v01_key], rel=REL), v1_key
 
 
-BAT = {"q_nom_ah": 1250.0, "ocv": {"type": "csv", "file": f"{G}/battery/ocv_linear.csv"},
-       "p_max_pu": 0.6, "p_min_pu": -0.6, "soc_min": 0.2, "soc_max": 0.8,
-       "i_discharge_max_a": 750.0, "i_charge_max_a": 750.0, "di_max_a_per_s": 5000.0,
-       "c_discharge_max": 0.6, "c_charge_max": 0.6, "vp_init_v": 2.0, "i_init_a": 100.0}
+BAT = {
+    "q_nom_ah": 1250.0,
+    "ocv": {"type": "csv", "file": f"{G}/battery/ocv_linear.csv"},
+    "p_max_pu": 0.6,
+    "p_min_pu": -0.6,
+    "soc_min": 0.2,
+    "soc_max": 0.8,
+    "i_discharge_max_a": 750.0,
+    "i_charge_max_a": 750.0,
+    "di_max_a_per_s": 5000.0,
+    "c_discharge_max": 0.6,
+    "c_charge_max": 0.6,
+    "vp_init_v": 2.0,
+    "i_init_a": 100.0,
+}
 
 
 @pytest.mark.parametrize("setpoint", [0.2, -0.15, 0.6])

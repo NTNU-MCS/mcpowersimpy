@@ -38,21 +38,35 @@ class CellEcm:
 
 def load_tran2021(path: Path) -> dict[str, tuple[float, float, float, float]]:
     with path.open(encoding="utf-8") as f:
-        return {r["parameter"]: (float(r["b0"]), float(r["b1_per_soh_pct"]),
-                                 float(r["b2_per_degc"]), float(r["b3_per_soc_pct"]))
-                for r in csv.DictReader(f)}
+        return {
+            r["parameter"]: (
+                float(r["b0"]),
+                float(r["b1_per_soh_pct"]),
+                float(r["b2_per_degc"]),
+                float(r["b3_per_soc_pct"]),
+            )
+            for r in csv.DictReader(f)
+        }
 
 
 def _clamp(x: float, lo_hi: tuple[float, float]) -> float:
     return min(max(x, lo_hi[0]), lo_hi[1])
 
 
-def tran2021_cell(coeffs: dict[str, tuple[float, float, float, float]], soh_pct: float,
-                  t_c: float, soc_pct: float) -> CellEcm:
+def tran2021_cell(
+    coeffs: dict[str, tuple[float, float, float, float]], soh_pct: float, t_c: float, soc_pct: float
+) -> CellEcm:
     """Cell R0, R1 (ohm) and C1 (F) at SOH, temperature and SOC, inputs clamped to the range."""
-    s, t, q = (_clamp(soh_pct, SOH_RANGE_PCT), _clamp(t_c, T_RANGE_C),
-               _clamp(soc_pct, SOC_RANGE_PCT))
+    s, t, q = (
+        _clamp(soh_pct, SOH_RANGE_PCT),
+        _clamp(t_c, T_RANGE_C),
+        _clamp(soc_pct, SOC_RANGE_PCT),
+    )
     val = {k: b[0] + b[1] * s + b[2] * t + b[3] * q for k, b in coeffs.items()}
-    return CellEcm(val["R0"] * 1e-6, val["R1"] * 1e-6, val["C1"],
-                   clamped=(s, t, q) != (soh_pct, t_c, soc_pct),
-                   extrapolated_soh=s > SOH_FITTED_MAX_PCT)
+    return CellEcm(
+        val["R0"] * 1e-6,
+        val["R1"] * 1e-6,
+        val["C1"],
+        clamped=(s, t, q) != (soh_pct, t_c, soc_pct),
+        extrapolated_soh=s > SOH_FITTED_MAX_PCT,
+    )

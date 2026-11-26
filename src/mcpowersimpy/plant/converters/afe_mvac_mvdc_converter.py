@@ -122,9 +122,17 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
     in_port = "ac"
     out_port = "dc"
     extra_channels = (
-        "eta", "I_ac_A", "S_ac_VA", "q_cmd_pu", "p_cap_current_pu", "p_cap_reverse_pu",
-        "flag_current_limit", "flag_vdc_window_ok", "flag_v_window_limit",
-        "flag_overload_limit", "overload_budget_s",
+        "eta",
+        "I_ac_A",
+        "S_ac_VA",
+        "q_cmd_pu",
+        "p_cap_current_pu",
+        "p_cap_reverse_pu",
+        "flag_current_limit",
+        "flag_vdc_window_ok",
+        "flag_v_window_limit",
+        "flag_overload_limit",
+        "overload_budget_s",
     )
 
     def __init__(self, *args, **kwargs) -> None:

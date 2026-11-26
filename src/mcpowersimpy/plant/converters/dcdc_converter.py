@@ -88,8 +88,9 @@ def check_axis_quantity(eff: object, quantity: str) -> None:
         )
 
 
-def two_port_metrics(unit: EtaTwoPortBase, ctx: StepContext, flows: Mapping[str, PortFlow]
-                     ) -> dict[str, float]:
+def two_port_metrics(
+    unit: EtaTwoPortBase, ctx: StepContext, flows: Mapping[str, PortFlow]
+) -> dict[str, float]:
     """eta, port currents and voltages of a DC two-port (in_port, out_port)."""
     a, b = flows[unit.in_port].p_w, flows[unit.out_port].p_w
     big, small = max(abs(a), abs(b)), min(abs(a), abs(b))
@@ -112,7 +113,13 @@ class DcDcConverter(EtaTwoPortBase):
     in_port = "dc_in"
     out_port = "dc_out"
     extra_channels = (
-        "eta", "I_in_A", "I_out_A", "V_in_V", "V_out_V", "I_ctrl_A", "flag_i_limit",
+        "eta",
+        "I_in_A",
+        "I_out_A",
+        "V_in_V",
+        "V_out_V",
+        "I_ctrl_A",
+        "flag_i_limit",
         "flag_v_window_limit",
     )
 
@@ -186,10 +193,12 @@ class DcDcConverter(EtaTwoPortBase):
         c = self.cfg
         i_ctrl = flows[c.control_port].p_w / self._v_ctrl(ctx)
         extra = two_port_metrics(self, ctx, flows)
-        extra.update({
-            "I_ctrl_A": i_ctrl,
-            "flag_i_limit": float(c.i_max_a < 1.0e11 and abs(i_ctrl) >= c.i_max_a * (1 - 1e-9)),
-            "flag_v_window_limit": float(self.window_blocked(ctx)),
-        })
+        extra.update(
+            {
+                "I_ctrl_A": i_ctrl,
+                "flag_i_limit": float(c.i_max_a < 1.0e11 and abs(i_ctrl) >= c.i_max_a * (1 - 1e-9)),
+                "flag_v_window_limit": float(self.window_blocked(ctx)),
+            }
+        )
         self.i_prev_a = i_ctrl if math.isfinite(i_ctrl) else 0.0
         return self.finish_metrics(ctx, flows, extra)

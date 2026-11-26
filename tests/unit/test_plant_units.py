@@ -42,9 +42,12 @@ def test_power_source_mode_by_bus() -> None:
 def test_dcdc_axis_at_input_hand_calculation(fc_dir: Path) -> None:
     """eta(x) linear from 0.90 at 0 to 0.98 at 1 pu, axis = power at dc_in (S_base 1 MVA).
     P_in = 0.5 MW -> eta = 0.94 -> P_out = -0.47 MW."""
-    conv = make("DcDcConverter", fc_dir,
-                efficiency={"type": "pwl_1d", "points": [[0.0, 0.90], [1.0, 0.98]]},
-                efficiency_axis={"port": "dc_in"})
+    conv = make(
+        "DcDcConverter",
+        fc_dir,
+        efficiency={"type": "pwl_1d", "points": [[0.0, 0.90], [1.0, 0.98]]},
+        efficiency_axis={"port": "dc_in"},
+    )
     flows = conv.transfer(ctx(), "dc_in", PortFlow(0.5e6))
     assert flows["dc_out"].p_w == pytest.approx(-0.47e6, rel=1e-12)
     # Reverse at the output side through the inverse: 0.47 MW delivered needs 0.5 MW in.
@@ -64,15 +67,15 @@ def test_dcdc_reverse_limit_and_axis_quantity(fc_dir: Path) -> None:
 
 
 def test_afe_reactive_power_and_ramp(fc_dir: Path) -> None:
-    afe = make("AFEMvacMvdcConverter", fc_dir, ramp_p_pu_per_s=0.2, q_ref_pu=0.1,
-               ramp_q_pu_per_s=0.04)
+    afe = make(
+        "AFEMvacMvdcConverter", fc_dir, ramp_p_pu_per_s=0.2, q_ref_pu=0.1, ramp_q_pu_per_s=0.04
+    )
     c = ctx(dt_s=1.0)
     cap = afe.capability(c)["dc"]
     assert cap.p_min_w == pytest.approx(-0.2e6)  # ramp from 0 at 0.2 pu/s
     flows = afe.transfer(c, "dc", PortFlow(-0.1e6))
     assert flows["ac"].q_var == pytest.approx(0.1e6)  # starts at q_ref without q_init_pu
-    afe2 = make("AFEMvacMvdcConverter", fc_dir, q_ref_pu=0.1, q_init_pu=0.0,
-                ramp_q_pu_per_s=0.04)
+    afe2 = make("AFEMvacMvdcConverter", fc_dir, q_ref_pu=0.1, q_init_pu=0.0, ramp_q_pu_per_s=0.04)
     assert afe2.transfer(c, "dc", PortFlow(-0.1e6))["ac"].q_var == pytest.approx(0.04e6)
 
 
@@ -110,8 +113,7 @@ def test_transformer_loss_hand_calculation(fc_dir: Path) -> None:
     tr = make("AcTransformer", fc_dir)
     k = (1 + 0.00393 * 100) / (1 + 0.00393 * 55)
     flows = tr.transfer(ctx(), "secondary", PortFlow(-0.6e6))
-    assert flows["primary"].p_w == pytest.approx(0.6e6 + 1395.0 + k * 0.00786 * 0.36e6,
-                                                 rel=1e-12)
+    assert flows["primary"].p_w == pytest.approx(0.6e6 + 1395.0 + k * 0.00786 * 0.36e6, rel=1e-12)
 
 
 def test_transformer_reverse_flow_is_flagged_not_blocked(fc_dir: Path) -> None:
@@ -127,8 +129,15 @@ def test_transformer_reverse_flow_is_flagged_not_blocked(fc_dir: Path) -> None:
 
 
 def test_generator_ramp_and_minimum_load_window(fc_dir: Path) -> None:
-    gen = make("ACGeneratorSet", fc_dir, ramp_p_pu_per_s=0.5, p_init_pu=0.6, p_min_pu=0.3,
-               enforce_p_min_when_running=True, s_rating_va=2.0e6)
+    gen = make(
+        "ACGeneratorSet",
+        fc_dir,
+        ramp_p_pu_per_s=0.5,
+        p_init_pu=0.6,
+        p_min_pu=0.3,
+        enforce_p_min_when_running=True,
+        s_rating_va=2.0e6,
+    )
     cap = gen.capability(ctx())["ac"]
     assert cap.p_min_w == pytest.approx(-1.1e6)  # 0.6 + 0.5
     assert cap.p_max_w == pytest.approx(-0.3e6)  # max(0.6 - 0.5, p_min 0.3)
@@ -193,8 +202,9 @@ def test_fuel_cell_current_window(fc_dir: Path) -> None:
 def test_fc_converter_current_mode_and_voltage_window(fc_dir: Path) -> None:
     conv = make("FcLvdcConv", fc_dir, mode="I", i_set_a=40.0, i_ramp_a_per_s=25.0)
     assert conv.reference(ctx()).p_w == pytest.approx(-800.0 * 25.0)
-    cv = REG.get("FcLvdcConv").cls("c", {"dc_in": "DC2", "dc_out": "DC1"}, mode="Vdc",
-                                    v_ref_pu=1.3, params={"v_max_pu": 1.1})
+    cv = REG.get("FcLvdcConv").cls(
+        "c", {"dc_in": "DC2", "dc_out": "DC1"}, mode="Vdc", v_ref_pu=1.3, params={"v_max_pu": 1.1}
+    )
     assert cv.voltage_setpoint().v_ref_pu == 1.1
 
 

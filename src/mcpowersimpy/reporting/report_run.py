@@ -12,6 +12,7 @@ import pandas as pd
 # Basic I/O helpers
 # ---------------------------------------------------------------------------
 
+
 def _read_summary(path: Path) -> dict[str, Any]:
     if not path.exists():
         return {}
@@ -84,7 +85,9 @@ def _to_numeric(df: pd.DataFrame, col: str) -> pd.Series:
     return pd.to_numeric(df[col], errors="coerce").fillna(0.0)
 
 
-def _find_cols(df: pd.DataFrame, prefix: str = "", suffix: str = "", contains: str = "") -> list[str]:
+def _find_cols(
+    df: pd.DataFrame, prefix: str = "", suffix: str = "", contains: str = ""
+) -> list[str]:
     cols: list[str] = []
     for c in df.columns:
         if prefix and not c.startswith(prefix):
@@ -195,16 +198,19 @@ def _integrate_flow_kg(df: pd.DataFrame, col: str, dt_s: float) -> float:
 # Column discovery
 # ---------------------------------------------------------------------------
 
+
 def _load_power_cols(df: pd.DataFrame) -> list[str]:
     return [
-        c for c in df.columns
+        c
+        for c in df.columns
         if c.startswith("unit.") and c.endswith(".p_w") and "load" in c.lower()
     ]
 
 
 def _genset_output_cols(df: pd.DataFrame) -> list[str]:
     return [
-        c for c in df.columns
+        c
+        for c in df.columns
         if c.startswith("unit.") and c.endswith(".p_out_w") and "genset" in c.lower()
     ]
 
@@ -225,8 +231,10 @@ def _fuel_cell_output_cols(df: pd.DataFrame) -> list[str]:
 
 def _loss_cols(df: pd.DataFrame) -> list[str]:
     return [
-        c for c in df.columns
-        if c.startswith("unit.") and (
+        c
+        for c in df.columns
+        if c.startswith("unit.")
+        and (
             c.endswith(".p_loss_w")
             or c.endswith(".p_stator_loss_w")
             or c.endswith(".p_fixed_loss_w")
@@ -237,6 +245,7 @@ def _loss_cols(df: pd.DataFrame) -> list[str]:
 # ---------------------------------------------------------------------------
 # Extended KPIs
 # ---------------------------------------------------------------------------
+
 
 def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> dict[str, float]:
     """
@@ -253,8 +262,7 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
     # For backward compatibility with older runs where load `.p_w` was logged
     # as signed bus injection, use absolute energy here.
     total_requested_load_energy_kwh = sum(
-        _integrate_power_kwh(df, c, dt_s, mode="abs")
-        for c in _load_power_cols(df)
+        _integrate_power_kwh(df, c, dt_s, mode="abs") for c in _load_power_cols(df)
     )
 
     total_unserved_energy_kwh = float(base_kpis.get("total_unserved_energy_kwh", 0.0))
@@ -269,12 +277,10 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
 
     # Electrical source outputs.
     total_genset_electric_energy_kwh = sum(
-        _integrate_power_kwh(df, c, dt_s, mode="positive")
-        for c in _genset_output_cols(df)
+        _integrate_power_kwh(df, c, dt_s, mode="positive") for c in _genset_output_cols(df)
     )
     total_fc_electric_energy_kwh = sum(
-        _integrate_power_kwh(df, c, dt_s, mode="positive")
-        for c in _fuel_cell_output_cols(df)
+        _integrate_power_kwh(df, c, dt_s, mode="positive") for c in _fuel_cell_output_cols(df)
     )
 
     bess_out_col = _first_existing_col(df, ["unit.lvdc_ess_conv.p_out_w"])
@@ -283,13 +289,19 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
     bess_converter_discharge_energy_kwh = 0.0
     bess_converter_charge_energy_kwh = 0.0
     if bess_out_col is not None:
-        bess_converter_discharge_energy_kwh = _integrate_power_kwh(df, bess_out_col, dt_s, mode="positive")
-        bess_converter_charge_energy_kwh = _integrate_power_kwh(df, bess_out_col, dt_s, mode="negative")
+        bess_converter_discharge_energy_kwh = _integrate_power_kwh(
+            df, bess_out_col, dt_s, mode="positive"
+        )
+        bess_converter_charge_energy_kwh = _integrate_power_kwh(
+            df, bess_out_col, dt_s, mode="negative"
+        )
 
     battery_discharge_energy_kwh = 0.0
     battery_charge_energy_kwh = 0.0
     if bess_pack_col is not None:
-        battery_discharge_energy_kwh = _integrate_power_kwh(df, bess_pack_col, dt_s, mode="positive")
+        battery_discharge_energy_kwh = _integrate_power_kwh(
+            df, bess_pack_col, dt_s, mode="positive"
+        )
         battery_charge_energy_kwh = _integrate_power_kwh(df, bess_pack_col, dt_s, mode="negative")
 
     total_electrical_source_output_energy_kwh = (
@@ -307,7 +319,9 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
     )
     out["battery_discharge_energy_kwh"] = battery_discharge_energy_kwh
     out["battery_charge_energy_kwh"] = battery_charge_energy_kwh
-    out["battery_net_discharge_energy_kwh"] = battery_discharge_energy_kwh - battery_charge_energy_kwh
+    out["battery_net_discharge_energy_kwh"] = (
+        battery_discharge_energy_kwh - battery_charge_energy_kwh
+    )
     out["total_electrical_source_output_energy_kwh"] = total_electrical_source_output_energy_kwh
 
     if total_electrical_source_output_energy_kwh > 1.0e-12:
@@ -326,12 +340,10 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
 
     # Fuel and CO2.
     fuel_flow_cols = [
-        c for c in df.columns
-        if c.startswith("unit.") and c.endswith(".fuel_flow_kg_s")
+        c for c in df.columns if c.startswith("unit.") and c.endswith(".fuel_flow_kg_s")
     ]
     co2_flow_cols = [
-        c for c in df.columns
-        if c.startswith("unit.") and c.endswith(".co2_flow_kg_s")
+        c for c in df.columns if c.startswith("unit.") and c.endswith(".co2_flow_kg_s")
     ]
 
     total_fuel_kg = sum(_integrate_flow_kg(df, c, dt_s) for c in fuel_flow_cols)
@@ -364,8 +376,7 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
 
     # Component losses.
     total_logged_loss_energy_kwh = sum(
-        _integrate_power_kwh(df, c, dt_s, mode="positive")
-        for c in _loss_cols(df)
+        _integrate_power_kwh(df, c, dt_s, mode="positive") for c in _loss_cols(df)
     )
     out["total_logged_loss_energy_kwh"] = total_logged_loss_energy_kwh
 
@@ -402,6 +413,7 @@ def _run_status(summary: dict[str, Any]) -> tuple[str, list[str]]:
 # ---------------------------------------------------------------------------
 # Power-flow report
 # ---------------------------------------------------------------------------
+
 
 def _stage_energy_row(
     df: pd.DataFrame,
@@ -476,6 +488,7 @@ def _bidirectional_two_port_row(
         "efficiency_percent": eta,
     }
 
+
 def _build_bess_dc_dc_power_flow_rows(df: pd.DataFrame, dt_s: float) -> list[dict[str, Any]]:
     """
     Build physically meaningful BESS DC/DC power-flow rows.
@@ -504,9 +517,7 @@ def _build_bess_dc_dc_power_flow_rows(df: pd.DataFrame, dt_s: float) -> list[dic
 
     # Discharge: battery side input -> LVDC output
     if discharge_mask.any():
-        e_in = _integrate_conditional_power_kwh(
-            df, p_in_col, dt_s, discharge_mask, mode="positive"
-        )
+        e_in = _integrate_conditional_power_kwh(df, p_in_col, dt_s, discharge_mask, mode="positive")
         if e_in <= 1.0e-12 and batt_col in df.columns:
             e_in = _integrate_conditional_power_kwh(
                 df, batt_col, dt_s, discharge_mask, mode="positive"
@@ -524,22 +535,22 @@ def _build_bess_dc_dc_power_flow_rows(df: pd.DataFrame, dt_s: float) -> list[dic
 
         eta = 100.0 * e_out / e_in if e_in > 1.0e-12 else 0.0
 
-        rows.append({
-            "stage": "BESS DC/DC converter — discharge",
-            "p_in_col": p_in_col if p_in_col in df.columns else batt_col,
-            "p_out_col": p_out_col,
-            "p_loss_col": p_loss_col if p_loss_col in df.columns else "",
-            "energy_in_kwh": e_in,
-            "energy_out_kwh": e_out,
-            "loss_energy_kwh": e_loss,
-            "efficiency_percent": eta,
-        })
+        rows.append(
+            {
+                "stage": "BESS DC/DC converter — discharge",
+                "p_in_col": p_in_col if p_in_col in df.columns else batt_col,
+                "p_out_col": p_out_col,
+                "p_loss_col": p_loss_col if p_loss_col in df.columns else "",
+                "energy_in_kwh": e_in,
+                "energy_out_kwh": e_out,
+                "loss_energy_kwh": e_loss,
+                "efficiency_percent": eta,
+            }
+        )
 
     # Charge: LVDC input -> battery side output
     if charge_mask.any():
-        e_in = _integrate_conditional_power_kwh(
-            df, p_out_col, dt_s, charge_mask, mode="negative"
-        )
+        e_in = _integrate_conditional_power_kwh(df, p_out_col, dt_s, charge_mask, mode="negative")
 
         if batt_col in df.columns:
             e_out = _integrate_conditional_power_kwh(
@@ -559,21 +570,27 @@ def _build_bess_dc_dc_power_flow_rows(df: pd.DataFrame, dt_s: float) -> list[dic
 
         eta = 100.0 * e_out / e_in if e_in > 1.0e-12 else 0.0
 
-        rows.append({
-            "stage": "BESS DC/DC converter — charge",
-            "p_in_col": f"{p_out_col} (negative; LVDC input)",
-            "p_out_col": f"{batt_col} (negative; battery charging)" if batt_col in df.columns else p_in_col,
-            "p_loss_col": p_loss_col if p_loss_col in df.columns else "",
-            "energy_in_kwh": e_in,
-            "energy_out_kwh": e_out,
-            "loss_energy_kwh": e_loss,
-            "efficiency_percent": eta,
-        })
+        rows.append(
+            {
+                "stage": "BESS DC/DC converter — charge",
+                "p_in_col": f"{p_out_col} (negative; LVDC input)",
+                "p_out_col": f"{batt_col} (negative; battery charging)"
+                if batt_col in df.columns
+                else p_in_col,
+                "p_loss_col": p_loss_col if p_loss_col in df.columns else "",
+                "energy_in_kwh": e_in,
+                "energy_out_kwh": e_out,
+                "loss_energy_kwh": e_loss,
+                "efficiency_percent": eta,
+            }
+        )
 
     return rows
 
 
-def _build_power_flow_report(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path) -> pd.DataFrame:
+def _build_power_flow_report(
+    df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
+) -> pd.DataFrame:
     dt_s = float(summary.get("dt", 0.0))
 
     rows: list[dict[str, Any]] = []
@@ -701,6 +718,7 @@ def _build_power_flow_report(df: pd.DataFrame, summary: dict[str, Any], report_d
 # Event log
 # ---------------------------------------------------------------------------
 
+
 def _extract_intervals(
     df: pd.DataFrame,
     col: str,
@@ -761,16 +779,18 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
             vref = float(_to_numeric(df, vref_col).iloc[0]) if vref_col in df.columns else 0.0
             start_s = float(_to_numeric(df, "t_s").iloc[0])
             end_s = float(_to_numeric(df, "t_s").iloc[-1] + dt_s)
-            rows.append({
-                "start_s": start_s,
-                "end_s": end_s,
-                "duration_s": max(0.0, end_s - start_s),
-                "event": "voltage_ownership",
-                "component": bus_name,
-                "detail": f"Functional voltage ownership active, v_ref={vref:.4f} pu",
-                "max_value": vref,
-                "unit": "pu",
-            })
+            rows.append(
+                {
+                    "start_s": start_s,
+                    "end_s": end_s,
+                    "duration_s": max(0.0, end_s - start_s),
+                    "event": "voltage_ownership",
+                    "component": bus_name,
+                    "detail": f"Functional voltage ownership active, v_ref={vref:.4f} pu",
+                    "max_value": vref,
+                    "unit": "pu",
+                }
+            )
 
     # Bus residual / unserved events.
     bus_names = summary.get("buses", [])
@@ -781,16 +801,18 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
             for start, end, _ in intervals:
                 subset = df[(df["t_s"] >= start) & (df["t_s"] < end)]
                 max_unserved = float(_to_numeric(subset, col).max()) if not subset.empty else 0.0
-                rows.append({
-                    "start_s": start,
-                    "end_s": end,
-                    "duration_s": max(0.0, end - start),
-                    "event": "unserved_power",
-                    "component": bus,
-                    "detail": f"Unserved power on bus {bus}",
-                    "max_value": max_unserved,
-                    "unit": "W",
-                })
+                rows.append(
+                    {
+                        "start_s": start,
+                        "end_s": end,
+                        "duration_s": max(0.0, end - start),
+                        "event": "unserved_power",
+                        "component": bus,
+                        "detail": f"Unserved power on bus {bus}",
+                        "max_value": max_unserved,
+                        "unit": "W",
+                    }
+                )
 
     # Limit/constraint flag events.
     suffixes = (
@@ -807,8 +829,7 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
     )
 
     flag_cols = [
-        c for c in df.columns
-        if c.startswith("unit.") and any(c.endswith(s) for s in suffixes)
+        c for c in df.columns if c.startswith("unit.") and any(c.endswith(s) for s in suffixes)
     ]
 
     for col in flag_cols:
@@ -820,16 +841,18 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
         unit_name = parts[1] if len(parts) > 1 else ""
 
         for start, end, max_val in intervals:
-            rows.append({
-                "start_s": start,
-                "end_s": end,
-                "duration_s": max(0.0, end - start),
-                "event": "constraint_flag",
-                "component": unit_name,
-                "detail": col,
-                "max_value": max_val,
-                "unit": "-",
-            })
+            rows.append(
+                {
+                    "start_s": start,
+                    "end_s": end,
+                    "duration_s": max(0.0, end - start),
+                    "event": "constraint_flag",
+                    "component": unit_name,
+                    "detail": col,
+                    "max_value": max_val,
+                    "unit": "-",
+                }
+            )
 
     # BESS charge/discharge intervals.
     bess_col = "unit.lvdc_ess_conv.p_out_w"
@@ -840,37 +863,52 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
         df_tmp["__bess_discharge"] = (p > 1.0).astype(float)
         df_tmp["__bess_charge"] = (p < -1.0).astype(float)
 
-        for start, end, _ in _extract_intervals(df_tmp, "__bess_discharge", threshold=0.5, dt_s=dt_s):
+        for start, end, _ in _extract_intervals(
+            df_tmp, "__bess_discharge", threshold=0.5, dt_s=dt_s
+        ):
             subset = df[(df["t_s"] >= start) & (df["t_s"] < end)]
             max_p = float(_to_numeric(subset, bess_col).max()) if not subset.empty else 0.0
-            rows.append({
-                "start_s": start,
-                "end_s": end,
-                "duration_s": max(0.0, end - start),
-                "event": "bess_discharge",
-                "component": "lvdc_ess_conv",
-                "detail": "BESS converter discharging to LVDC bus",
-                "max_value": max_p,
-                "unit": "W",
-            })
+            rows.append(
+                {
+                    "start_s": start,
+                    "end_s": end,
+                    "duration_s": max(0.0, end - start),
+                    "event": "bess_discharge",
+                    "component": "lvdc_ess_conv",
+                    "detail": "BESS converter discharging to LVDC bus",
+                    "max_value": max_p,
+                    "unit": "W",
+                }
+            )
 
         for start, end, _ in _extract_intervals(df_tmp, "__bess_charge", threshold=0.5, dt_s=dt_s):
             subset = df[(df["t_s"] >= start) & (df["t_s"] < end)]
             min_p = float(_to_numeric(subset, bess_col).min()) if not subset.empty else 0.0
-            rows.append({
-                "start_s": start,
-                "end_s": end,
-                "duration_s": max(0.0, end - start),
-                "event": "bess_charge",
-                "component": "lvdc_ess_conv",
-                "detail": "BESS converter charging from LVDC bus",
-                "max_value": min_p,
-                "unit": "W",
-            })
+            rows.append(
+                {
+                    "start_s": start,
+                    "end_s": end,
+                    "duration_s": max(0.0, end - start),
+                    "event": "bess_charge",
+                    "component": "lvdc_ess_conv",
+                    "detail": "BESS converter charging from LVDC bus",
+                    "max_value": min_p,
+                    "unit": "W",
+                }
+            )
 
     events = pd.DataFrame(rows)
 
-    event_cols = ["start_s", "end_s", "duration_s", "event", "component", "detail", "max_value", "unit"]
+    event_cols = [
+        "start_s",
+        "end_s",
+        "duration_s",
+        "event",
+        "component",
+        "detail",
+        "max_value",
+        "unit",
+    ]
 
     if events.empty:
         events = pd.DataFrame(columns=event_cols)
@@ -892,7 +930,9 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
         "It is intended for validation review, not for replacing the raw CSV trace."
     )
     lines.append("")
-    lines.append("| Start [s] | End [s] | Duration [s] | Event | Component | Detail | Max value | Unit |")
+    lines.append(
+        "| Start [s] | End [s] | Duration [s] | Event | Component | Detail | Max value | Unit |"
+    )
     lines.append("|---:|---:|---:|---|---|---|---:|---|")
 
     for _, r in events.iterrows():
@@ -914,6 +954,7 @@ def _build_event_log(df: pd.DataFrame, summary: dict[str, Any], report_dir: Path
 # ---------------------------------------------------------------------------
 # Plotting
 # ---------------------------------------------------------------------------
+
 
 def _plot_lines(
     df: pd.DataFrame,
@@ -973,11 +1014,13 @@ def _plot_load_and_supply(df: pd.DataFrame, out_path: Path) -> None:
     load_cols = _load_power_cols(df)
     candidate_cols = []
     candidate_cols.extend(load_cols)
-    candidate_cols.extend([
-        "unit.inv1.p_ac_out_w",
-        "unit.afe1.p_out_w",
-        "unit.genset1.p_out_w",
-    ])
+    candidate_cols.extend(
+        [
+            "unit.inv1.p_ac_out_w",
+            "unit.afe1.p_out_w",
+            "unit.genset1.p_out_w",
+        ]
+    )
     candidate_cols = list(dict.fromkeys([c for c in candidate_cols if c in df.columns]))
 
     if not candidate_cols:
@@ -1000,6 +1043,7 @@ def _plot_load_and_supply(df: pd.DataFrame, out_path: Path) -> None:
     fig.tight_layout()
     fig.savefig(out_path, dpi=200)
     plt.close(fig)
+
 
 def _plot_bess(df: pd.DataFrame, out_path_power: Path, out_path_soc: Path) -> None:
     power_cols = [
@@ -1122,14 +1166,8 @@ def _plot_stage_loss_breakdown(power_flow: pd.DataFrame, out_path: Path) -> None
 def _plot_cumulative_fuel_co2(df: pd.DataFrame, summary: dict[str, Any], out_path: Path) -> None:
     dt_s = float(summary.get("dt", 0.0))
 
-    fuel_cols = [
-        c for c in df.columns
-        if c.startswith("unit.") and c.endswith(".fuel_flow_kg_s")
-    ]
-    co2_cols = [
-        c for c in df.columns
-        if c.startswith("unit.") and c.endswith(".co2_flow_kg_s")
-    ]
+    fuel_cols = [c for c in df.columns if c.startswith("unit.") and c.endswith(".fuel_flow_kg_s")]
+    co2_cols = [c for c in df.columns if c.startswith("unit.") and c.endswith(".co2_flow_kg_s")]
 
     if not fuel_cols and not co2_cols:
         return
@@ -1190,6 +1228,7 @@ def _plot_energy_summary_bar(extended: dict[str, float], out_path: Path) -> None
 # Markdown reports
 # ---------------------------------------------------------------------------
 
+
 def _write_kpi_report(summary: dict[str, Any], report_dir: Path, plot_files: list[Path]) -> None:
     kpis = summary.get("kpis", {})
     bus_kpis = kpis.get("bus", {})
@@ -1241,12 +1280,10 @@ def _write_kpi_report(summary: dict[str, Any], report_dir: Path, plot_files: lis
         f"{_format_float(extended.get('total_fc_electric_energy_kwh', 0.0), 6)} |"
     )
     lines.append(
-        f"| Total fuel consumed [kg] | "
-        f"{_format_float(extended.get('total_fuel_kg', 0.0), 6)} |"
+        f"| Total fuel consumed [kg] | {_format_float(extended.get('total_fuel_kg', 0.0), 6)} |"
     )
     lines.append(
-        f"| Total CO2 emitted [kg] | "
-        f"{_format_float(extended.get('total_co2_kg', 0.0), 6)} |"
+        f"| Total CO2 emitted [kg] | {_format_float(extended.get('total_co2_kg', 0.0), 6)} |"
     )
     lines.append(
         f"| Specific fuel [g/kWh served load] | "
@@ -1316,18 +1353,36 @@ def _write_kpi_report(summary: dict[str, Any], report_dir: Path, plot_files: lis
     lines.append("")
     lines.append("| KPI | Value |")
     lines.append("|---|---:|")
-    lines.append(f"| Total unserved energy [kWh] | {_format_float(kpis.get('total_unserved_energy_kwh', 0.0), 6)} |")
-    lines.append(f"| Total surplus energy [kWh] | {_format_float(kpis.get('total_surplus_energy_kwh', 0.0), 6)} |")
-    lines.append(f"| Max unserved power [kW] | {_format_float(kpis.get('max_unserved_power_w', 0.0) / 1000.0, 3)} |")
-    lines.append(f"| Max surplus power [kW] | {_format_float(kpis.get('max_surplus_power_w', 0.0) / 1000.0, 3)} |")
-    lines.append(f"| Max absolute bus residual [kW] | {_format_float(kpis.get('max_abs_bus_residual_w', 0.0) / 1000.0, 3)} |")
-    lines.append(f"| Unserved duration [s] | {_format_float(kpis.get('unserved_duration_s', 0.0), 3)} |")
-    lines.append(f"| Residual violation duration [s] | {_format_float(kpis.get('residual_violation_duration_s', 0.0), 3)} |")
-    lines.append(f"| Constraint flag duration [s] | {_format_float(kpis.get('constraint_flag_duration_s', 0.0), 3)} |")
+    lines.append(
+        f"| Total unserved energy [kWh] | {_format_float(kpis.get('total_unserved_energy_kwh', 0.0), 6)} |"
+    )
+    lines.append(
+        f"| Total surplus energy [kWh] | {_format_float(kpis.get('total_surplus_energy_kwh', 0.0), 6)} |"
+    )
+    lines.append(
+        f"| Max unserved power [kW] | {_format_float(kpis.get('max_unserved_power_w', 0.0) / 1000.0, 3)} |"
+    )
+    lines.append(
+        f"| Max surplus power [kW] | {_format_float(kpis.get('max_surplus_power_w', 0.0) / 1000.0, 3)} |"
+    )
+    lines.append(
+        f"| Max absolute bus residual [kW] | {_format_float(kpis.get('max_abs_bus_residual_w', 0.0) / 1000.0, 3)} |"
+    )
+    lines.append(
+        f"| Unserved duration [s] | {_format_float(kpis.get('unserved_duration_s', 0.0), 3)} |"
+    )
+    lines.append(
+        f"| Residual violation duration [s] | {_format_float(kpis.get('residual_violation_duration_s', 0.0), 3)} |"
+    )
+    lines.append(
+        f"| Constraint flag duration [s] | {_format_float(kpis.get('constraint_flag_duration_s', 0.0), 3)} |"
+    )
     lines.append("")
     lines.append("### Bus-level residual KPIs")
     lines.append("")
-    lines.append("| Bus | Unserved energy [kWh] | Max unserved [kW] | Residual violation [s] | Max abs residual [kW] |")
+    lines.append(
+        "| Bus | Unserved energy [kWh] | Max unserved [kW] | Residual violation [s] | Max abs residual [kW] |"
+    )
     lines.append("|---|---:|---:|---:|---:|")
 
     for bus, bk in bus_kpis.items():
@@ -1377,6 +1432,7 @@ def _write_kpi_report(summary: dict[str, Any], report_dir: Path, plot_files: lis
 # ---------------------------------------------------------------------------
 # Main report generation
 # ---------------------------------------------------------------------------
+
 
 def generate_report(output_dir: Path) -> None:
     output_dir = output_dir.resolve()

@@ -37,14 +37,36 @@ def doc(**over: Any) -> dict[str, Any]:
             for n in ("MV", "LV", "ESS")
         ],
         "units": [
-            {"name": "src", "type": "IdealSource", "bus": "MV", "mode": "Vdc",
-             "params": {"p_max_w": 40.0e3}},
-            {"name": "link", "type": "EtaTwoPort", "ports": {"a": "MV", "b": "LV"},
-             "mode": "Vdc", "balance_priority": 1, "params": {"eta": 0.98, "p_max_w": 50.0e3}},
-            {"name": "bess", "type": "IdealSource", "bus": "ESS", "mode": "Vdc",
-             "params": {"p_max_w": 1.0e6, "p_absorb_max_w": 1.0e6}},
-            {"name": "path", "type": "EtaTwoPort", "ports": {"a": "ESS", "b": "LV"},
-             "mode": "Vdc", "balance_priority": 2, "params": {"eta": 0.97}},
+            {
+                "name": "src",
+                "type": "IdealSource",
+                "bus": "MV",
+                "mode": "Vdc",
+                "params": {"p_max_w": 40.0e3},
+            },
+            {
+                "name": "link",
+                "type": "EtaTwoPort",
+                "ports": {"a": "MV", "b": "LV"},
+                "mode": "Vdc",
+                "balance_priority": 1,
+                "params": {"eta": 0.98, "p_max_w": 50.0e3},
+            },
+            {
+                "name": "bess",
+                "type": "IdealSource",
+                "bus": "ESS",
+                "mode": "Vdc",
+                "params": {"p_max_w": 1.0e6, "p_absorb_max_w": 1.0e6},
+            },
+            {
+                "name": "path",
+                "type": "EtaTwoPort",
+                "ports": {"a": "ESS", "b": "LV"},
+                "mode": "Vdc",
+                "balance_priority": 2,
+                "params": {"eta": 0.97},
+            },
             {"name": "load", "type": "IdealLoad", "bus": "LV", "params": {"p_w": 200.0e3}},
         ],
     }
@@ -69,8 +91,14 @@ def test_routing_moves_the_deficit_to_the_storage_path() -> None:
 
 def _with_supervisor(monkeypatch: pytest.MonkeyPatch, fn, **spec: Any) -> dict[str, Any]:
     monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", fn)
-    return doc(supervisor={"type": "TestSupervisor", "units": {"dc_link": "link"},
-                           "bus_roles": {"lv": "LV"}, **spec})
+    return doc(
+        supervisor={
+            "type": "TestSupervisor",
+            "units": {"dc_link": "link"},
+            "bus_roles": {"lv": "LV"},
+            **spec,
+        }
+    )
 
 
 def test_supervisor_reference_holds_one_run_and_is_restored(monkeypatch) -> None:
@@ -134,8 +162,9 @@ def test_timeline_reference_mode_and_lifecycle_events() -> None:
     assert path[1] == pytest.approx(-170.0e3, abs=1e-3)
     assert link[3] == link[4] == link[5] == 0.0  # STOPPING, then OFF: no power
     assert path[3] == pytest.approx(-200.0e3, abs=1e-3)
-    states = [(e.from_state.value, e.to_state.value)
-              for e in eng.net.units["link"].lifecycle.events]
+    states = [
+        (e.from_state.value, e.to_state.value) for e in eng.net.units["link"].lifecycle.events
+    ]
     assert states == [("RUN", "STOPPING"), ("STOPPING", "OFF")]
     assert [e["action"] for e in eng.event_log] == ["mode", "reference", "lifecycle"]
 
@@ -143,8 +172,15 @@ def test_timeline_reference_mode_and_lifecycle_events() -> None:
 def test_tie_event_merges_buses() -> None:
     d = doc(runtime={"dt_s": 1.0, "steps": 3})
     d["buses"].append({"name": "LV2", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e6})
-    d["units"].append({"name": "load2", "type": "IdealLoad", "bus": "LV2",
-                       "params": {"p_w": 10.0e3}, "lifecycle": {"initial": "OFF"}})
+    d["units"].append(
+        {
+            "name": "load2",
+            "type": "IdealLoad",
+            "bus": "LV2",
+            "params": {"p_w": 10.0e3},
+            "lifecycle": {"initial": "OFF"},
+        }
+    )
     d["ties"] = [{"name": "t1", "bus_a": "LV", "bus_b": "LV2", "closed": False}]
     d["timeline"] = [
         {"at_s": 1.0, "action": "tie", "tie": "t1", "closed": True},
@@ -164,8 +200,9 @@ def test_routing_of_a_surplus_into_storage() -> None:
     # src cannot absorb; routing reduces the link to 0 and the storage path absorbs it.
     d = doc(runtime={"dt_s": 1.0, "steps": 2})
     d["units"][4]["params"]["p_w"] = 0.0
-    d["units"].append({"name": "pv", "type": "IdealSource", "bus": "LV", "mode": "P",
-                       "params": {"p_w": 100.0e3}})
+    d["units"].append(
+        {"name": "pv", "type": "IdealSource", "bus": "LV", "mode": "P", "params": {"p_w": 100.0e3}}
+    )
     for r in run(d):
         assert r["unit.link.b.P_W"] == pytest.approx(0.0, abs=1e-3)
         assert r["unit.path.b.P_W"] == pytest.approx(100.0e3, abs=1e-3)
@@ -178,15 +215,20 @@ def _dab_doc(initialization: str) -> dict[str, Any]:
     return {
         "schema_version": 1,
         "runtime": {"dt_s": 0.1, "steps": 3, "initialization": initialization},
-        "buses": [{"name": "MV", "kind": "DC", "v_base_v": 5000.0, "s_base_va": 1.0e6},
-                  {"name": "LV", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e6}],
+        "buses": [
+            {"name": "MV", "kind": "DC", "v_base_v": 5000.0, "s_base_va": 1.0e6},
+            {"name": "LV", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e6},
+        ],
         "units": [
             {"name": "src", "type": "PowerSource", "bus": "MV", "mode": "Vdc"},
-            {"name": "dab", "type": "DABMvdcLvdcConverter", "ports": {"mv": "MV", "lv": "LV"},
-             "mode": "Vdc", "params": {"ramp_p_pu_per_s": 1.0, "delta_max_rad": 1.2,
-                                       "k_l": 1.3}},
-            {"name": "load", "type": "ConstantPowerLoad", "bus": "LV",
-             "params": {"p_w": 900.0e3}},
+            {
+                "name": "dab",
+                "type": "DABMvdcLvdcConverter",
+                "ports": {"mv": "MV", "lv": "LV"},
+                "mode": "Vdc",
+                "params": {"ramp_p_pu_per_s": 1.0, "delta_max_rad": 1.2, "k_l": 1.3},
+            },
+            {"name": "load", "type": "ConstantPowerLoad", "bus": "LV", "params": {"p_w": 900.0e3}},
         ],
     }
 

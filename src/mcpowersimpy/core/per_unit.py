@@ -6,6 +6,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class PUBase:
     """Per-unit base values."""
+
     s_base_va: float
     v_base_v: float
 

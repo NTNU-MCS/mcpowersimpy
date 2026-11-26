@@ -78,7 +78,6 @@ def _battery_lvdc_output_cap_w(
     return min(bess_conv_lvdc_cap_w, batt_to_lvdc_cap_w)
 
 
-
 def _apply_genset_cap_dab_peak_shaving(
     *,
     view: SupervisorView,
@@ -151,9 +150,7 @@ def _apply_genset_cap_dab_peak_shaving(
 
     genset_base_w = view.s_base(genset.port_buses[genset.regulated_port()])
 
-    total_requested_load_w = sum(
-        max(0.0, float(v)) for v in base_demand_w_by_bus.values()
-    )
+    total_requested_load_w = sum(max(0.0, float(v)) for v in base_demand_w_by_bus.values())
     requested_load_pu = total_requested_load_w / max(genset_base_w, 1.0e-9)
 
     start_pu = float(peak_cfg.get("genset_start_pu", 0.85))
@@ -332,6 +329,7 @@ def _apply_genset_cap_dab_peak_shaving(
 
     return "reverse"
 
+
 def apply_rule_based_pms_eems(view: SupervisorView, supervisor: Any) -> dict[str, float]:
     """
     Rule-based PMS/EEMS layer.
@@ -360,11 +358,16 @@ def apply_rule_based_pms_eems(view: SupervisorView, supervisor: Any) -> dict[str
     sup_type = str(_get(supervisor, "type", "RuleBasedPmsEems"))
     mode = str(_get(supervisor, "mode", "transit"))
 
-    metrics["type_rule_based"] = 1.0 if sup_type.lower() in (
-        "rulebasedpmseems",
-        "rule_based_pms_eems",
-        "rule_based",
-    ) else 0.0
+    metrics["type_rule_based"] = (
+        1.0
+        if sup_type.lower()
+        in (
+            "rulebasedpmseems",
+            "rule_based_pms_eems",
+            "rule_based",
+        )
+        else 0.0
+    )
 
     metrics.update(_mode_flags(mode))
 
@@ -414,9 +417,7 @@ def apply_rule_based_pms_eems(view: SupervisorView, supervisor: Any) -> dict[str
 
     peak_cfg = _get(supervisor, "peak_shaving", {}) or {}
 
-    peak_shaving_enabled = bool(
-        peak_cfg.get("enabled", bess_cfg.get("peak_support_enabled", True))
-    )
+    peak_shaving_enabled = bool(peak_cfg.get("enabled", bess_cfg.get("peak_support_enabled", True)))
     recharge_enabled = bool(bess_cfg.get("recharge_enabled", False))
     load_leveling_enabled = bool(bess_cfg.get("load_leveling_enabled", recharge_enabled))
 
@@ -526,12 +527,16 @@ def apply_rule_based_pms_eems(view: SupervisorView, supervisor: Any) -> dict[str
         metrics["dab_physical_p_max_pu"] = physical_dab_p_max_pu
 
         if peak_shaving_action in ("forward_cap", "reverse"):
-            applied_dab_p_max_pu = float(metrics.get("peak_shaving_dab_applied_p_max_pu", physical_dab_p_max_pu))
+            applied_dab_p_max_pu = float(
+                metrics.get("peak_shaving_dab_applied_p_max_pu", physical_dab_p_max_pu)
+            )
 
             # The helper already set the appropriate p_max_pu or manual setpoint.
             metrics.setdefault("dab_charge_cap_applied", 0.0)
             metrics.setdefault("dab_peak_support_cap_applied", 1.0)
-            metrics.setdefault("dab_reverse_support_cap_applied", 1.0 if peak_shaving_action == "reverse" else 0.0)
+            metrics.setdefault(
+                "dab_reverse_support_cap_applied", 1.0 if peak_shaving_action == "reverse" else 0.0
+            )
 
         elif charge_commanded and relax_cap_when_charging:
             applied_dab_p_max_pu = min(physical_dab_p_max_pu, charge_dab_p_max_pu)

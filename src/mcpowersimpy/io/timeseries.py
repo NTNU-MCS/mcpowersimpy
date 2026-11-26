@@ -105,9 +105,7 @@ class TimeSeries:
 
     # -- recording ----------------------------------------------------------------------------
 
-    def append(
-        self, row: Mapping[str, float], late: Mapping[str, float] | None = None
-    ) -> None:
+    def append(self, row: Mapping[str, float], late: Mapping[str, float] | None = None) -> None:
         """Record one row. Every declared channel must be in ``row``; ``late`` holds values of
         channels that may first appear during the run (kept if the ``late`` filter accepts
         them, NaN at the rows where they are missing)."""

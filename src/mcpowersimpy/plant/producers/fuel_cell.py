@@ -73,8 +73,9 @@ class FuelCellParams(BaseModel):
 
 def _poly2(x: list[float], y: list[float]) -> tuple[float, float, float]:
     xa = np.asarray(x, dtype=float)
-    theta, *_ = np.linalg.lstsq(np.column_stack([np.ones_like(xa), xa, xa * xa]),
-                                np.asarray(y, dtype=float), rcond=None)
+    theta, *_ = np.linalg.lstsq(
+        np.column_stack([np.ones_like(xa), xa, xa * xa]), np.asarray(y, dtype=float), rcond=None
+    )
     return float(theta[0]), float(theta[1]), float(theta[2])
 
 
@@ -93,7 +94,13 @@ class FuelCell(PlantUnit):
     default_mode = Mode.P
     kpi_channels = ("sfc_g_per_kwh", "damage")
     extra_channels = (
-        "I_fc_A", "V_fc_V", "P_gross_W", "P_bop_W", "damage", "k_eol", "sfc_g_per_kwh",
+        "I_fc_A",
+        "V_fc_V",
+        "P_gross_W",
+        "P_bop_W",
+        "damage",
+        "k_eol",
+        "sfc_g_per_kwh",
         "eta_net",
     )
 
@@ -175,8 +182,9 @@ class FuelCell(PlantUnit):
         t_life = float(np.interp(load, self._life_load, self._life_h))
         self.damage = clamp(self.damage + dt_s / 3600.0 / t_life, 0.0, 1.0)
         k_eol = 1.0 - self.damage
-        sfc = (k_eol * float(np.interp(p_net, self._sfc_p, self._sfc_bol))
-               + (1.0 - k_eol) * float(np.interp(p_net, self._sfc_p, self._sfc_eol)))
+        sfc = k_eol * float(np.interp(p_net, self._sfc_p, self._sfc_bol)) + (1.0 - k_eol) * float(
+            np.interp(p_net, self._sfc_p, self._sfc_eol)
+        )
         self.i_fc = i
         extra = {
             "I_fc_A": i,

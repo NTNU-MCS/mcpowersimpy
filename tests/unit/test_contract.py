@@ -127,8 +127,9 @@ def test_dc_current_uses_held_bus_voltage() -> None:
 def test_ac_capability_flags_s_and_i_limits() -> None:
     bus = ac_bus("AC1")
     load = IdealAcLoad(
-        "l", {"ac": "AC1"}, params={"p_w": 300e3, "q_var": 400e3, "s_max_va": 450e3,
-                                    "i_max_a": 400.0},
+        "l",
+        {"ac": "AC1"},
+        params={"p_w": 300e3, "q_var": 400e3, "s_max_va": 450e3, "i_max_a": 400.0},
     )
     cap = load.capability(ctx_with(bus))["ac"]
     problems = cap.violations(PortFlow(300e3, 400e3), bus)
@@ -258,7 +259,12 @@ def test_channels_match_commit_metrics() -> None:
     assert all(math.isfinite(v) for v in metrics.values())
     ac = IdealAcLoad("l", {"ac": "AC"})
     assert port_channels(ac) == [
-        "ac.P_W", "ac.p_pu", "ac.Q_var", "ac.q_pu", "P_int_W", "P_loss_W",
+        "ac.P_W",
+        "ac.p_pu",
+        "ac.Q_var",
+        "ac.q_pu",
+        "P_int_W",
+        "P_loss_W",
     ]
     assert metrics["P_int_W"] == 0.0
 

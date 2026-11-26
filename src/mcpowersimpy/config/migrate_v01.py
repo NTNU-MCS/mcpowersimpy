@@ -56,15 +56,20 @@ WIRING_KEYS = ("bus", "in_bus", "out_bus")
 # v0.1 dispatcher charging plan, set as battery parameters.
 V01_CHARGE_KEYS = ("charge_enable", "soc_ref", "charge_via", "k_charge", "p_charge_max_pu")
 # v0.1 supervisor modes that selected the average-fuel strategy whatever the type.
-V01_AVG_FUEL_MODES = ("average_fuel_strategic_loading", "avg_fuel_strategic_loading",
-                      "strategic_loading", "average_fuel")
+V01_AVG_FUEL_MODES = (
+    "average_fuel_strategic_loading",
+    "avg_fuel_strategic_loading",
+    "strategic_loading",
+    "average_fuel",
+)
 
 
 # transform(params after drops and renames, original v0.1 params, notes)
 #   -> (v1 params, unit fields); unit fields may set "v_ref_pu" and the migration hints
 #   "_follower" (never balancing) and "_mode" (follower mode).
-Transform = Callable[[dict[str, Any], Mapping[str, Any], list[str]],
-                     tuple[dict[str, Any], dict[str, Any]]]
+Transform = Callable[
+    [dict[str, Any], Mapping[str, Any], list[str]], tuple[dict[str, Any], dict[str, Any]]
+]
 
 
 @dataclass(frozen=True)
@@ -80,8 +85,7 @@ class TypeMap:
     transform: Transform | None = None
 
 
-def _efficiency(params: dict[str, Any], notes: list[str], name: str,
-                axis: bool = False) -> None:
+def _efficiency(params: dict[str, Any], notes: list[str], name: str, axis: bool = False) -> None:
     """v0.1 ``eta`` shortcut and efficiency type aliases to the v1 ``efficiency`` spec."""
     from mcpowersimpy.plant.efficiency_config import V01_ALIASES
 
@@ -112,6 +116,7 @@ def _t_dcdc(reverse: bool) -> Transform:
         if not reverse:
             params["p_reverse_max_pu"] = 0.0
         return params, {}
+
     return t
 
 
@@ -144,7 +149,8 @@ def _t_genset(params, v01, notes):
     if "fuel_power_basis" in params:
         basis = str(params["fuel_power_basis"]).lower()
         params["fuel_power_basis"] = (
-            "p_internal" if basis in ("p_internal", "internal", "mechanical") else "p_out")
+            "p_internal" if basis in ("p_internal", "internal", "mechanical") else "p_out"
+        )
     sfoc = params.get("sfoc")
     if isinstance(sfoc, dict):
         sfoc = dict(sfoc)
@@ -182,44 +188,95 @@ def _t_fuel_cell(params, v01, notes):
     return params, {}
 
 
-_PASSIVE_DROPS = ("ramp_p_pu_per_s", "ramp_q_pu_per_s", "p_init_pu", "q_init_pu", "q_ref_pu",
-                  "p_ref_pu", "i_limit_hit_tol_a")
+_PASSIVE_DROPS = (
+    "ramp_p_pu_per_s",
+    "ramp_q_pu_per_s",
+    "p_init_pu",
+    "q_init_pu",
+    "q_ref_pu",
+    "p_ref_pu",
+    "i_limit_hit_tol_a",
+)
 
 V01_TYPE_MAP: dict[str, TypeMap] = {
     "ConstantPowerLoad": TypeMap("ConstantPowerLoad", "load", {"bus": "terminal"}),
     "TimeSeriesLoad": TypeMap("TimeSeriesLoad", "load", {"bus": "terminal"}),
     "DispatchablePowerSource": TypeMap("PowerSource", "source", {"bus": "terminal"}),
-    "DCLinkConverter": TypeMap("DcDcConverter", "converter",
-                               {"in_bus": "dc_in", "out_bus": "dc_out"}, regulates="dc_out",
-                               transform=_t_dcdc(reverse=False)),
-    "BidirDCLinkConverter": TypeMap("DcDcConverter", "converter",
-                                    {"in_bus": "dc_in", "out_bus": "dc_out"},
-                                    regulates="dc_out", transform=_t_dcdc(reverse=True)),
-    "AFEMvacMvdcConverter": TypeMap("AFEMvacMvdcConverter", "converter",
-                                    {"in_bus": "ac", "out_bus": "dc"}, regulates="dc",
-                                    drop_params=("p_ref_pu",), transform=_t_afe),
+    "DCLinkConverter": TypeMap(
+        "DcDcConverter",
+        "converter",
+        {"in_bus": "dc_in", "out_bus": "dc_out"},
+        regulates="dc_out",
+        transform=_t_dcdc(reverse=False),
+    ),
+    "BidirDCLinkConverter": TypeMap(
+        "DcDcConverter",
+        "converter",
+        {"in_bus": "dc_in", "out_bus": "dc_out"},
+        regulates="dc_out",
+        transform=_t_dcdc(reverse=True),
+    ),
+    "AFEMvacMvdcConverter": TypeMap(
+        "AFEMvacMvdcConverter",
+        "converter",
+        {"in_bus": "ac", "out_bus": "dc"},
+        regulates="dc",
+        drop_params=("p_ref_pu",),
+        transform=_t_afe,
+    ),
     "DABMvdcLvdcConverter": TypeMap(
-        "DABMvdcLvdcConverter", "converter", {"in_bus": "mv", "out_bus": "lv"},
+        "DABMvdcLvdcConverter",
+        "converter",
+        {"in_bus": "mv", "out_bus": "lv"},
         regulates="lv",
-        drop_params=("p_ref_pu", "kp_v_lv", "ki_v_lv", "p_ff_lv_pu", "xi_v_lv_init",
-                     "xi_v_lv_min", "xi_v_lv_max"),
-        transform=_t_dab),
-    "LvdcLvacInverter": TypeMap("LvdcLvacInverter", "converter",
-                                {"in_bus": "dc", "out_bus": "ac"}, regulates="ac",
-                                drop_params=("p_ref_pu", "f_ref_hz", "i_limit_hit_tol_a"),
-                                transform=_t_inverter),
+        drop_params=(
+            "p_ref_pu",
+            "kp_v_lv",
+            "ki_v_lv",
+            "p_ff_lv_pu",
+            "xi_v_lv_init",
+            "xi_v_lv_min",
+            "xi_v_lv_max",
+        ),
+        transform=_t_dab,
+    ),
+    "LvdcLvacInverter": TypeMap(
+        "LvdcLvacInverter",
+        "converter",
+        {"in_bus": "dc", "out_bus": "ac"},
+        regulates="ac",
+        drop_params=("p_ref_pu", "f_ref_hz", "i_limit_hit_tol_a"),
+        transform=_t_inverter,
+    ),
     "AcTransformer": TypeMap(
-        "AcTransformer", "passive", {"in_bus": "primary", "out_bus": "secondary"},
+        "AcTransformer",
+        "passive",
+        {"in_bus": "primary", "out_bus": "secondary"},
         drop_params=_PASSIVE_DROPS,
-        rename_params={"i_in_max_a": "i_primary_max_a", "i_out_max_a": "i_secondary_max_a",
-                       "r_series_pu": "r_pu", "x_series_pu": "x_pu"}),
-    "ACGeneratorSet": TypeMap("ACGeneratorSet", "source", {"bus": "ac"},
-                              drop_params=("p_ref_pu",), rename_params={"r_stator_pu": "rs_pu"},
-                              transform=_t_genset),
+        rename_params={
+            "i_in_max_a": "i_primary_max_a",
+            "i_out_max_a": "i_secondary_max_a",
+            "r_series_pu": "r_pu",
+            "x_series_pu": "x_pu",
+        },
+    ),
+    "ACGeneratorSet": TypeMap(
+        "ACGeneratorSet",
+        "source",
+        {"bus": "ac"},
+        drop_params=("p_ref_pu",),
+        rename_params={"r_stator_pu": "rs_pu"},
+        transform=_t_genset,
+    ),
     "BatteryPack": TypeMap("BatteryPack", "storage", {"bus": "dc"}),
     "FuelCell": TypeMap("FuelCell", "source", {"bus": "dc"}, transform=_t_fuel_cell),
-    "FcLvdcConv": TypeMap("FcLvdcConv", "converter", {"in_bus": "dc_in", "out_bus": "dc_out"},
-                          regulates="dc_out", transform=_t_fc_conv),
+    "FcLvdcConv": TypeMap(
+        "FcLvdcConv",
+        "converter",
+        {"in_bus": "dc_in", "out_bus": "dc_out"},
+        regulates="dc_out",
+        transform=_t_fc_conv,
+    ),
 }
 
 
@@ -249,8 +306,9 @@ class _UF:
             self.p[max(ra, rb)] = min(ra, rb)
 
 
-def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = None
-            ) -> MigrationResult:
+def migrate(
+    doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = None
+) -> MigrationResult:
     """Convert a v0.1 scenario document; returns the v1 document and migration notes."""
     tmap = V01_TYPE_MAP if type_map is None else type_map
     notes: list[str] = []
@@ -272,8 +330,11 @@ def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = Non
     if control.get("operation_case") not in (None, "", "unspecified"):
         meta["operation_case"] = control["operation_case"]
     owners: dict[str, dict[str, Any]] = dict(control.get("bus_voltage_owners") or {})
-    extra_control = set(control) - {"operation_case", "bus_voltage_owners",
-                                    "strict_voltage_ownership"}
+    extra_control = set(control) - {
+        "operation_case",
+        "bus_voltage_owners",
+        "strict_voltage_ownership",
+    }
     if extra_control:
         errors.append(f"unknown control keys {sorted(extra_control)}")
 
@@ -308,8 +369,9 @@ def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = Non
             "s_base_va": float(b.get("s_base_va", 1.0e6)),
         }
         if "nominal_v" in b and float(b["nominal_v"]) != v_base:
-            notes.append(f"bus '{name}': nominal_v {b['nominal_v']} differs from v_base_v; "
-                         "v1 uses v_base_v")
+            notes.append(
+                f"bus '{name}': nominal_v {b['nominal_v']} differs from v_base_v; v1 uses v_base_v"
+            )
         if kind == "AC":
             f_ref = (owners.get(name) or {}).get("f_ref_hz")
             if f_ref is None:
@@ -404,13 +466,23 @@ def migrate(doc: Mapping[str, Any], type_map: Mapping[str, TypeMap] | None = Non
         if len(charge_plans) > 1:
             raise MigrationError("more than one v0.1 battery charging plan")
         out_doc["supervisor"] = _charge_plan_supervisor(*charge_plans[0], units)
-        notes.append(f"unit '{charge_plans[0][0]}': v0.1 charging plan becomes supervisor "
-                     "SocChargePlan")
+        notes.append(
+            f"unit '{charge_plans[0][0]}': v0.1 charging plan becomes supervisor SocChargePlan"
+        )
     return MigrationResult(out_doc, notes)
 
 
-_UNIT_KEY_ORDER = ("name", "type", "ports", "mode", "balance_priority", "v_ref_pu", "f_ref_pu",
-                   "reference", "params")
+_UNIT_KEY_ORDER = (
+    "name",
+    "type",
+    "ports",
+    "mode",
+    "balance_priority",
+    "v_ref_pu",
+    "f_ref_pu",
+    "reference",
+    "params",
+)
 
 
 def _ordered_unit(u: dict[str, Any]) -> dict[str, Any]:
@@ -419,8 +491,9 @@ def _ordered_unit(u: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def _supervisor(sup: Mapping[str, Any], units: list[dict[str, Any]], notes: list[str]
-                ) -> dict[str, Any]:
+def _supervisor(
+    sup: Mapping[str, Any], units: list[dict[str, Any]], notes: list[str]
+) -> dict[str, Any]:
     """v0.1 supervisor block to v1 (type, unit roles, bus roles, settings)."""
     sup_type = str(sup.get("type", "RuleBasedPmsEems"))
     mode = str(sup.get("mode", "")).lower().strip()
@@ -454,8 +527,9 @@ def _supervisor(sup: Mapping[str, Any], units: list[dict[str, Any]], notes: list
     return out
 
 
-def _charge_plan_supervisor(battery: str, plan: Mapping[str, Any], units: list[dict[str, Any]]
-                            ) -> dict[str, Any]:
+def _charge_plan_supervisor(
+    battery: str, plan: Mapping[str, Any], units: list[dict[str, Any]]
+) -> dict[str, Any]:
     via = str(plan.get("charge_via", "")).strip()
     if via not in {u["name"] for u in units}:
         raise MigrationError(f"unit '{battery}': charge_via '{via}' is not a unit")
@@ -515,8 +589,10 @@ def _assign_balancing(
         cands.sort(key=lambda c: (c[0], c[1]))
         if sum(1 for c in cands if c[0] == 3) > 1:
             names = [c[2]["name"] for c in cands if c[0] == 3]
-            notes.append(f"sources {names} shared by capacity in v0.1; v1 uses priority order "
-                         "(set a droop law for proportional sharing)")
+            notes.append(
+                f"sources {names} shared by capacity in v0.1; v1 uses priority order "
+                "(set a droop law for proportional sharing)"
+            )
         for k, (_, _, u, bus) in enumerate(cands, start=1):
             u["mode"] = "Vf" if kinds[bus] == "AC" else "Vdc"
             balancing[u["name"]] = bus

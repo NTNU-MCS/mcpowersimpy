@@ -415,9 +415,7 @@ class Unit(ABC):
 
     # -- common behaviour -----------------------------------------------------------------
 
-    def set_limit(
-        self, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf
-    ) -> None:
+    def set_limit(self, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf) -> None:
         """Command an active-power window at ``port`` (W, port-power sign) until cleared."""
         self.port_spec(port)
         if math.isnan(p_min_w) or math.isnan(p_max_w) or p_min_w > p_max_w:
@@ -578,9 +576,7 @@ def port_channels(unit: Unit) -> list[str]:
     return out
 
 
-def port_metrics(
-    unit: Unit, flows: Mapping[str, PortFlow], ctx: StepContext
-) -> dict[str, float]:
+def port_metrics(unit: Unit, flows: Mapping[str, PortFlow], ctx: StepContext) -> dict[str, float]:
     """Values of ``port_channels(unit)`` for solved flows (per unit on each port's bus base)."""
     out: dict[str, float] = {}
     for spec in unit.ports:

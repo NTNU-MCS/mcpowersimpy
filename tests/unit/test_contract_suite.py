@@ -56,9 +56,19 @@ def cases() -> list:
 
 def test_registry_covers_the_approved_types() -> None:
     assert set(TYPES) == {
-        "ConstantPowerLoad", "TimeSeriesLoad", "PowerSource", "DcDcConverter",
-        "AFEMvacMvdcConverter", "DABMvdcLvdcConverter", "LvdcLvacInverter", "AcTransformer",
-        "ACGeneratorSet", "BatteryPack", "FuelCell", "FcLvdcConv", "StochasticHotelLoad",
+        "ConstantPowerLoad",
+        "TimeSeriesLoad",
+        "PowerSource",
+        "DcDcConverter",
+        "AFEMvacMvdcConverter",
+        "DABMvdcLvdcConverter",
+        "LvdcLvacInverter",
+        "AcTransformer",
+        "ACGeneratorSet",
+        "BatteryPack",
+        "FuelCell",
+        "FcLvdcConv",
+        "StochasticHotelLoad",
     }
 
 
@@ -110,8 +120,10 @@ def test_transfer_round_trip_between_ports(type_name: str, fc_dir: Path) -> None
     port = drive_port(unit)
     other = next(p.name for p in unit.ports if p.name != port)
     cap = unit.capability(c)[port]
-    for p in (cap.p_min_w * 0.5 if math.isfinite(cap.p_min_w) else -2e5,
-              cap.p_max_w * 0.5 if math.isfinite(cap.p_max_w) else 2e5):
+    for p in (
+        cap.p_min_w * 0.5 if math.isfinite(cap.p_min_w) else -2e5,
+        cap.p_max_w * 0.5 if math.isfinite(cap.p_max_w) else 2e5,
+    ):
         if p == 0.0:
             continue
         fwd = unit.transfer(c, port, PortFlow(p))
@@ -153,8 +165,9 @@ def test_balancing_units_declare_a_dc_or_ac_regulated_port(type_name: str, fc_di
             continue
         port = unit.regulated_port()
         kind = unit.port_spec(port).kind
-        assert (m is Mode.VDC and kind is PortKind.DC) or (m in (Mode.VF, Mode.DROOP)
-                                                         and kind is PortKind.AC)
+        assert (m is Mode.VDC and kind is PortKind.DC) or (
+            m in (Mode.VF, Mode.DROOP) and kind is PortKind.AC
+        )
 
 
 def test_bus_following_port_takes_the_bus_kind(fc_dir: Path) -> None:

@@ -99,9 +99,19 @@ class AcTransformer(PlantUnit):
     modes = frozenset({Mode.PASSIVE, Mode.OFF})
     default_mode = Mode.PASSIVE
     extra_channels = (
-        "eta", "P_core_W", "P_cu_W", "Q_t_var", "I_primary_A", "I_secondary_A", "tap_index",
-        "actual_ratio", "v_ideal_secondary_pu", "v_drop_est_pu", "v_secondary_est_pu",
-        "flag_v_window_limit", "p_cap_forward_pu",
+        "eta",
+        "P_core_W",
+        "P_cu_W",
+        "Q_t_var",
+        "I_primary_A",
+        "I_secondary_A",
+        "tap_index",
+        "actual_ratio",
+        "v_ideal_secondary_pu",
+        "v_drop_est_pu",
+        "v_secondary_est_pu",
+        "flag_v_window_limit",
+        "p_cap_forward_pu",
     )
 
     def __init__(self, *args, **kwargs) -> None:
@@ -183,7 +193,10 @@ class AcTransformer(PlantUnit):
         return {
             "primary": PortCapability(-INF, INF, -INF, INF, i_max_a=c.i_primary_max_a),
             "secondary": PortCapability(
-                -cap, -min(c.p_min_pu * s, cap), -c.q_max_pu * s, -c.q_min_pu * s,
+                -cap,
+                -min(c.p_min_pu * s, cap),
+                -c.q_max_pu * s,
+                -c.q_min_pu * s,
                 i_max_a=c.i_secondary_max_a,
             ),
         }
@@ -244,9 +257,7 @@ class AcTransformer(PlantUnit):
             "v_ideal_secondary_pu": v_ideal,
             "v_drop_est_pu": drop,
             "v_secondary_est_pu": v_est,
-            "flag_v_window_limit": float(
-                not c.v_secondary_min_pu <= v_est <= c.v_secondary_max_pu
-            ),
+            "flag_v_window_limit": float(not c.v_secondary_min_pu <= v_est <= c.v_secondary_max_pu),
             "p_cap_forward_pu": self.forward_cap_w(ctx) / sec.base.s_base_va,
         }
         self.p_out_prev_pu = p_out / sec.base.s_base_va

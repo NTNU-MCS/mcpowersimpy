@@ -112,8 +112,9 @@ class StochasticHotelLoad(DriveConsumer):
             key.append(1)  # standalone use: distinct stream from the engine-seeded one
         self.rng = np.random.default_rng(key)
         n = len(self._amp)
-        self.xi = (self.rng.standard_normal(n) if self.cfg.noise_init == "stationary"
-                   else np.zeros(n))
+        self.xi = (
+            self.rng.standard_normal(n) if self.cfg.noise_init == "stationary" else np.zeros(n)
+        )
 
     # -- demand --------------------------------------------------------------------------------
 
@@ -122,8 +123,9 @@ class StochasticHotelLoad(DriveConsumer):
         return float(self._p0[max(idx, 0)])
 
     def block_w(self, t_s: float) -> float:
-        return math.fsum(b.p_w for b in self.cfg.blocks
-                         if any(on <= t_s < off for on, off in b.intervals_s))
+        return math.fsum(
+            b.p_w for b in self.cfg.blocks if any(on <= t_s < off for on, off in b.intervals_s)
+        )
 
     def noise_w(self) -> float:
         return float(np.dot(self._amp, self.xi)) if self._amp.size else 0.0

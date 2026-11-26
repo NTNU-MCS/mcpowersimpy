@@ -53,8 +53,9 @@ class PowerSource(PlantUnit):
             m is Mode.VF and kind is not PortKind.AC
         )
         if wrong_bus:
-            raise ValueError(f"unit '{self.name}': mode {m.value} needs a "
-                             f"{'DC' if m is Mode.VDC else 'AC'} bus")
+            raise ValueError(
+                f"unit '{self.name}': mode {m.value} needs a {'DC' if m is Mode.VDC else 'AC'} bus"
+            )
         super().set_mode(m)
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:

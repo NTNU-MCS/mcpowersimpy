@@ -259,15 +259,15 @@ class DriveConsumer(IdealConsumer):
         p = math.fsum(f.p_w for f in flows.values())
         return -self.drive_eta(p, ctx) * p if self.has_drive else -p
 
-    def drive_metrics(self, ctx: StepContext, flows: Mapping[str, PortFlow], demand_w: float
-                      ) -> dict[str, float]:
+    def drive_metrics(
+        self, ctx: StepContext, flows: Mapping[str, PortFlow], demand_w: float
+    ) -> dict[str, float]:
         """``P_unserved_W`` and, with a drive, ``eta_drive``, ``P_shaft_W``, ``P_loss_drive_W``."""
         p = math.fsum(f.p_w for f in flows.values())
         out = {"P_unserved_W": max(0.0, demand_w - p)}
         if self.has_drive:
             eta = self.drive_eta(p, ctx)
-            out.update({"eta_drive": eta, "P_shaft_W": eta * p,
-                        "P_loss_drive_W": (1.0 - eta) * p})
+            out.update({"eta_drive": eta, "P_shaft_W": eta * p, "P_loss_drive_W": (1.0 - eta) * p})
         return out
 
     def drive_channels(self) -> tuple[str, ...]:
@@ -291,8 +291,10 @@ class EtaTwoPortBase(PlantUnit):
         port_names = {p.name for p in self.ports}
         for vp in voltage_ports(spec):
             if vp not in port_names:
-                raise ValueError(f"unit '{self.name}': efficiency voltage_port '{vp}' is not a "
-                                 f"port {sorted(port_names)}")
+                raise ValueError(
+                    f"unit '{self.name}': efficiency voltage_port '{vp}' is not a "
+                    f"port {sorted(port_names)}"
+                )
         if axis_port is not None and axis_port not in port_names:
             raise ValueError(f"unit '{self.name}': efficiency axis port '{axis_port}' unknown")
         self._eff: EfficiencyModel = build_efficiency(spec, self.provenance, self.default_eta)
@@ -344,8 +346,7 @@ class EtaTwoPortBase(PlantUnit):
 
     def _loss_at(self, ctx: StepContext | None, p_axis_w: float) -> float:
         if ctx is None:  # standby loss of a loss model: no bus-dependent quantity at zero
-            op: dict[str, Any] = {"output_power_w": 0.0, "output_current_a": 0.0,
-                                  "forward": True}
+            op: dict[str, Any] = {"output_power_w": 0.0, "output_current_a": 0.0, "forward": True}
             return float(self._eff.loss_w(0.0, 0.0, **op))
         op = self.axis_operating_point(ctx, p_axis_w)
         load_pu = self.bus_of(ctx, self.axis_port).p_to_pu(abs(p_axis_w))
@@ -370,8 +371,11 @@ class EtaTwoPortBase(PlantUnit):
         # h(x) = -p_other_from_axis(x) is increasing in x.
         if p_other_w < 0.0:  # power leaves at the other port, enters at the axis port: x >= |P|
             return solve_increasing(
-                lambda x: -self.p_other_from_axis(ctx, x), -p_other_w, -p_other_w,
-                2.0 * -p_other_w, tol,
+                lambda x: -self.p_other_from_axis(ctx, x),
+                -p_other_w,
+                -p_other_w,
+                2.0 * -p_other_w,
+                tol,
             )
         return solve_increasing(  # power enters at the other port: x in [-P, 0)
             lambda x: -self.p_other_from_axis(ctx, x), -p_other_w, -p_other_w, 0.0, tol
