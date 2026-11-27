@@ -107,7 +107,10 @@ Network roles in the balance solver (`docs/modules/network_balance.md`):
 
 - **Follower** (`P`, `I`): its flow at `ref_port()` is `reference(ctx)` clipped to the capability
   of that port. `set_reference(p, q)` sets the reference (the unit field `reference` gives
-  the initial value); units with profiles override `reference`.
+  the initial value); units with profiles override `reference`. In mode `I`,
+  `set_current_reference(i_a)` sets the current reference (initial value: the type's
+  `i_set_a`); the type converts it to the port power and documents the quantity and sign.
+  Types without mode `I` reject it.
 - **Balancing** (`Vdc`, `Vf`, `droop`): delivers a share of its island's balance at
   `regulated_port()`. Several balancing units in one island share by `balance_priority` (lower
   first, distinct values) or by a `Droop` law (D = p0_w + k_w * delta). A type with
@@ -129,6 +132,7 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 | `channels()` | metric names declared before the run |
 | `voltage_setpoint()` | setpoint held on the regulated bus |
 | `reference(ctx)`, `set_reference()` | follower reference at `ref_port()` |
+| `set_current_reference()`, `current_setpoint` | current reference of mode `I` (A) |
 | `internal_power_w(flows, ctx)`, `loss_w(flows, ctx)` | internal source power and unit loss |
 | `flags()` | READY, RUN, FAULT, LIMITING, GFM_ROLE, GFL_ROLE |
 

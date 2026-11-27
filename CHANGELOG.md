@@ -146,6 +146,15 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - `StochasticHotelLoad` (D4.2 hotel model): phase base load, Ornstein-Uhlenbeck coloured noise
   with exact discretisation, scheduled block loads; seeded from the scenario seed and the unit
   name (`seed_rng`, called by the engine).
+- Current-reference command for mode `I` (WP3): timeline event `current_reference`
+  (`unit`, `i_a`; validated against the type's modes; the mode is not changed) and supervisor
+  command `SupervisorView.set_current` (`Commands.follow_current`; mode `I` until the next
+  supervisor run, then the configured mode, power reference and current reference return).
+  `Unit.set_current_reference` and `current_setpoint`; the quantity and sign are those of the
+  type's `i_set_a`, which stays the initial value. Used by `DcDcConverter` and `FcLvdcConv`
+  in mode `I` (`tests/integration/test_current_reference.py`).
+- CI step `ruff format --check .`; `.git-blame-ignore-revs` lists the formatting-only commit
+  of WP3; `ruff` pinned to `>=0.14.10,<0.15` in the `dev` extra.
 
 ### Changed
 - Plant modules moved from `plant_modules/power_*` to

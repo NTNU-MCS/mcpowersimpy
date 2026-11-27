@@ -391,6 +391,8 @@ class Unit(ABC):
         self._reference = PortFlow(0.0)
         if reference is not None:
             self.set_reference(reference.p_w, reference.q_var)
+        # Current reference of mode I (A); types with mode I set it from their ``i_set_a``.
+        self._current_ref = 0.0
         self.set_mode(self.default_mode if mode is None else mode)
 
     # -- contract -------------------------------------------------------------------------
@@ -498,6 +500,25 @@ class Unit(ABC):
     def reference_setpoint(self) -> PortFlow:
         """Reference set by ``set_reference`` (before profiles of ``reference``)."""
         return self._reference
+
+    def set_current_reference(self, i_a: float) -> None:
+        """Set the current reference of mode ``I`` (A).
+
+        The quantity and sign are those of the type's ``i_set_a`` (its initial value), documented
+        per type: for example the control-port current of ``DcDcConverter`` (positive from the
+        bus into the unit) or the LVDC current i_lvdc of ``FcLvdcConv`` (positive into LVDC,
+        D4.2). Types without mode ``I`` reject it. The mode is not changed.
+        """
+        if Mode.I not in self.modes:
+            raise ValueError(f"unit '{self.name}' has no mode I for a current reference")
+        if not math.isfinite(i_a):
+            raise ValueError(f"unit '{self.name}': current reference must be finite")
+        self._current_ref = float(i_a)
+
+    @property
+    def current_setpoint(self) -> float:
+        """Current reference of mode ``I`` set by ``set_current_reference`` (A)."""
+        return self._current_ref
 
     def reference(self, ctx: StepContext) -> PortFlow:
         """Follower reference for this step. Units with profiles override this."""

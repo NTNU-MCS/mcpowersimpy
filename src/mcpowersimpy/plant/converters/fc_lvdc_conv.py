@@ -16,9 +16,11 @@ into the LVDC bus, D4.2 i_lvdc) the limits at dc_out are
 [v_fc_min_pu, v_fc_max_pu] or the LV voltage outside [v_min_pu, v_max_pu].
 
 Modes (v0.1 names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current reference
-i_set_a), ``Vdc`` (CV; regulates dc_out at v_ref clipped to [v_min_pu, v_max_pu]), ``standby``.
-The full CC/CV/CP behaviour, the combined FC + converter map (option B) and the BoP current
-relation of D4.2 are planned for WP3. ``docs/modules/fc_lvdc_conv.md``.
+i_lvdc*, positive into LVDC as in D4.2; initial value ``i_set_a``, then the timeline event
+``current_reference`` or the supervisor command ``set_current``), ``Vdc`` (CV; regulates dc_out
+at v_ref clipped to [v_min_pu, v_max_pu]), ``standby``. The combined FC + converter map
+(option B) and the BoP current relation of D4.2 are planned for later WP3 steps.
+``docs/modules/fc_lvdc_conv.md``.
 """
 
 from __future__ import annotations
@@ -98,13 +100,15 @@ class FcLvdcConv(EtaTwoPortBase):
         super().__init__(*args, **kwargs)
         c = self.cfg = FcLvdcConvParams.model_validate(self.params)
         self.setup_efficiency(c.efficiency, c.efficiency_axis.port, c.efficiency_axis.quantity)
+        self.set_current_reference(c.i_set_a)
         self.i_prev_a = 0.0
         self.p_prev_w = 0.0
 
     def i_cmd_a(self, ctx: StepContext) -> float:
         c = self.cfg
         d = ramp_span(c.i_ramp_a_per_s, ctx.ramp_dt_s)
-        return clamp(clamp(c.i_set_a, self.i_prev_a - d, self.i_prev_a + d), -c.i_max_a, c.i_max_a)
+        i_ref = self.current_setpoint
+        return clamp(clamp(i_ref, self.i_prev_a - d, self.i_prev_a + d), -c.i_max_a, c.i_max_a)
 
     def window_blocked(self, ctx: StepContext) -> bool:
         c = self.cfg

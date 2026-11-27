@@ -2,10 +2,11 @@
 
 Per plant step k at t_k (``core.timebase``):
 
-1. Restore the configured state: modes and references changed by supervisor commands are
-   reset and commanded limits cleared (commands never change unit parameters).
-2. Timeline events due at t_k: mode, reference, lifecycle command, tie state. They change the
-   configured state.
+1. Restore the configured state: modes and power and current references changed by
+   supervisor commands are reset and commanded limits cleared (commands never change unit
+   parameters).
+2. Timeline events due at t_k: mode, power reference, current reference, lifecycle command,
+   tie state, tap. They change the configured state.
 3. Supervisor (every ``supervisor.every_n_steps`` steps): reads the plant through a
    ``SupervisorView`` and issues commands; the commands of its last run are applied on top of
    the configured state until its next run.
@@ -42,6 +43,7 @@ import numpy as np
 
 from mcpowersimpy.config.build import build_network, solver_settings
 from mcpowersimpy.config.schema import (
+    CurrentReferenceEvent,
     LifecycleEvent,
     ModeEvent,
     ReferenceEvent,
@@ -96,7 +98,8 @@ class Engine:
 
         self._late_ok = late_ok
         self._commands = Commands()
-        self._saved: dict[str, tuple[Mode, PortFlow]] = {}
+        # Configured (mode, power reference, current reference) of units with a command.
+        self._saved: dict[str, tuple[Mode, PortFlow, float]] = {}
         self.event_log: list[dict[str, Any]] = []
 
     def declared_channels(self) -> list[str]:
@@ -130,10 +133,12 @@ class Engine:
     # -- configured state and commands -------------------------------------------------------
 
     def _restore(self) -> None:
-        for name, (mode, ref) in self._saved.items():
+        for name, (mode, ref, i_ref) in self._saved.items():
             u = self.net.units[name]
             u.set_mode(mode)
             u.set_reference(ref.p_w, ref.q_var)
+            if Mode.I in u.modes:
+                u.set_current_reference(i_ref)
         self._saved.clear()
         for u in self.net.units.values():
             u.clear_limits()
@@ -141,9 +146,14 @@ class Engine:
     def _apply_commands(self, cmds: Commands) -> None:
         for name, flow in cmds.references.items():
             u = self.net.units[name]
-            self._saved[name] = (u.mode, u.reference_setpoint)
+            self._saved[name] = (u.mode, u.reference_setpoint, u.current_setpoint)
             u.set_mode(Mode.P)
             u.set_reference(flow.p_w, flow.q_var)
+        for name, i_a in cmds.current_references.items():
+            u = self.net.units[name]
+            self._saved[name] = (u.mode, u.reference_setpoint, u.current_setpoint)
+            u.set_mode(Mode.I)
+            u.set_current_reference(i_a)
         for name, items in cmds.limits.items():
             u = self.net.units[name]
             for port, lo, hi in items:
@@ -163,6 +173,9 @@ class Engine:
             elif isinstance(ev, ReferenceEvent):
                 u.set_reference(ev.p_w, ev.q_var)
                 entry.update(p_w=ev.p_w, q_var=ev.q_var)
+            elif isinstance(ev, CurrentReferenceEvent):
+                u.set_current_reference(ev.i_a)
+                entry["i_a"] = ev.i_a
             elif isinstance(ev, LifecycleEvent):
                 entry["accepted"] = u.lifecycle.command(ev.command, t_s, ev.code)
                 entry["command"] = ev.command.value

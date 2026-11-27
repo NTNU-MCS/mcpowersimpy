@@ -101,6 +101,7 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 |---|---|
 | `mode` | `unit`, `mode` (supported by the type) |
 | `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port) |
+| `current_reference` | `unit` (a type with mode `I`), `i_a`: current reference of mode `I` in A, with the quantity and sign of the type's `i_set_a` (`DcDcConverter`: control-port current, positive from the bus into the unit; `FcLvdcConv`: i_lvdc, positive into LVDC). The mode is not changed (use a `mode` event) |
 | `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |
 | `tie` | `tie`, `closed` |
 | `tap` | `unit` (a type with a tap changer, `AcTransformer`), `tap_index` (clipped to the unit's tap range) |

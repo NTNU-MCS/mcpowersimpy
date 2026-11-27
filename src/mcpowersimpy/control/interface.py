@@ -8,7 +8,10 @@ reads the plant through a ``SupervisorView`` and acts only through commands:
 - ``follow_output(unit, p_pu)``: make the unit a ``P``-mode follower delivering p_pu at its output
   port (p_pu < 0 reverses the flow); the island of that port is then balanced by the other units
   of its balancing set;
-- ``follow(unit, p_w)``: ``P``-mode follower with the port-power reference p_w at ``ref_port``.
+- ``follow(unit, p_w)``: ``P``-mode follower with the port-power reference p_w at ``ref_port``;
+- ``set_current(unit, i_a)``: ``I``-mode follower with the current reference i_a (A), with the
+  quantity and sign of the type's ``i_set_a`` (for example the control-port current of
+  ``DcDcConverter``, i_lvdc of ``FcLvdcConv``).
 
 Commands hold until the next supervisor run; the engine then restores the configured modes,
 references and limits before the supervisor acts again. Unit parameters are never changed.
@@ -38,9 +41,14 @@ from mcpowersimpy.core.network import Network
 
 @dataclass
 class Commands:
-    """Commands of one supervisor run: references and limits per unit."""
+    """Commands of one supervisor run: power or current references and limits per unit.
+
+    A unit holds at most one reference command per run; the last of ``follow`` and
+    ``follow_current`` wins.
+    """
 
     references: dict[str, PortFlow] = field(default_factory=dict)
+    current_references: dict[str, float] = field(default_factory=dict)
     limits: dict[str, list[tuple[str, float, float]]] = field(default_factory=dict)
 
     def follow(self, unit: Unit, p_w: float, q_var: float = 0.0) -> None:
@@ -48,7 +56,18 @@ class Commands:
             raise ValueError(f"unit '{unit.name}': non-finite reference command")
         if Mode.P not in unit.modes:
             raise ValueError(f"unit '{unit.name}' has no mode P for a reference command")
+        self.current_references.pop(unit.name, None)
         self.references[unit.name] = PortFlow(float(p_w), float(q_var))
+
+    def follow_current(self, unit: Unit, i_a: float) -> None:
+        """Mode ``I`` with the current reference i_a (quantity and sign of the type's
+        ``i_set_a``)."""
+        if not math.isfinite(i_a):
+            raise ValueError(f"unit '{unit.name}': non-finite current reference command")
+        if Mode.I not in unit.modes:
+            raise ValueError(f"unit '{unit.name}' has no mode I for a current reference")
+        self.references.pop(unit.name, None)
+        self.current_references[unit.name] = float(i_a)
 
     def limit(
         self, unit: Unit, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf
@@ -57,7 +76,7 @@ class Commands:
         self.limits.setdefault(unit.name, []).append((port, float(p_min_w), float(p_max_w)))
 
     def __bool__(self) -> bool:
-        return bool(self.references or self.limits)
+        return bool(self.references or self.current_references or self.limits)
 
 
 class SupervisorView:
@@ -181,6 +200,10 @@ class SupervisorView:
 
     def follow(self, unit: Unit, p_w: float) -> None:
         self.commands.follow(unit, p_w)
+
+    def set_current(self, unit: Unit, i_a: float) -> None:
+        """Mode ``I`` with the current reference i_a (A; quantity and sign of ``i_set_a``)."""
+        self.commands.follow_current(unit, i_a)
 
 
 def merged_config(spec: Any) -> dict[str, Any]:

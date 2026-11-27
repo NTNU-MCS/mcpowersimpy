@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import pytest
 from ideal_units import EtaTwoPort, IdealLoad, IdealSource
+from plant_samples import ctx, make
 
 from mcpowersimpy.control.interface import Commands, SupervisorView
-from mcpowersimpy.core.contract import BusState, PortCapability, PortKind, StepContext
+from mcpowersimpy.core.contract import BusState, Mode, PortCapability, PortKind, StepContext
 from mcpowersimpy.core.network import Network
 from mcpowersimpy.core.per_unit import PUBase
 
@@ -66,3 +68,51 @@ def test_view_demand_roles_and_commands() -> None:
     assert cmds.references["conv"].p_w == 20.0e3
     with pytest.raises(ValueError):
         cmds.follow(conv, math.nan)
+    # The ideal two-port has no mode I.
+    with pytest.raises(ValueError, match="no mode I"):
+        view.set_current(conv, 10.0)
+
+
+# -- current reference of mode I (WP3 step a) -------------------------------------------------
+
+
+def test_set_current_reference_initial_value_and_rejections(tmp_path: Path) -> None:
+    hub = make("DcDcConverter", tmp_path, mode="I", i_set_a=40.0, control_port="dc_in")
+    assert hub.current_setpoint == 40.0  # i_set_a is the initial value
+    c = ctx()
+    assert hub.reference(c).p_w == pytest.approx(40.0 * 5000.0)  # dc_in on DC2 (5 kV)
+    hub.set_current_reference(-25.0)
+    assert hub.mode is Mode.I and hub.reference(c).p_w == pytest.approx(-25.0 * 5000.0)
+    for bad in (math.nan, math.inf):
+        with pytest.raises(ValueError, match="finite"):
+            hub.set_current_reference(bad)
+    assert hub.current_setpoint == -25.0
+    load = make("ConstantPowerLoad", tmp_path)
+    with pytest.raises(ValueError, match="no mode I"):
+        load.set_current_reference(1.0)
+
+
+def test_fc_converter_current_reference_with_ramp(tmp_path: Path) -> None:
+    conv = make("FcLvdcConv", tmp_path, mode="I", i_ramp_a_per_s=10.0)
+    c = ctx()  # dt 1 s; dc_out on DC1 (800 V)
+    assert conv.reference(c).p_w == 0.0  # i_set_a = 0 by default
+    conv.set_current_reference(50.0)
+    # Ramp: 0 + 10 A/s * 1 s = 10 A injected into LVDC.
+    assert conv.reference(c).p_w == pytest.approx(-10.0 * 800.0)
+
+
+def test_commands_current_reference_last_command_wins(tmp_path: Path) -> None:
+    hub = make("DcDcConverter", tmp_path)
+    cmds = Commands()
+    assert not cmds
+    cmds.follow_current(hub, 30.0)
+    assert cmds and cmds.current_references == {"dcdcconverter": 30.0}
+    cmds.follow(hub, 1.0e3)
+    assert "dcdcconverter" not in cmds.current_references
+    assert cmds.references["dcdcconverter"].p_w == 1.0e3
+    cmds.follow_current(hub, 5.0)
+    assert cmds.references == {} and cmds.current_references == {"dcdcconverter": 5.0}
+    with pytest.raises(ValueError, match="non-finite"):
+        cmds.follow_current(hub, math.inf)
+    with pytest.raises(ValueError, match="no mode I"):
+        cmds.follow_current(make("PowerSource", tmp_path), 1.0)

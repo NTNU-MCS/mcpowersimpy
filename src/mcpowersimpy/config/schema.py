@@ -218,6 +218,15 @@ class ReferenceEvent(_Event):
     q_var: float = 0.0
 
 
+class CurrentReferenceEvent(_Event):
+    """Current reference of mode ``I`` (A), with the quantity and sign of the type's
+    ``i_set_a``; the mode is not changed (use a ``mode`` event)."""
+
+    action: Literal["current_reference"]
+    unit: Name
+    i_a: float
+
+
 class LifecycleEvent(_Event):
     action: Literal["lifecycle"]
     unit: Name
@@ -240,7 +249,7 @@ class TapEvent(_Event):
 
 
 TimelineEvent = Annotated[
-    ModeEvent | ReferenceEvent | LifecycleEvent | TieEvent | TapEvent,
+    ModeEvent | ReferenceEvent | CurrentReferenceEvent | LifecycleEvent | TieEvent | TapEvent,
     Field(discriminator="action"),
 ]
 
@@ -353,6 +362,8 @@ class Scenario(Strict):
             elif isinstance(ev, ReferenceEvent) and ev.q_var != 0.0:
                 if ref_port_kind(units[ev.unit]) is not PortKind.AC:
                     errors.append(f"{where}: reactive reference needs an AC port")
+            elif isinstance(ev, CurrentReferenceEvent) and Mode.I not in ut.modes:
+                errors.append(f"{where}: unit '{ev.unit}' has no mode I for a current reference")
             elif isinstance(ev, TapEvent) and not callable(getattr(ut.cls, "set_tap", None)):
                 errors.append(f"{where}: unit '{ev.unit}' has no tap changer")
 

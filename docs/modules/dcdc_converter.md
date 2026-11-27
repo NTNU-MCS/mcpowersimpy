@@ -33,8 +33,10 @@ D4.2 DC hub: `quadratic_loss_current` at `dc_in`, current:
     charge (i_b < 0):      p_out = v_b |i_b|,  p_in = p_out + p_loss,  i_lv = -p_in / v_lv
     eta_hub = p_out / (p_out + p_loss)
 
-Mode `I`: current reference `i_set_a` at the control port (positive from the bus into the unit,
-so a battery discharge is positive as D4.2 i_b). Mode `P` at the battery side gives
+Mode `I`: current reference at the control port (positive from the bus into the unit, so a
+battery discharge is positive as D4.2 i_b). Initial value `i_set_a`; the timeline event
+`current_reference` and the supervisor command `set_current` change it
+(`scenario_schema.md`, `supervisors.md`). Mode `P` at the battery side gives
 i_b* = p_b* / v_b. Current-loop dynamics (D4.2 di_b/dt = alpha (u - i_b)) as an exact
 first-order lag with `tau_i_s` = 1 / alpha on the current reference in `P` and `I` (default 0).
 

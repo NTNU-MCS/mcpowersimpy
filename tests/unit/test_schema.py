@@ -258,6 +258,15 @@ def test_timeline_events_parse_and_cross_check() -> None:
         ({"at_s": 1.0, "action": "explode", "unit": "conv"}, "action"),
         ({"at_s": -1.0, "action": "tie", "tie": "T", "closed": True}, "greater than or equal"),
         ({"at_s": 1.0, "action": "lifecycle", "unit": "load", "command": "BOOM"}, "command"),
+        (
+            {"at_s": 1.0, "action": "current_reference", "unit": "conv", "i_a": 5.0},
+            "has no mode I for a current reference",
+        ),
+        (
+            {"at_s": 1.0, "action": "current_reference", "unit": "conv", "i_a": math.inf},
+            "finite",
+        ),
+        ({"at_s": 1.0, "action": "current_reference", "unit": "conv"}, "i_a"),
     ]
     for ev, fragment in bad:
         d = copy.deepcopy(doc)

@@ -26,10 +26,11 @@ are planned for WP4.
 
 ## Step
 
-1. **Configured state.** Modes and references changed by supervisor commands are restored and
-   commanded limits are cleared. Commands never change unit parameters.
-2. **Timeline.** Due events change the configured state: `mode`, `reference`, `lifecycle`
-   (lifecycle command; a rejected command is logged with `accepted: false`), `tie`.
+1. **Configured state.** Modes and power and current references changed by supervisor commands
+   are restored and commanded limits are cleared. Commands never change unit parameters.
+2. **Timeline.** Due events change the configured state: `mode`, `reference`,
+   `current_reference`, `lifecycle` (lifecycle command; a rejected command is logged with
+   `accepted: false`), `tie`, `tap`.
 3. **Supervisor** (if due). It reads the plant through a `SupervisorView` and issues commands
    (`docs/modules/supervisors.md`). The commands of its last run are applied on top of the
    configured state at every step until its next run.
@@ -77,7 +78,8 @@ The channels are declared before the run; the command line writes `timeseries.pa
 
 `tests/integration/test_engine.py` (routing, supervisor commands held for one run and restored,
 `every_n_steps`, topology error after a command, timeline mode, reference, lifecycle and tie
-events, steady-state initialization), `tests/unit/test_timebase.py`,
+events, steady-state initialization), `tests/integration/test_current_reference.py` (current
+reference by timeline and supervisor, restore), `tests/unit/test_timebase.py`,
 `tests/integration/test_charging.py`; all generic scenarios run clean (`tests/unit`,
 `tests/integration`, `tests/system`); the regression KPIs of the SST vessel cases C1 to C3
 match the v0.1 reference within 0.1 % (`tests/regression/test_sst_vessel.py`). Until WP1 step 7

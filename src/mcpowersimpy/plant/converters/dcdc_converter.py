@@ -20,8 +20,10 @@ and following (at the control port) see the same limits. Optional voltage-window
 the control port: outside [v_min_pu, v_max_pu] the window collapses to zero.
 
 Modes: ``P`` (CP: power reference at the control port; D4.2 i_b* = p_b* / v_b), ``I`` (CC:
-current reference ``i_set_a`` at the control port, positive from the bus into the unit, so a
-discharge at the battery side is positive as in D4.2), ``Vdc`` (CV: regulates dc_out), ``standby``.
+current reference at the control port, positive from the bus into the unit, so a discharge at
+the battery side is positive as in D4.2; initial value ``i_set_a``, then the timeline event
+``current_reference`` or the supervisor command ``set_current``), ``Vdc`` (CV: regulates dc_out),
+``standby``.
 Current-loop dynamics (D4.2 di_b/dt = alpha (u - i_b)) as an exact first-order lag with
 tau_i_s = 1 / alpha on the current reference in P and I mode (deviation No. 2; default 0).
 ``docs/modules/dcdc_converter.md``.
@@ -127,6 +129,7 @@ class DcDcConverter(EtaTwoPortBase):
         super().__init__(*args, **kwargs)
         c = self.cfg = DcDcConverterParams.model_validate(self.params)
         self.setup_efficiency(c.efficiency, c.efficiency_axis.port, c.efficiency_axis.quantity)
+        self.set_current_reference(c.i_set_a)
         self.i_prev_a = c.i_init_a
 
     # -- helpers -------------------------------------------------------------------------------
@@ -179,7 +182,7 @@ class DcDcConverter(EtaTwoPortBase):
     def reference(self, ctx: StepContext) -> PortFlow:
         c = self.cfg
         if self.mode is Mode.I:
-            i_target = c.i_set_a
+            i_target = self.current_setpoint
         elif c.tau_i_s > 0.0:
             i_target = super().reference(ctx).p_w / self._v_ctrl(ctx)
         else:

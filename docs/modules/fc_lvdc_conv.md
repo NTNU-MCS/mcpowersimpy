@@ -26,9 +26,11 @@ With i = -P_dc_out / V_out (current injected into the LVDC bus, D4.2 i_lvdc):
     max(-i_max, i_prev - rho_I dt) <= i <= min(i_max, i_prev + rho_I dt)   (LV current, ramp)
     |P_dc_out - P_prev| <= rho_P S_out dt                                   (power ramp)
     P_dc_in <= V_fc i_fc,max                                                (stack current)
-    I mode: P_dc_out = -V_out i_cmd,  i_cmd = clip(clip(i_set_a, i_prev +- rho_I dt), +-i_max_a)
+    I mode: P_dc_out = -V_out i_cmd,  i_cmd = clip(clip(i_ref, i_prev +- rho_I dt), +-i_max_a)
     Vdc mode: setpoint clip(v_ref_pu, v_min_pu, v_max_pu)
 
+i_ref is the CC reference i_lvdc* (A, positive into LVDC as D4.2): initial value `i_set_a`, then
+the timeline event `current_reference` or the supervisor command `set_current` (C1).
 The stack-current limit is mapped to dc_out through the loss model. With
 `interlock_voltage_windows` the window collapses to zero while the stack voltage is outside
 [v_fc_min_pu, v_fc_max_pu] or the LV voltage outside [v_min_pu, v_max_pu]. Flags:
