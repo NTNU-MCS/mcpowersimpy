@@ -1,0 +1,101 @@
+# WP3: fuel-cell system and BESS on LVDC, option B (FuelCellSystem: stack and converter as one
+# unit), with a fuel-cell trip; the same sequence as fc_bess_lvdc_trip.yaml (option A):
+#   0 s     FC system request 60 kW at LVDC (ramp and minimum 0.1 pu of the 92.55 kW output
+#           rating); load 80 kW, the BESS (converter in Vdc) supplies the rest
+#   60 s    load step 80 -> 110 kW (second load switched on): the BESS takes the step
+#   120 s   FC trip (one event: the converter is part of the unit): the BESS takes the full load
+# Stack and converter data as in units/fuel_cell_system_cr.yaml (the same 100 kW stack and
+# boost converter as option A; fuel and decay on the stack net power); BESS as in
+# fc_bess_lvdc_trip.yaml. Provenance in data/generic/SOURCES.md.
+schema_version: 1
+meta:
+  name: fc_system_bess_trip
+  description: FC system (option B) and BESS on LVDC, load step at 60 s, FC trip at 120 s
+runtime:
+  dt_s: 1.0
+  steps: 180
+  seed: 1
+buses:
+- name: LVDC
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 100000.0
+- name: ESS
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 100000.0
+units:
+- name: fcs
+  type: FuelCellSystem
+  ports:
+    dc: LVDC
+  mode: P
+  reference:
+    p_w: -60000.0
+  params:
+    p_rated_w: 92551.947  # LVDC output at the 100 kW stack rating (boost loss 7.45 kW)
+    lhv_kwh_per_kg: 33.33
+    polarization: {type: linear, e_oc_v: 900.0, v_max_v: 800.0, v_min_v: 430.0, i_min_a: 20.0, i_max_a: 280.0}
+    bop: {type: lumped}
+    system_efficiency:
+      type: converter
+      efficiency: {type: quadratic_loss, a0_w: 42.8558, a1: 0.00242875, a2_per_w: 8.38259e-7}
+    fuel:
+      basis: sfc
+      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      quantity: eta
+      power_col: p_pu
+      power_unit: pu
+      bol_col: eta
+    degradation:
+      type: voltage_decay
+      n_cells: 900
+      rate_low_uv_per_h: 10.17
+      rate_high_uv_per_h: 11.74
+      rate_transient_uv_per_pu: 0.21168
+      rate_start_stop_uv_per_cycle: 23.91
+    p_min_pu: 0.1
+    ramp_p_pu_per_s: 0.1
+    di_max_a_per_s: 28.0
+- name: bess_conv
+  type: DcDcConverter
+  ports:
+    dc_in: ESS
+    dc_out: LVDC
+  mode: Vdc
+  params:
+    p_max_pu: 1.5
+    efficiency: {type: constant, eta: 0.97}
+- name: battery
+  type: BatteryPack
+  ports:
+    dc: ESS
+  mode: Vdc
+  params:
+    q_nom_ah: 125.0
+    ocv: {type: csv, file: data/generic/battery/ocv_linear.csv}
+    soc_init: 0.6
+    soc_min: 0.2
+    soc_max: 0.8
+    p_max_pu: 1.6
+    p_min_pu: -1.6
+    i_discharge_max_a: 250.0
+    i_charge_max_a: 250.0
+    c_discharge_max: 2.0
+    c_charge_max: 2.0
+- name: load
+  type: ConstantPowerLoad
+  ports:
+    terminal: LVDC
+  params:
+    p_w: 80000.0
+- name: load_step
+  type: ConstantPowerLoad
+  ports:
+    terminal: LVDC
+  mode: "off"
+  params:
+    p_w: 30000.0
+timeline:
+- {at_s: 60.0, action: mode, unit: load_step, mode: P}
+- {at_s: 120.0, action: lifecycle, unit: fcs, command: TRIP, code: fc_trip}

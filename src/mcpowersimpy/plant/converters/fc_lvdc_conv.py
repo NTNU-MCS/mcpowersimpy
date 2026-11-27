@@ -13,7 +13,10 @@ into the LVDC bus, D4.2 i_lvdc) the limits at dc_out are
     P_dc_in >= p_in_min_w  (in RUN; the minimum draw holds the least delivery at dc_out)
 
 (the stack-side limits are mapped to dc_out through the loss model; V_fc is the stack-bus
-voltage, which a ``FuelCell`` in ``Vdc`` publishes as v_fc(i_prev)). ``p_in_min_w`` is the
+voltage, which a ``FuelCell`` in ``Vdc`` publishes as v_fc(i_prev)). The minimum draw is applied
+to the static window first; where the ramps or current limits do not overlap it (for example
+the first step from zero), the least delivery that meets the minimum is held, so the stack
+never runs below its minimum load (the ramps yield). ``p_in_min_w`` is the
 minimum load of the stack (for example P_net(i_min) of the fuel cell): a reference below it
 delivers the equivalent of the minimum (``flag_p_min_limit``) and the balancing set of the LVDC
 bus absorbs the surplus. The network build warns when a ``FuelCell`` in ``Vdc`` on dc_in has a
@@ -139,6 +142,8 @@ class FcLvdcConv(EtaTwoPortBase):
         if self.window_blocked(ctx):
             lo = hi = 0.0
         else:
+            if c.p_in_min_w > 0.0:  # minimum stack draw: least delivery at dc_out
+                hi = max(lo, min(hi, self.p_other(ctx, "dc_in", c.p_in_min_w)))
             if c.i_max_a < BIG or c.i_ramp_a_per_s < BIG:
                 d = ramp_span(c.i_ramp_a_per_s, ctx.ramp_dt_s)
                 i_lo = max(-c.i_max_a, self.i_prev_a - d)
@@ -151,9 +156,9 @@ class FcLvdcConv(EtaTwoPortBase):
                 p_in_max = self.bus_of(ctx, "dc_in").v_v * c.i_fc_max_a
                 m_lo, _ = self.map_window(ctx, "dc_in", 0.0, p_in_max)
                 lo = max(lo, m_lo)
-            if c.p_in_min_w > 0.0:  # minimum stack draw: least delivery at dc_out
-                hi = max(lo, min(hi, self.p_other(ctx, "dc_in", c.p_in_min_w)))
-            if lo > hi:  # no overlap: hold the upper bound (least delivery to the LVDC bus)
+            # No overlap: hold the upper bound, the least delivery to the LVDC bus; it meets the
+            # minimum draw, which therefore takes precedence over the ramps and current limits.
+            if lo > hi:
                 lo = hi
         return {"dc_in": PortCapability(-INF, INF), "dc_out": PortCapability(lo, hi)}
 

@@ -47,11 +47,31 @@ base (`FcLvdcConv` uses the S_base of its output bus).
 
 ## Ratings, limits, fuel and degradation
 
-All refer to p_out at the LVDC port, the system designation of D4.2: `p_rated_w` (rating check
-against the maximum p_out of the stack and system efficiency model), `p_min_pu`,
-`ramp_p_pu_per_s`, the degradation regimes (p = p_out / p_rated_w), and a fuel `sfc` table (the
-system SFC or efficiency vs p_out, so m_dot_H2 LHV eta_sys,H2 = p_out). The `faraday` basis uses
-the stack current and gives the same hydrogen flow as option A at the same current.
+Ratings and limits refer to p_out at the LVDC port, the system designation of D4.2:
+`p_rated_w` (rating check against the maximum p_out of the stack and system efficiency model),
+`p_min_pu`, `ramp_p_pu_per_s`.
+
+The fuel `sfc` table and the degradation load regimes refer to the reference power P_ref, set by
+`fuel.power_ref`:
+
+| `power_ref` | P_ref | Rated value P_ref,rated (per-unit base) | Default for |
+|---|---|---|---|
+| `stack` | stack net power, the converter input p_in(p_out); for a combined map the gross power | P_ref at the rated output p_rated_w (BoL) | `converter` |
+| `output` | p_out at the LVDC port | p_rated_w | `combined_map` |
+
+    m_dot_H2 = P_ref SFC(P_ref) / 3.6e9 [kg/s],  eta_net = 1000 / (LHV SFC) (efficiency on P_ref)
+    p = P_ref / P_ref,rated  (voltage-decay regimes and transient |dp|; hours_at_load on
+                              p_max_w scaled by P_ref,rated / p_rated_w)
+
+The default follows the source data: a stack efficiency curve (FC net output before the
+converter, as in the generic data) with a converter model; a combined map includes the
+converter, so its efficiency refers to the output. The rated point of the voltage-decay EoL
+reference (v_cell_ref) is the stack current at the rated output in both cases. The `faraday`
+basis uses the stack current (P_ref only for the regimes and `eta_net`).
+
+With `stack`, option B equals option A with the same stack and converter model when the option-A
+stack is rated at P_ref,rated: same stack current, hydrogen flow, voltage decay and k_eol
+(`tests/integration/test_fc_chain.py`, within 1e-9).
 
 ## Equivalence with option A
 
@@ -77,15 +97,32 @@ system_efficiency:
   x_col: x                      # default
   bol_col: eta_bol              # default
   eol_col: null                 # default: EoL fallback
+fuel:                           # as FuelCell, plus for basis sfc:
+  power_ref: null               # stack | output; default stack (converter), output (combined_map)
 ```
+
+## Generic scenarios
+
+`scenarios/generic/units/fuel_cell_system_cr.yaml` (CR steps through the 10 s reference filter)
+and `subsystems/fc_system_bess_trip.yaml` (the option-B counterpart of `fc_bess_lvdc_trip.yaml`)
+use the generic stack of `fuel_cell.md` and the Ghimire et al. 2022 boost converter (quadratic
+loss fit on 100 kW: a0 = 42.86 W, a1 = 0.00242875, a2 = 8.38259e-7 1/W; curve of record for the
+FC converter). The efficiency curve of Najjaran and Skjetne 2025 is the FC net efficiency
+before the converter and refers to the stack net power (`power_ref` default `stack`) on the
+100 kW stack rating; `p_rated_w` = 92 551.947 W is the LVDC output at that stack rating. At 60 kW
+the two trip scenarios have the same stack current (90.30 A), stack power (63.21 kW) and
+hydrogen flow (3.386 kg/h).
 
 ## Tests
 
 `tests/unit/test_fuel_cell_system.py` (constant and quadratic converter split, standby, rating at
 the port, CR mode, H2 on the output, combined map on the power and current axes, EoL lerp,
 rejections), `tests/integration/test_fc_chain.py` (option A against option B),
-`tests/unit/test_contract_suite.py`.
+`tests/unit/test_contract_suite.py`, `tests/system/test_wp3_scenarios.py` (generic scenarios).
 
 ## References
 
 - STEESMAT D4.2 Sec. 4.3.2 (combined FC + LVDC map) and Sec. 4.4.
+- Ghimire P., Zadeh M., Thorstensen J., Pedersen E. (2022). IEEE Trans. Transp. Electrific. 8(2):
+  1930-1943, Table VIII (boost converter).
+- Najjaran S., Skjetne R. (2025). Ocean Eng. 322: 120223, Fig. 2.

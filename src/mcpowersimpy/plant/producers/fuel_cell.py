@@ -130,9 +130,13 @@ class FuelCell(PlantUnit):
         self.p_cap = self._rating(c)
         self.p_max_w = c.p_max_w if c.p_max_w is not None else c.p_rated_w
         self.p_min_w = c.p_min_pu * c.p_rated_w if c.p_min_pu is not None else 0.0
+        # Per-unit base of the fuel and degradation reference power (p_rated_w for FuelCell).
+        self.p_ref_base_w = self.fuel_power_base_w()
+        self.stack.set_fuel_pu_base(self.p_ref_base_w)
         self.set_current_reference(c.i_set_a)
         self.i_fc = min(c.i_init_a, self.stack.i_cap)
         self.p_prev_w = self.p_port_of_i(self.i_fc)
+        self._p_fuel_prev_w = self.fuel_power_w(self.i_fc, self.p_prev_w)
         self._pref_state = -self.p_prev_w  # filtered PR reference (port power)
         self._iref_state = self.i_fc  # filtered CR reference (A)
         self.m_h2_kg = 0.0
@@ -164,6 +168,16 @@ class FuelCell(PlantUnit):
     def i_of_p_port(self, p_w: float, lo: float, hi: float) -> float:
         """Stack current on [lo, hi] that delivers ``p_w`` at the port."""
         return self.stack.current_of_net_power(p_w, lo, hi)
+
+    def fuel_power_w(self, i: float, p_port: float) -> float:
+        """Reference power of the fuel table and the degradation load regimes (W): the port
+        power, which is the stack net power for ``FuelCell``."""
+        return p_port
+
+    def fuel_power_base_w(self) -> float:
+        """Rated value of ``fuel_power_w`` (per-unit base of the fuel table and the degradation
+        regimes): ``p_rated_w`` for ``FuelCell``."""
+        return self.cfg.p_rated_w
 
     def port_channels_extra(self, i: float, p_port: float) -> dict[str, float]:
         """Type-specific channels of ``commit`` (none for ``FuelCell``)."""
@@ -305,6 +319,7 @@ class FuelCell(PlantUnit):
         v = st.v_fc(i) if running else 0.0
         p_bop = st.p_bop(i) if running else 0.0
         i_bop = p_bop / v if v > 0.0 else 0.0
+        p_ref = self.fuel_power_w(i, p_net) if running else 0.0  # fuel and degradation basis
         # Lifecycle transitions since the last commit: start-ups and stops from RUN.
         new = self.lifecycle.events[self._n_events :]
         self._n_events = len(self.lifecycle.events)
@@ -313,18 +328,18 @@ class FuelCell(PlantUnit):
         # Degradation.
         deg = st.deg
         if isinstance(deg, DegHoursAtLoad) and running:
-            load = clamp(p_net / self.p_max_w, 0.0, 1.0)
+            load = clamp(p_ref / (self.p_max_w * self.p_ref_base_w / c.p_rated_w), 0.0, 1.0)
             st.damage = clamp(st.damage + dt_s / 3600.0 / st.t_life_h(load), 0.0, 1.0)
         elif isinstance(deg, DegVoltageDecay):
-            p_pu = p_net / c.p_rated_w
-            dp_pu = (p_net - self.p_prev_w) / c.p_rated_w
+            p_pu = p_ref / self.p_ref_base_w
+            dp_pu = (p_ref - self._p_fuel_prev_w) / self.p_ref_base_w
             inc = decay_increments_uv(deg, p_pu, dp_pu, dt_s, running, stops)
             st.dv_cell_v += sum(inc.values()) * 1.0e-6
             st.damage = 1.0 - self.k_eol()
             st.maybe_update_peak(self._v_cell_ref * deg.n_cells)
         k_eol = self.k_eol()
         # Fuel and hydrogen.
-        mdot, sfc, eta = st.fuel_state(p_net, i, k_eol)
+        mdot, sfc, eta = st.fuel_state(p_ref, i, k_eol)
         self.m_h2_kg += mdot * dt_s
         # Lifetime KPI inputs (D4.2 Ch. 8): charge throughput and high current-density time.
         self.q_through_ah += abs(i) * dt_s / 3600.0
@@ -338,6 +353,7 @@ class FuelCell(PlantUnit):
         self._iref_state = self._i_ref_filtered(ctx) if self.mode is Mode.I else i
         self.i_fc = i
         self.p_prev_w = p_net
+        self._p_fuel_prev_w = p_ref
         extra = {
             "I_fc_A": i,
             "I_net_A": i - i_bop,

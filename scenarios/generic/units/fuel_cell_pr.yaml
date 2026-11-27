@@ -1,0 +1,73 @@
+# WP3: generic 100 kW PEM fuel cell in power-reference mode (D4.2 PR) on a DC bus held by an
+# ideal source. Reference steps 20 -> 95 -> 50 kW with the 0.1 pu/s ramp (95 kW lies in the
+# high-power decay regime, p > 0.9), then a stop at 300 s
+# (one start/stop increment of the voltage decay). Public data, provenance in
+# data/generic/SOURCES.md:
+#   polarization: Reddy et al. 2024, Table III (linear form; 120.4 kW at I_max, rated 100 kW so
+#                 that the rating stays reachable at the end of life, docs/modules/fuel_cell.md)
+#   efficiency:   Najjaran and Skjetne 2025, Fig. 2 (net efficiency vs load, BoP lumped)
+#   P_min, ramp:  Najjaran and Skjetne 2025, Table 2 and Sec. 2.3.1 (10 %, 0.1 pu/s)
+#   current slew: Reddy et al. 2024, eq. (31) (0.1 I_max per s); 900 cells (Sec. II-B)
+#   decay rates:  Fletcher et al. 2016, Table 2 (per cell)
+schema_version: 1
+meta:
+  name: fuel_cell_pr
+  description: Generic 100 kW fuel cell, power reference steps 20, 95, 50 kW with ramp, stop at 300 s
+runtime:
+  dt_s: 1.0
+  steps: 330
+  seed: 1
+buses:
+- name: FC_DC
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 100000.0
+units:
+- name: source
+  type: PowerSource
+  ports:
+    terminal: FC_DC
+  mode: Vdc
+  params:
+    p_max_pu: 2.0
+- name: load
+  type: ConstantPowerLoad
+  ports:
+    terminal: FC_DC
+  params:
+    p_w: 120000.0
+- name: fc
+  type: FuelCell
+  ports:
+    dc: FC_DC
+  mode: P
+  reference:
+    p_w: -20000.0
+  lifecycle:
+    stopping_s: 10.0
+  params:
+    p_rated_w: 100000.0
+    lhv_kwh_per_kg: 33.33
+    polarization: {type: linear, e_oc_v: 900.0, v_max_v: 800.0, v_min_v: 430.0, i_min_a: 20.0, i_max_a: 280.0}
+    bop: {type: lumped}
+    fuel:
+      basis: sfc
+      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      quantity: eta
+      power_col: p_pu
+      power_unit: pu
+      bol_col: eta
+    degradation:
+      type: voltage_decay
+      n_cells: 900
+      rate_low_uv_per_h: 10.17
+      rate_high_uv_per_h: 11.74
+      rate_transient_uv_per_pu: 0.21168
+      rate_start_stop_uv_per_cycle: 23.91
+    p_min_pu: 0.1
+    ramp_p_pu_per_s: 0.1
+    di_max_a_per_s: 28.0
+timeline:
+- {at_s: 60.0, action: reference, unit: fc, p_w: -95000.0}
+- {at_s: 180.0, action: reference, unit: fc, p_w: -50000.0}
+- {at_s: 300.0, action: lifecycle, unit: fc, command: STOP}

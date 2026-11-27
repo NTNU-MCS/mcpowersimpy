@@ -56,7 +56,11 @@ Minimum stack draw (`p_in_min_w`, default 0): the minimum load of the stack, for
 P_net(i_min) or p_min_pu P_rated of the `FuelCell`. A reference below it delivers the equivalent
 of the minimum at dc_out (`flag_p_min_limit`); the balancing set of the LVDC bus absorbs the
 surplus. The fuel cell balances its stack bus within its own window, so without this parameter a
-reference below the stack minimum has no feasible balance on the stack bus.
+reference below the stack minimum has no feasible balance on the stack bus. The minimum draw is
+applied to the static window before the current and power ramps. Where a ramp or current limit
+does not overlap it, the least delivery that meets the minimum is held, so the ramps yield: on
+the first step from zero, the converter steps to the minimum and ramps from there
+(`tests/integration/test_fc_chain.py`).
 
 Direction (C6): the converter is bidirectional (`p_min_pu` default -1). A fuel cell cannot absorb
 power, and a follower converter is not curtailed by the balance of its stack bus at L1 (the

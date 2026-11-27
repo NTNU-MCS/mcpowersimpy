@@ -174,6 +174,7 @@ fuel:                      # exactly one of fuel / sfc_curve (v0.1)
   power_unit: pu           # kW (default), W or pu (of p_rated_w)
   bol_col: eta             # default "SFC BoL [g/kWh]"
   eol_col: null            # default none: EoL fallback
+  power_ref: null          # FuelCellSystem only: stack or output (fuel_cell_system.md)
 degradation:               # default none; or lifetime_curve (v0.1) = hours_at_load
   type: voltage_decay      # or {type: hours_at_load, file, load_col, life_col} or {type: none}
   n_cells: 900
@@ -204,6 +205,32 @@ The v0.1 parameter set stays valid: `electrical_performance` (columns `Stack cur
 the last value) to fuel `sfc`, `lifetime_curve` (`Load [%]`, `Expected stack lifetime [h]`) to
 `hours_at_load`. With that set the v0.1 golden values are reproduced.
 
+## Generic data and scenarios
+
+The generic 100 kW fuel cell (`scenarios/generic/units/fuel_cell_pr.yaml`,
+`subsystems/fc_bess_lvdc_trip.yaml`; option B: `fuel_cell_system.md`) uses public data only
+(provenance in `data/generic/SOURCES.md`):
+
+| Item | Value | Source |
+|---|---|---|
+| Polarization (`linear`) | E_oc 900 V, V_max 800 V, V_min 430 V, I_min 20 A, I_max 280 A | Reddy et al. 2024, Table III |
+| Cells, current slew | 900 cells; 28 A/s (0.1 I_max per s) | Reddy et al. 2024, Sec. II-B and eq. 31 |
+| Net efficiency vs load (`fuel` `sfc`, quantity `eta`, BoP `lumped`) | `data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv`: peak 0.61 at 15 %, 0.47 at 100 % | Najjaran and Skjetne 2025, Fig. 2 |
+| Minimum load, ramp, LHV | 10 %, 0.1 pu/s, 33.33 kWh/kg | Najjaran and Skjetne 2025, Table 2 and Sec. 2.3.1 |
+| Voltage decay (`constant`, per cell) | 10.17 µV/h, 11.74 µV/h, 0.21168 µV per pu, 23.91 µV per stop | Fletcher et al. 2016, Table 2 |
+
+Rating (rating check): the linear stack gives at most 430 V × 280 A = 120.4 kW (P(i) increases up
+to I_max; its maximum would lie at 291 A). The rating is set to 100 kW (rated point 170.8 A,
+585.3 V, 0.650 V per cell). At the end of life, dV = 0.1 v_BoL(i_rated) = 58.5 V lowers the
+maximum to 104.1 kW at 270.5 A, so the rating stays reachable over the life (a proportional 10 %
+voltage loss would give 108.4 kW).
+
+Efficiency basis: in all three source papers the curve is the FC net output before the DC/DC
+converter (Najjaran and Skjetne 2024 apply a separate converter efficiency; the 2025 Fig. 1 shows
+a separate converter). It is applied to the stack net power in option A and, with a converter
+model, in option B (`fuel.power_ref: stack`, `fuel_cell_system.md`); the two options then give
+the same hydrogen flow at the same LVDC power.
+
 ## Notation and equation differences
 
 - D4.2 Sec. 4.4 writes V_fc = alpha0 + alpha1 I + alpha1 I^2; the second coefficient is alpha2
@@ -226,7 +253,10 @@ ramp, minimum load, reference filter, F8 cap and rating check, states and timers
 per regime, Phi_J and charge throughput, parameter validation, v0.1 mapping),
 `tests/integration/test_fuel_cell_runs.py` (stack-bus voltage in Vdc, report by unit type and H2,
 lifecycle labels and unit KPIs, migrated v0.1 FC), `tests/unit/test_contract_suite.py`,
-`tests/unit/test_plant_golden.py` (v0.1 values, eta_net conversion).
+`tests/unit/test_plant_golden.py` (v0.1 values, eta_net conversion),
+`tests/system/test_wp3_scenarios.py` (generic scenarios: ramp, efficiency, H2, voltage decay by
+regime, trip with BESS), `tests/unit/test_generic_data_fits.py` (generic data and scenario
+parameters equal the recorded source values).
 
 ## References
 
@@ -234,3 +264,4 @@ lifecycle labels and unit KPIs, migrated v0.1 FC), `tests/unit/test_contract_sui
 - Reddy N.P., Skjetne R., Os O.S., Papageorgiou D. (2024). IEEE JESTIE 5(1): 149-166.
 - Fletcher T., Thring R., Watkinson M. (2016). Int. J. Hydrogen Energy 41(46): 21503-21515.
 - Najjaran S., Skjetne R. (2024). J. Phys. Conf. Ser. 2867: 012007 (reference filter).
+- Najjaran S., Skjetne R. (2025). Ocean Eng. 322: 120223 (efficiency curve, minimum load, ramp).

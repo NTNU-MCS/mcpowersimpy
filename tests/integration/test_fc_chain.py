@@ -133,6 +133,49 @@ def test_option_a_and_b_with_the_same_converter_model(tmp_path: Path) -> None:
     )
 
 
+def test_option_a_and_b_same_h2_and_decay_on_the_sfc_basis(tmp_path: Path) -> None:
+    """Converter type: the SFC table and the degradation regimes refer to the stack net power
+    (``fuel.power_ref`` default ``stack``) on the stack rating, so option B reproduces option A
+    (hydrogen flow, voltage decay and k_eol)."""
+    sfc = {
+        "basis": "sfc",
+        "file": str(tmp_path / "sfc.csv"),
+        "eol_col": "SFC EoL [g/kWh]",
+    }
+    decay = {
+        "type": "voltage_decay",
+        "n_cells": 400,
+        "rate_low_uv_per_h": 10.17,
+        "rate_high_uv_per_h": 11.74,
+        "rate_transient_uv_per_pu": 0.21168,
+        "rate_start_stop_uv_per_cycle": 23.91,
+        "p_low_pu": 0.25,
+        "p_high_pu": 0.75,
+    }
+    # Option B rated 50 kW at LVDC: stack rating 50 kW + 200 W + 0.02 x 50 kW = 51.2 kW, the
+    # rating of the option-A stack. Stack powers 10.4, 46.1, 30.8 kW cross both thresholds
+    # (12.8 and 38.4 kW).
+    refs = [-10.0e3, -45.0e3, -30.0e3, -45.0e3]
+
+    def params(p_rated_w: float) -> dict[str, Any]:
+        out = stack(tmp_path, fuel=sfc, degradation=decay, p_rated_w=p_rated_w)
+        del out["lifetime_curve"]
+        return out
+
+    rows_a = run(option_a(params(51.2e3), {"efficiency": QUAD}, refs))
+    fcs = params(50.0e3)
+    fcs["system_efficiency"] = {"type": "converter", "efficiency": QUAD}
+    rows_b = run(option_b(fcs, refs))
+    for a, b in zip(rows_a, rows_b, strict=True):
+        assert b["unit.fcs.mdot_h2_kg_s"] == pytest.approx(a["unit.stack.mdot_h2_kg_s"], rel=1e-9)
+        assert b["unit.fcs.dv_v"] == pytest.approx(a["unit.stack.dv_v"], rel=1e-9)
+        assert b["unit.fcs.k_eol"] == pytest.approx(a["unit.stack.k_eol"], rel=1e-12)
+    assert rows_b[-1]["unit.fcs.m_h2_kg"] == pytest.approx(
+        rows_a[-1]["unit.stack.m_h2_kg"], rel=1e-9
+    )
+    assert rows_a[-1]["unit.stack.dv_v"] > 0.0
+
+
 def test_option_b_combined_map_sampled_from_option_a(tmp_path: Path) -> None:
     """Lumped BoP: eta_sys(p_out) = p_out / (p_out + loss(p_out)) sampled at 21 points; option B
     then needs the same stack current as option A within the interpolation error."""
@@ -187,6 +230,21 @@ def test_minimum_load_is_held_and_the_bess_absorbs_the_surplus(tmp_path: Path) -
         assert r["unit.bess.dc.P_W"] == pytest.approx(10560.0 - 3.0e3, rel=1e-9)  # charging
         assert r["unit.conv.flag_p_min_limit"] == 1.0
         assert r["unit.stack.dc.P_W"] == pytest.approx(-11.0e3, rel=1e-9)
+
+
+def test_minimum_draw_takes_precedence_over_the_converter_ramp(tmp_path: Path) -> None:
+    """First step from zero: the 0.05 pu/s ramp alone would allow 5 kW at LVDC, below the stack
+    minimum of 11 kW; the converter holds the minimum (no curtailment on the stack bus), then
+    ramps from there."""
+    fc_params = stack(tmp_path, p_min_pu=0.2, ramp_p_pu_per_s=1.0)  # 0.2 * 55 kW = 11 kW
+    conv = {"efficiency": {"type": "constant", "eta": 0.96}, "p_in_min_w": 11.0e3}
+    conv["ramp_p_pu_per_s"] = 0.05  # 5 kW/s at LVDC (S_base 100 kVA)
+    rows = run(option_a(fc_params, conv, [-30.0e3, -30.0e3, -30.0e3]))
+    assert [r["unit.conv.dc_out.P_W"] for r in rows] == pytest.approx(
+        [-10560.0, -15560.0, -20560.0]
+    )
+    assert rows[0]["unit.conv.dc_in.P_W"] == pytest.approx(11.0e3, rel=1e-9)
+    assert rows[0]["unit.conv.flag_p_min_limit"] == 1.0
 
 
 def test_build_warns_when_the_converter_minimum_is_below_the_fc_minimum(tmp_path: Path) -> None:

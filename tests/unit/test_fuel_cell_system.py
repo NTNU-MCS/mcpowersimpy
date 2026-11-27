@@ -99,14 +99,65 @@ def test_quadratic_loss_converter_and_standby(tmp_path: Path) -> None:
     assert unit.p_port_of_i(unit.i_of_p_port(200.0, 0.0, 300.0)) == pytest.approx(200.0)
 
 
-def test_cr_mode_and_h2_on_the_output(tmp_path: Path) -> None:
+def test_cr_mode_and_h2_on_the_stack_net_power(tmp_path: Path) -> None:
+    """Converter type: the SFC table refers to the stack net power by default (as option A)."""
     unit = system(converter_params(tmp_path, {"type": "constant", "eta": 0.96}, i_set_a=50.0), "I")
     assert unit.reference(ctx()).p_w == pytest.approx(-10800.0)
     out = step(unit, 10800.0)
-    # The SFC table refers to p_out: BoL between 80 g/kWh (0 kW) and 60 g/kWh (20 kW) at 10.8 kW.
-    sfc = 80.0 + (60.0 - 80.0) * 10.8 / 20.0  # 69.2 g/kWh
+    # P_ref = P_net = 10 800 / 0.96 = 11 250 W; BoL between 80 g/kWh (0 kW) and 60 (20 kW).
+    sfc = 80.0 + (60.0 - 80.0) * 11.25 / 20.0  # 68.75 g/kWh
+    assert out["sfc_g_per_kwh"] == pytest.approx(sfc, rel=1e-6)
+    assert out["mdot_h2_kg_s"] * LHV_J * out["eta_net"] == pytest.approx(11250.0, rel=1e-12)
+
+
+def fuel_on(folder: Path, power_ref: str) -> dict[str, Any]:
+    return {
+        "basis": "sfc",
+        "file": str(folder / "sfc.csv"),
+        "eol_col": "SFC EoL [g/kWh]",
+        "power_ref": power_ref,
+    }
+
+
+def test_fuel_power_ref_output_with_a_converter(tmp_path: Path) -> None:
+    params = converter_params(tmp_path, {"type": "constant", "eta": 0.96})
+    del params["sfc_curve"]
+    params["fuel"] = fuel_on(tmp_path, "output")
+    out = step(system(params), 10800.0)
+    sfc = 80.0 + (60.0 - 80.0) * 10.8 / 20.0  # P_ref = p_out = 10.8 kW: 69.2 g/kWh
     assert out["sfc_g_per_kwh"] == pytest.approx(sfc, rel=1e-6)
     assert out["mdot_h2_kg_s"] * LHV_J * out["eta_net"] == pytest.approx(10800.0, rel=1e-12)
+
+
+def test_stack_reference_uses_the_stack_rating_as_per_unit_base(tmp_path: Path) -> None:
+    """Per-unit table on the stack reference: base = stack power at the rated output
+    (50 kW / 0.96 = 52 083.3 W)."""
+    (tmp_path / "eta.csv").write_text("p_pu,eta\n0,0.5\n1,0.6\n", encoding="utf-8")
+    params = converter_params(tmp_path, {"type": "constant", "eta": 0.96})
+    del params["sfc_curve"]
+    params["fuel"] = {
+        "basis": "sfc",
+        "file": str(tmp_path / "eta.csv"),
+        "quantity": "eta",
+        "power_col": "p_pu",
+        "power_unit": "pu",
+        "bol_col": "eta",
+    }
+    unit = system(params)
+    assert unit.p_ref_base_w == pytest.approx(50.0e3 / 0.96, rel=1e-12)
+    out = step(unit, 10800.0)  # P_ref = 11 250 W, x = 11 250 / 52 083.3 = 0.216
+    assert out["eta_net"] == pytest.approx(0.5 + 0.1 * 0.216, rel=1e-6)
+
+
+def test_combined_map_fuel_on_the_output_unless_stack(tmp_path: Path) -> None:
+    rows = ["x,eta_bol", "0,0.90", "1.0,0.90"]
+    for ref, p_ref in ((None, 9.0e3), ("stack", 10.0e3)):  # gross = 9 kW / 0.9 = 10 kW
+        params = map_params(tmp_path, rows)
+        if ref is not None:
+            params["fuel"]["power_ref"] = ref
+        out = step(system(params), 9.0e3)
+        assert out["P_gross_W"] == pytest.approx(10.0e3, rel=1e-9)
+        assert out["mdot_h2_kg_s"] * LHV_J * out["eta_net"] == pytest.approx(p_ref, rel=1e-12)
 
 
 def test_converter_on_current_axis_is_rejected(tmp_path: Path) -> None:

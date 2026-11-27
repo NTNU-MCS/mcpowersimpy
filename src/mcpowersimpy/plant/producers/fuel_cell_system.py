@@ -20,10 +20,18 @@ use p_rated_w as the base (``FcLvdcConv`` uses the S_base of its output bus); cu
 current axis and voltage-dependent tables are not supported here (use option A).
 
 Modes: ``P`` (PR at LVDC: p_out reference), ``I`` (CR: stack-current reference), ``off``.
-Ratings and limits (p_rated_w, p_min_pu, ramp_p_pu_per_s, degradation regimes) refer to p_out,
-the system designation of D4.2 at the LVDC port. A fuel ``sfc`` table refers to p_out (system
-SFC or efficiency, so m_dot_H2 LHV eta_sys = p_out); ``faraday`` uses the stack current.
-States, reference filter, H2 and degradation as ``FuelCell``.
+Ratings and limits (p_rated_w, p_min_pu, ramp_p_pu_per_s) refer to p_out, the system
+designation of D4.2 at the LVDC port. The fuel ``sfc`` table and the degradation load regimes
+refer to the power P_ref (``fuel.power_ref``):
+
+    stack   (default with ``converter``):     P_ref = P_net(i), the converter input; with the same
+            converter model, H2 and voltage decay equal those of option A
+    output  (default with ``combined_map``):  P_ref = p_out (the map includes the converter)
+
+    m_dot_H2 = P_ref SFC(P_ref) / 3.6e9,  p = P_ref / p_rated_w (degradation regimes)
+
+``faraday`` uses the stack current (P_ref only for the degradation regimes). States, reference
+filter, H2 and degradation otherwise as ``FuelCell``.
 ``docs/modules/fuel_cell_system.md``.
 """
 
@@ -77,6 +85,17 @@ class SystemCombinedMap(_M):
 SystemEfficiency = Annotated[SystemConverter | SystemCombinedMap, Field(discriminator="type")]
 
 
+def power_reference(c: Any) -> str:
+    """Reference power of the fuel table and the degradation load regimes: ``fuel.power_ref``
+    of an ``sfc`` fuel if given, else ``stack`` for a converter and ``output`` for a combined
+    map (the map includes the converter)."""
+    fuel = getattr(c, "fuel", None)
+    ref = getattr(fuel, "power_ref", None)
+    if ref is not None:
+        return str(ref)
+    return "output" if isinstance(c.system_efficiency, SystemCombinedMap) else "stack"
+
+
 class FuelCellSystemParams(FcStackParams):
     """Stack parameters (``FcStackParams``) plus the system efficiency."""
 
@@ -111,6 +130,8 @@ class FuelCellSystem(FuelCell):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._k_map = self.k_eol()  # combined map: degradation scaler of the present step
+        if self._power_ref == "stack":  # initial state: stack power at the initial current
+            self._p_fuel_prev_w = self.stack.p_net(self.i_fc)
 
     # -- port power map --------------------------------------------------------------------------
 
@@ -118,6 +139,7 @@ class FuelCellSystem(FuelCell):
         se = c.system_efficiency
         self._k_map = 1.0  # BoL during construction (rating check)
         self._combined = isinstance(se, SystemCombinedMap)
+        self._power_ref = power_reference(c)
         if self._combined:
             rows = read_rows(se.file, self.provenance, "fuelcell_system_map")
             self._map_x = column(rows, se.x_col, se.file)
@@ -185,6 +207,31 @@ class FuelCellSystem(FuelCell):
         if p_w >= self.p_port_of_i(hi):
             return hi
         return solve_increasing(self.p_port_of_i, p_w, lo, hi, tol=1.0e-9 * max(1.0, p_w))
+
+    def fuel_power_w(self, i: float, p_port: float) -> float:
+        """Stack net power (``power_ref: stack``; the gross power for a combined map with lumped
+        BoP) or the LVDC output (``output``). The stack power comes from the map of p_out (as
+        the converter input in option A), not from the root-solved current."""
+        if self._power_ref == "output":
+            return p_port
+        if not self._combined:
+            return self.p_in_of_out(p_port)
+        if self._axis == "p_out_pu":
+            return self.gross_of_out(p_port)
+        return self.stack.p_net(i)
+
+    def fuel_power_base_w(self) -> float:
+        """Rated reference power: p_rated_w (``output``) or the stack power at the rated output
+        (``stack``, BoL), so that per-unit stack quantities match option A with that stack
+        rating."""
+        p_rated = self.cfg.p_rated_w
+        if self._power_ref == "output":
+            return p_rated
+        if not self._combined:
+            return self.p_in_of_out(p_rated)
+        if self._axis == "p_out_pu":
+            return self.gross_of_out(p_rated)
+        return self.stack.p_net(self.i_of_p_port(p_rated, 0.0, self.stack.i_cap))
 
     def port_channels_extra(self, i: float, p_port: float) -> dict[str, float]:
         gross = self.stack.v_fc(i) * i if self.is_running else 0.0

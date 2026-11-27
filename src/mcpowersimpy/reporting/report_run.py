@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 from typing import Any
 
+import matplotlib
+
+matplotlib.use("Agg")  # the report only writes files; no GUI backend (Tk) is needed
 import matplotlib.pyplot as plt
 import pandas as pd
 

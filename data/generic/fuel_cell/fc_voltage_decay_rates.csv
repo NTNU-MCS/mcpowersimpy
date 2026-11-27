@@ -1,0 +1,6 @@
+parameter,value,unit,basis
+rate_low_uv_per_h,10.17,uV/h,per cell; low-power operation
+rate_high_uv_per_h,11.74,uV/h,per cell; high-power operation
+rate_transient_uv_per_kw,0.0441,uV/kW,per cell; per kW change of a 4.8 kW stack (as printed)
+rate_transient_uv_per_pu,0.21168,uV/pu,per cell; 0.0441 uV/kW x 4.8 kW (derived)
+rate_start_stop_uv_per_cycle,23.91,uV/cycle,per cell; per start/stop cycle

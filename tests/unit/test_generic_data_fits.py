@@ -8,6 +8,7 @@ import csv
 from pathlib import Path
 
 import pytest
+import yaml
 from plant_samples import ctx
 
 from mcpowersimpy.core.contract import PortFlow
@@ -62,3 +63,92 @@ def test_wang2011_table3_values() -> None:
     with path.open(encoding="utf-8") as fh:
         rows = [(float(r["c_rate"]), float(r["a_pu"])) for r in csv.DictReader(fh)]
     assert rows == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34), (10.0, 155.12)]
+
+
+# -- fuel cell (WP3) -------------------------------------------------------------------------------
+
+FC = ROOT / "data/generic/fuel_cell"
+FC_SCENARIOS = [
+    ROOT / "scenarios/generic/units/fuel_cell_pr.yaml",
+    ROOT / "scenarios/generic/units/fuel_cell_system_cr.yaml",
+    ROOT / "scenarios/generic/subsystems/fc_bess_lvdc_trip.yaml",
+    ROOT / "scenarios/generic/subsystems/fc_system_bess_trip.yaml",
+]
+
+
+def test_najjaran2025_fc_efficiency_vertices() -> None:
+    """Vertices of the efficiency polyline (Najjaran and Skjetne 2025, Fig. 2; read from the
+    vector paths of the same curve in OMAE2023-104731, Fig. 1; data/generic/SOURCES.md)."""
+    with (FC / "najjaran2025_fc_eta_vs_load.csv").open(encoding="utf-8") as fh:
+        rows = [(float(r["p_pu"]), float(r["eta"])) for r in csv.DictReader(fh)]
+    p, eta = zip(*rows, strict=True)
+    assert p[0] == 0.0 and p[-1] == 1.0 and all(b > a for a, b in zip(p, p[1:]))
+    assert max(eta) == 0.61 and p[eta.index(0.61)] == 0.15  # peak about 0.61 near 15 %
+    assert eta[-1] == 0.47  # about 0.47 at 100 %
+    assert min(e for x, e in rows if x >= 0.1) == 0.47  # operating range 10 to 100 %
+
+
+def test_fletcher2016_voltage_decay_rates() -> None:
+    with (FC / "fc_voltage_decay_rates.csv").open(encoding="utf-8") as fh:
+        rates = {r["parameter"]: float(r["value"]) for r in csv.DictReader(fh)}
+    # Fletcher et al. (2016), Table 2, per cell; 4.8 kW stack (Table 1).
+    assert rates["rate_low_uv_per_h"] == 10.17
+    assert rates["rate_high_uv_per_h"] == 11.74
+    assert rates["rate_transient_uv_per_kw"] == 0.0441
+    assert rates["rate_start_stop_uv_per_cycle"] == 23.91
+    assert rates["rate_transient_uv_per_pu"] == pytest.approx(0.0441 * 4.8, rel=1e-12)
+
+
+@pytest.mark.parametrize("path", FC_SCENARIOS, ids=lambda p: p.stem)
+def test_generic_fc_scenarios_use_the_recorded_values(path: Path) -> None:
+    with (FC / "fc_voltage_decay_rates.csv").open(encoding="utf-8") as fh:
+        rates = {r["parameter"]: float(r["value"]) for r in csv.DictReader(fh)}
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    fcs = [u for u in doc["units"] if u["type"] in ("FuelCell", "FuelCellSystem")]
+    assert len(fcs) == 1
+    p = fcs[0]["params"]
+    # Reddy et al. (2024), Table III, eq. (31) and Sec. II-B; rating 100 kW (approval change 2).
+    assert p["polarization"] == {
+        "type": "linear",
+        "e_oc_v": 900.0,
+        "v_max_v": 800.0,
+        "v_min_v": 430.0,
+        "i_min_a": 20.0,
+        "i_max_a": 280.0,
+    }
+    assert p["di_max_a_per_s"] == 0.1 * 280.0 and p["degradation"]["n_cells"] == 900
+    # Najjaran and Skjetne (2025), Table 2 and Sec. 2.3.1. Stack rating 100 kW (approval change
+    # 2): option B is rated at the LVDC output that the boost converter gives at 100 kW stack.
+    p_rated = p["p_rated_w"]
+    if fcs[0]["type"] == "FuelCellSystem":
+        eff = p["system_efficiency"]["efficiency"]
+        p_rated += eff["a0_w"] + eff["a1"] * p_rated + eff["a2_per_w"] * p_rated**2
+    assert p_rated == pytest.approx(100.0e3, abs=1e-3)
+    assert (p["p_min_pu"], p["ramp_p_pu_per_s"]) == (0.1, 0.1)
+    assert p["lhv_kwh_per_kg"] == 33.33 and p["bop"] == {"type": "lumped"}
+    assert p["fuel"]["file"] == "data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
+    for key in ("low_uv_per_h", "high_uv_per_h", "transient_uv_per_pu", "start_stop_uv_per_cycle"):
+        assert p["degradation"][f"rate_{key}"] == rates[f"rate_{key}"]
+
+
+@pytest.mark.parametrize("path", FC_SCENARIOS[1:], ids=lambda p: p.stem)
+def test_generic_fc_converter_is_the_ghimire_boost_fit_on_100_kw(path: Path) -> None:
+    """Ghimire et al. (2022) boost (discharging) quadratic loss fit, a0 and a2 in pu of the rating,
+    scaled to the 100 kW fuel-cell rating (curve of record for the FC converter, approval Q4)."""
+    with (ROOT / "data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv").open() as fh:
+        fit = next(r for r in csv.DictReader(fh) if r["component"] == "boost_discharging")
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    effs = [u["params"]["efficiency"] for u in doc["units"] if u["type"] == "FcLvdcConv"]
+    effs += [
+        u["params"]["system_efficiency"]["efficiency"]
+        for u in doc["units"]
+        if u["type"] == "FuelCellSystem"
+    ]
+    assert len(effs) == 1
+    s_rated = 100.0e3
+    assert effs[0] == {
+        "type": "quadratic_loss",
+        "a0_w": pytest.approx(float(fit["a0_pu"]) * s_rated, rel=1e-12),
+        "a1": float(fit["a1"]),
+        "a2_per_w": pytest.approx(float(fit["a2_pu"]) / s_rated, rel=1e-12),
+    }

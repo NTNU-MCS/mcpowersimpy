@@ -6,6 +6,16 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP3 (fuel-cell branch per D4.2 Sec. 4.3.2 and 4.4) is complete: current-reference command for
+mode `I`, `FuelCell` rework (PR/CR modes, D4.2 states, BoP current, hydrogen flow, voltage-decay
+and hours-at-load degradation, rating check), `FcLvdcConv` minimum draw and network checks,
+`FuelCellSystem` (option B), public generic fuel-cell data and scenarios. Acceptance:
+hand-calculation tests, H2 consistency within 1e-6, option A equal to option B with the same
+converter model within 1e-9, minimum load in option A without a solver error, FC trip with the
+BESS on LVDC balanced with no power into the stack; the `sst_vessel` snapshot and the v0.1
+golden values are unchanged (`eta_net` now a fraction). Deviations Nos. 12 to 14 added
+(`docs/d42_deviations.md`).
+
 WP2 (component models per D4.2 Ch. 4 and generic data with provenance) is complete: converter
 loss models and fits, AFE, DAB, inverter, DC hub and FC converter extensions, battery envelope,
 thermal state and SoH law, transformer tap, genset L1 load sharing, drive efficiency, stochastic
@@ -173,17 +183,34 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - `FuelCellSystem` (option B of D4.2 Sec. 4.3.2): fuel cell and isolated converter as one unit
   on the LVDC port, system efficiency `converter` (loss model or output-power curve composed with
   the stack) or `combined_map` (BoL/EoL efficiency vs p_out per unit or stack current, lerp with
-  k_eol, lumped BoP required); modes `P` (PR) and `I` (CR); ratings, limits, degradation regimes
-  and the fuel `sfc` table refer to the LVDC output. Same stack current, power, loss and H2 as
-  option A with the same converter model (`tests/integration/test_fc_chain.py`).
+  k_eol, lumped BoP required); modes `P` (PR) and `I` (CR); ratings and limits refer to the LVDC
+  output. The fuel `sfc` table and the degradation load regimes refer to `fuel.power_ref`:
+  `stack` (stack net power on the stack rating at the rated output; default with a converter
+  model) or `output` (LVDC output; default with a combined map, which includes the converter).
+  With the same stack and converter model, option B gives the same stack current, power, loss,
+  hydrogen flow (sfc and Faraday bases) and voltage decay as option A within 1e-9
+  (`tests/integration/test_fc_chain.py`).
 - `FcLvdcConv`: minimum stack draw `p_in_min_w` with `flag_p_min_limit` (a reference below the
-  stack minimum delivers the minimum; the LVDC balancing set absorbs the surplus); network build
+  stack minimum delivers the minimum; the LVDC balancing set absorbs the surplus; the minimum
+  takes precedence over the converter's power and current ramps, for example on the first step
+  from zero); network build
   warnings for a minimum below that of a `FuelCell` in `Vdc` on dc_in and for a reverse window on
   a stack bus that cannot absorb (`p_min_pu: 0` recommended; `FuelCell.absorbs_power = False`).
   Option A chain roles: deviation No. 14.
 - Unit hook `network_warnings(network)`, issued by `build_network`.
 - Report: total hydrogen mass (`total_h2_kg`); fuel-cell output selected by unit type
   (`FuelCell`, `FuelCellSystem`), so an FC converter named `fc_*` is no longer counted twice.
+- Generic fuel-cell data (WP3, public sources, `data/generic/SOURCES.md`):
+  `fuel_cell/najjaran2025_fc_eta_vs_load.csv` (net efficiency vs load, Najjaran and Skjetne
+  2025, Fig. 2; vertices from the vector paths of the same curve in OMAE2023 Fig. 1) and
+  `fuel_cell/fc_voltage_decay_rates.csv` (Fletcher et al. 2016, Table 2, per cell). Generic
+  100 kW stack: Reddy et al. 2024 linear polarization, P_min 10 %, ramp 0.1 pu/s; FC converter:
+  Ghimire et al. 2022 boost loss fit.
+- Generic fuel-cell scenarios: `units/fuel_cell_pr.yaml` (PR steps, ramp, voltage decay by
+  regime, stop), `units/fuel_cell_system_cr.yaml` (option B, CR through the 10 s reference
+  filter), `subsystems/fc_bess_lvdc_trip.yaml` (option A) and
+  `subsystems/fc_system_bess_trip.yaml` (option B): FC and BESS on LVDC, load step and FC trip;
+  checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
 - `FuelCell` `eta_net` is a fraction, 1000 / (LHV SFC) (D4.2); v0.1 logged the percent form
@@ -273,6 +300,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- Run report (`reporting/report_run.py`): matplotlib uses the non-interactive `Agg` backend (the
+  report only writes files). The default backend could select Tk and fail on a Python
+  installation with an incomplete Tcl/Tk (WP3).
 - `mcpowersimpy.__version__` is read from the installed package metadata (was "0.0.1").
 - `systems/hybrid_bess_support` logs every unit channel at every step on the v1 engine (v0.1
   omitted the battery and converter setpoint channels after t = 6 s).
@@ -301,6 +331,11 @@ Found in WP3.
   warning when the window allows reverse flow into a stack bus that cannot absorb. A fix in the
   solver (clip follower references to the absorb capability of the receiving island; DAB
   reverse, EH circulation, genset buses) is planned for WP4.
+- Run summary: an island without an active balancing unit (for example a stack bus after a
+  fuel-cell trip with its converter stopped) keeps a solver residual within the tolerance, which
+  is booked as unserved power of order 1e-5 W or less; `unserved_duration_s` counts every step
+  with unserved power above zero (60 s in `subsystems/fc_bess_lvdc_trip.yaml` for 2e-10 kWh).
+  Counting only above the slack tolerance is planned for WP4 or WP5.
 
 ## [0.1.0] - 2026-11-06
 

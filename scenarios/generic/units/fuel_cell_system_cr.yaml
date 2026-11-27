@@ -1,0 +1,72 @@
+# WP3: generic fuel-cell system (option B: stack and converter as one unit on LVDC) in
+# current-reference mode (D4.2 CR). Stack current reference steps 50 -> 150 -> 100 A through the
+# 10 s reference filter (tau_ref_s, Najjaran and Skjetne 2024, Sec. 4.1: EMS reference-filter
+# constant, not a plant limit) and the current slew 0.1 I_max per s. Stack as in
+# units/fuel_cell_pr.yaml; converter: Ghimire et al. 2022 boost quadratic loss fit
+# (data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv) on the 100 kW rating:
+# a0 = 0.000428558 pu, a1 = 0.00242875, a2 = 0.0838259 pu. The efficiency curve is the FC net
+# efficiency before the converter (fuel.power_ref default `stack` with a converter), so it is
+# applied to the stack net power on the 100 kW stack rating, as in option A; p_rated_w is the
+# LVDC output at that stack rating. Provenance in data/generic/SOURCES.md.
+schema_version: 1
+meta:
+  name: fuel_cell_system_cr
+  description: Generic 100 kW fuel-cell system, stack current reference steps 50, 150, 100 A with 10 s filter
+runtime:
+  dt_s: 1.0
+  steps: 240
+  seed: 1
+buses:
+- name: LVDC
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 100000.0
+units:
+- name: source
+  type: PowerSource
+  ports:
+    terminal: LVDC
+  mode: Vdc
+  params:
+    p_max_pu: 2.0
+- name: load
+  type: ConstantPowerLoad
+  ports:
+    terminal: LVDC
+  params:
+    p_w: 120000.0
+- name: fcs
+  type: FuelCellSystem
+  ports:
+    dc: LVDC
+  mode: I
+  params:
+    p_rated_w: 92551.947  # LVDC output at the 100 kW stack rating (boost loss 7.45 kW)
+    lhv_kwh_per_kg: 33.33
+    polarization: {type: linear, e_oc_v: 900.0, v_max_v: 800.0, v_min_v: 430.0, i_min_a: 20.0, i_max_a: 280.0}
+    bop: {type: lumped}
+    system_efficiency:
+      type: converter
+      efficiency: {type: quadratic_loss, a0_w: 42.8558, a1: 0.00242875, a2_per_w: 8.38259e-7}
+    fuel:
+      basis: sfc
+      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      quantity: eta
+      power_col: p_pu
+      power_unit: pu
+      bol_col: eta
+    degradation:
+      type: voltage_decay
+      n_cells: 900
+      rate_low_uv_per_h: 10.17
+      rate_high_uv_per_h: 11.74
+      rate_transient_uv_per_pu: 0.21168
+      rate_start_stop_uv_per_cycle: 23.91
+    p_min_pu: 0.1
+    ramp_p_pu_per_s: 0.1
+    di_max_a_per_s: 28.0
+    tau_ref_s: 10.0
+    i_set_a: 50.0
+timeline:
+- {at_s: 80.0, action: current_reference, unit: fcs, i_a: 150.0}
+- {at_s: 160.0, action: current_reference, unit: fcs, i_a: 100.0}

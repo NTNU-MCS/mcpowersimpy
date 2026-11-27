@@ -139,6 +139,10 @@ class FuelSfc(_M):
     power_unit: Literal["kW", "W", "pu"] = "kW"
     bol_col: str = "SFC BoL [g/kWh]"
     eol_col: str | None = None
+    # Power the table refers to in ``FuelCellSystem``: the stack net power (``stack``) or the
+    # LVDC output (``output``); default by the system efficiency type (converter: stack,
+    # combined_map: output). For ``FuelCell`` both are the stack net power.
+    power_ref: Literal["stack", "output"] | None = None
 
 
 class FuelFaraday(_M):
@@ -360,6 +364,8 @@ class FcStack:
         if isinstance(fuel, FuelSfc):
             rows = read_rows(fuel.file, provenance, "fuelcell_sfc")
             p = column(rows, fuel.power_col, fuel.file)
+            self._fuel_p_raw = p
+            self._fuel_pu = fuel.power_unit == "pu"
             scale = {"kW": 1.0e3, "W": 1.0, "pu": c.p_rated_w}[fuel.power_unit]
             self._fuel_p = [x * scale for x in p]
             self._fuel_bol = column(rows, fuel.bol_col, fuel.file)
@@ -454,6 +460,12 @@ class FcStack:
         return solve_increasing(self.p_net, p_net, lo, hi, tol=1.0e-9 * max(1.0, p_net))
 
     # -- fuel ------------------------------------------------------------------------------------
+
+    def set_fuel_pu_base(self, base_w: float) -> None:
+        """Per-unit base of an ``sfc`` table with ``power_unit: pu`` (default p_rated_w; the
+        unit sets the base of its fuel reference power)."""
+        if isinstance(self.fuel, FuelSfc) and self._fuel_pu:
+            self._fuel_p = [x * base_w for x in self._fuel_p_raw]
 
     def fuel_state(self, p_net: float, i: float, k_eol: float) -> tuple[float, float, float]:
         """(m_dot_H2 [kg/s], SFC [g/kWh], eta_net [-]) at P_net and stack current i."""
