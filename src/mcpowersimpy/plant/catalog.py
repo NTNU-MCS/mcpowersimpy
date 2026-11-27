@@ -13,7 +13,12 @@ from mcpowersimpy.plant.converters import (
     fc_lvdc_conv,
     lvdc_lvac_inverter,
 )
-from mcpowersimpy.plant.producers import ac_generator_set, fuel_cell, power_source
+from mcpowersimpy.plant.producers import (
+    ac_generator_set,
+    fuel_cell,
+    fuel_cell_system,
+    power_source,
+)
 from mcpowersimpy.plant.storage import battery_pack
 
 UNIT_MODULES = (
@@ -28,6 +33,7 @@ UNIT_MODULES = (
     lvdc_lvac_inverter,
     ac_generator_set,
     fuel_cell,
+    fuel_cell_system,
     power_source,
     battery_pack,
 )

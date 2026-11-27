@@ -45,6 +45,7 @@ from __future__ import annotations
 import math
 import warnings
 from collections.abc import Mapping
+from typing import ClassVar
 
 from mcpowersimpy.core.contract import (
     BusState,
@@ -115,16 +116,23 @@ class FuelCell(PlantUnit):
         "dv_v",
     )
 
+    # Parameter model and the name of the power model in messages (``FuelCellSystem`` overrides).
+    params_cls: ClassVar[type[FcStackParams]] = FuelCellParams
+    model_label: ClassVar[str] = "polarization and BoP model"
+    # The stack cannot take power in (checked by converters on the stack bus at build).
+    absorbs_power: ClassVar[bool] = False
+
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        c = self.cfg = FuelCellParams.model_validate(self.params)
+        c = self.cfg = self.params_cls.model_validate(self.params)
         self.stack = FcStack(c, self.provenance)
+        self.setup_port_map(c)
         self.p_cap = self._rating(c)
         self.p_max_w = c.p_max_w if c.p_max_w is not None else c.p_rated_w
         self.p_min_w = c.p_min_pu * c.p_rated_w if c.p_min_pu is not None else 0.0
         self.set_current_reference(c.i_set_a)
         self.i_fc = min(c.i_init_a, self.stack.i_cap)
-        self.p_prev_w = self.stack.p_net(self.i_fc)
+        self.p_prev_w = self.p_port_of_i(self.i_fc)
         self._pref_state = -self.p_prev_w  # filtered PR reference (port power)
         self._iref_state = self.i_fc  # filtered CR reference (A)
         self.m_h2_kg = 0.0
@@ -139,18 +147,44 @@ class FuelCell(PlantUnit):
         if isinstance(deg, DegVoltageDecay):
             if deg.v_cell_ref_v is not None:
                 self._v_cell_ref = deg.v_cell_ref_v
-            else:  # BoL cell voltage at the rated current (D4.2: 10 % loss at rated current)
-                i_rated = self.stack.current_of_net_power(self.p_cap, 0.0, self.stack.i_cap)
+            else:  # BoL cell voltage at the rated operating point (D4.2: 10 % loss there)
+                i_rated = self.i_of_p_port(self.p_cap, 0.0, self.stack.i_cap)
                 self._v_cell_ref = self.stack.v_bol(i_rated) / deg.n_cells
 
-    def _rating(self, c: FuelCellParams) -> float:
-        """P_cap: p_rated_w, checked against the maximum P_net of the model (change 2)."""
-        p_max = self.stack.p_net_max
+    # -- port power map (identity on the stack net power; FuelCellSystem maps through its
+    # converter or combined map) ---------------------------------------------------------------
+
+    def setup_port_map(self, c: FcStackParams) -> None:
+        """Build the map from stack current to port power (none for ``FuelCell``)."""
+
+    def p_port_of_i(self, i: float) -> float:
+        """Power delivered at the port at stack current i (W): P_net(i) for ``FuelCell``."""
+        return self.stack.p_net(i)
+
+    def i_of_p_port(self, p_w: float, lo: float, hi: float) -> float:
+        """Stack current on [lo, hi] that delivers ``p_w`` at the port."""
+        return self.stack.current_of_net_power(p_w, lo, hi)
+
+    def port_channels_extra(self, i: float, p_port: float) -> dict[str, float]:
+        """Type-specific channels of ``commit`` (none for ``FuelCell``)."""
+        return {}
+
+    def min_net_power_w(self) -> float:
+        """Minimum delivered power in RUN from ``p_min_pu`` or ``i_min_a`` (BoL), else 0."""
+        if self.p_min_w > 0.0:
+            return self.p_min_w
+        if self.cfg.i_min_a is not None:
+            return self.p_port_of_i(self.cfg.i_min_a)
+        return 0.0
+
+    def _rating(self, c: FcStackParams) -> float:
+        """P_cap: p_rated_w, checked against the maximum port power of the model (change 2)."""
+        p_max = self.p_port_of_i(self.stack.i_cap)
         if c.p_rated_w <= p_max * (1.0 + RATING_RTOL):
             return min(c.p_rated_w, p_max)
         msg = (
             f"unit '{self.name}': p_rated_w = {c.p_rated_w:.6g} W exceeds the maximum net power "
-            f"{p_max:.6g} W of the polarization and BoP model (at i = {self.stack.i_cap:.6g} A)"
+            f"{p_max:.6g} W of the {self.model_label} (at i = {self.stack.i_cap:.6g} A)"
         )
         if c.rating_check == "reject":
             raise ValueError(msg + "; set rating_check: cap to use that maximum")
@@ -203,8 +237,8 @@ class FuelCell(PlantUnit):
         """Admissible P_net of this step (W)."""
         c = self.cfg
         lo_i, hi_i = self.current_window(ctx.ramp_dt_s)
-        hi = min(self.stack.p_net(hi_i), self.p_cap)
-        lo = min(self.stack.p_net(lo_i), hi)
+        hi = min(self.p_port_of_i(hi_i), self.p_cap)
+        lo = min(self.p_port_of_i(lo_i), hi)
         if c.ramp_p_pu_per_s is not None:
             d = ramp_span(c.ramp_p_pu_per_s * c.p_rated_w, ctx.ramp_dt_s)
             a, b = max(lo, self.p_prev_w - d), min(hi, self.p_prev_w + d)
@@ -214,8 +248,9 @@ class FuelCell(PlantUnit):
         return lo, hi
 
     def current_of_net_power(self, p_net: float, dt_s: float) -> float:
+        """Stack current that delivers ``p_net`` at the port within the ramp window."""
         lo, hi = self.ramp_current_window(dt_s)
-        return self.stack.current_of_net_power(p_net, lo, hi)
+        return self.i_of_p_port(p_net, lo, hi)
 
     # -- contract --------------------------------------------------------------------------------
 
@@ -239,7 +274,7 @@ class FuelCell(PlantUnit):
         if self.mode is Mode.I:
             lo, hi = self.current_window(ctx.ramp_dt_s)
             i_cmd = clamp(self._i_ref_filtered(ctx), lo, hi)
-            return PortFlow(-self.stack.p_net(i_cmd))
+            return PortFlow(-self.p_port_of_i(i_cmd))
         if self.mode is Mode.P:
             return PortFlow(self._p_ref_filtered(ctx))
         return super().reference(ctx)
@@ -322,6 +357,7 @@ class FuelCell(PlantUnit):
             "phi_j": phi_j,
             "dv_v": st.dv_stack_v,
         }
+        extra.update(self.port_channels_extra(i, p_net))
         return self.finish_metrics(ctx, flows, extra, ports_before)
 
     def summary_kpis(self) -> dict[str, float]:

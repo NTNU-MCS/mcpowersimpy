@@ -12,6 +12,7 @@ from mcpowersimpy.core.registry import default_registry
 EXPECTED = {
     "ACGeneratorSet": ("producers", Category.PRODUCER),
     "FuelCell": ("producers", Category.PRODUCER),
+    "FuelCellSystem": ("producers", Category.PRODUCER),
     "PowerSource": ("producers", Category.PRODUCER),
     "AcTransformer": ("converters", Category.CONVERTER),
     "AFEMvacMvdcConverter": ("converters", Category.CONVERTER),

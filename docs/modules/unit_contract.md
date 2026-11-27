@@ -136,6 +136,7 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 | `internal_power_w(flows, ctx)`, `loss_w(flows, ctx)` | internal source power and unit loss |
 | `flags()` | READY, RUN, FAULT, LIMITING, GFM_ROLE, GFL_ROLE |
 | `attach(buses)` | called once by the network with its buses (for example to read a port bus base); default no-op |
+| `network_warnings(network)` | configuration warnings that need the whole network, issued by `build_network` (for example an FC converter minimum below the stack minimum); default none |
 | `state_label(state)` | type-specific name of a lifecycle state (class attribute `state_labels`; default the generic name) |
 | `summary_kpis()` | run-level unit KPIs for `kpis.units.<name>` of the run summary; default none |
 

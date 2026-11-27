@@ -507,6 +507,10 @@ class Unit(ABC):
     def attach(self, buses: Mapping[str, BusState]) -> None:
         """Called once by the network with its buses (for example to read port bus bases)."""
 
+    def network_warnings(self, network: Any) -> list[str]:
+        """Configuration warnings that need the whole network (checked at build); none."""
+        return []
+
     def state_label(self, state: LifecycleState | None = None) -> str:
         """Type-specific label of a lifecycle state (default: the generic name)."""
         s = self.lifecycle.state if state is None else state

@@ -51,7 +51,7 @@ def chain_doc(fc_params: dict[str, Any], steps: int = 4) -> dict[str, Any]:
                 "ports": {"dc_in": "STACK", "dc_out": "LVDC"},
                 "mode": "P",
                 "reference": {"p_w": -19.2e3},
-                "params": {"efficiency": {"type": "constant", "eta": 0.96}},
+                "params": {"efficiency": {"type": "constant", "eta": 0.96}, "p_min_pu": 0.0},
             },
             {"name": "grid", "type": "PowerSource", "bus": "LVDC", "mode": "Vdc"},
             {"name": "load", "type": "ConstantPowerLoad", "bus": "LVDC", "params": {"p_w": 50.0e3}},

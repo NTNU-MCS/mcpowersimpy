@@ -67,6 +67,7 @@ def test_registry_covers_the_approved_types() -> None:
         "ACGeneratorSet",
         "BatteryPack",
         "FuelCell",
+        "FuelCellSystem",
         "FcLvdcConv",
         "StochasticHotelLoad",
     }

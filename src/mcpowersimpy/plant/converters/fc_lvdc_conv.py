@@ -10,22 +10,35 @@ into the LVDC bus, D4.2 i_lvdc) the limits at dc_out are
     max(-i_max, i_prev - rho_I dt) <= i <= min(i_max, i_prev + rho_I dt)    (LV current, ramp)
     |P_dc_out - P_prev| <= rho_P S_out dt                                    (power ramp)
     0 <= P_dc_in <= V_fc i_fc,max                                            (stack current)
+    P_dc_in >= p_in_min_w  (in RUN; the minimum draw holds the least delivery at dc_out)
 
-(the stack-current limit is mapped to dc_out through the loss model). Optional interlock
-(``interlock_voltage_windows``): zero window while the stack voltage is outside
-[v_fc_min_pu, v_fc_max_pu] or the LV voltage outside [v_min_pu, v_max_pu].
+(the stack-side limits are mapped to dc_out through the loss model; V_fc is the stack-bus
+voltage, which a ``FuelCell`` in ``Vdc`` publishes as v_fc(i_prev)). ``p_in_min_w`` is the
+minimum load of the stack (for example P_net(i_min) of the fuel cell): a reference below it
+delivers the equivalent of the minimum (``flag_p_min_limit``) and the balancing set of the LVDC
+bus absorbs the surplus. The network build warns when a ``FuelCell`` in ``Vdc`` on dc_in has a
+larger minimum than ``p_in_min_w``. Optional interlock (``interlock_voltage_windows``): zero
+window while the stack voltage is outside [v_fc_min_pu, v_fc_max_pu] or the LV voltage outside
+[v_min_pu, v_max_pu].
 
 Modes (v0.1 names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current reference
 i_lvdc*, positive into LVDC as in D4.2; initial value ``i_set_a``, then the timeline event
 ``current_reference`` or the supervisor command ``set_current``), ``Vdc`` (CV; regulates dc_out
-at v_ref clipped to [v_min_pu, v_max_pu]), ``standby``. The combined FC + converter map
-(option B) and the BoP current relation of D4.2 are planned for later WP3 steps.
+at v_ref clipped to [v_min_pu, v_max_pu]; ideal regulation at L1, the D4.2 PI voltage loop is
+planned for L2 in v1.1, deviation No. 2), ``standby``.
+
+Option A of D4.2 (deviation No. 14): the stack is a ``FuelCell`` in ``Vdc`` on dc_in and the
+EMS request goes to this converter (CP or CC). The converter is bidirectional (``p_min_pu``
+default -1). A fuel cell cannot absorb power (``absorbs_power = False``); with only such units on
+dc_in, set ``p_min_pu: 0`` (the network build warns otherwise), so that a reverse request is
+clipped to zero instead of feeding the stack bus. Option B is ``FuelCellSystem``.
 ``docs/modules/fc_lvdc_conv.md``.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -66,6 +79,7 @@ class FcLvdcConvParams(BaseModel):
     i_ramp_a_per_s: float = Field(1.0e12, ge=0.0)
     i_fc_max_a: float = Field(1.0e12, gt=0.0)
     ramp_p_pu_per_s: float = Field(1.0e12, ge=0.0)
+    p_in_min_w: float = Field(0.0, ge=0.0)
     i_set_a: float = 0.0
 
     @model_validator(mode="after")
@@ -94,6 +108,7 @@ class FcLvdcConv(EtaTwoPortBase):
         "V_out_V",
         "flag_i_limit",
         "flag_v_window_limit",
+        "flag_p_min_limit",
     )
 
     def __init__(self, *args, **kwargs) -> None:
@@ -136,9 +151,36 @@ class FcLvdcConv(EtaTwoPortBase):
                 p_in_max = self.bus_of(ctx, "dc_in").v_v * c.i_fc_max_a
                 m_lo, _ = self.map_window(ctx, "dc_in", 0.0, p_in_max)
                 lo = max(lo, m_lo)
+            if c.p_in_min_w > 0.0:  # minimum stack draw: least delivery at dc_out
+                hi = max(lo, min(hi, self.p_other(ctx, "dc_in", c.p_in_min_w)))
             if lo > hi:  # no overlap: hold the upper bound (least delivery to the LVDC bus)
                 lo = hi
         return {"dc_in": PortCapability(-INF, INF), "dc_out": PortCapability(lo, hi)}
+
+    def network_warnings(self, network: Any) -> list[str]:
+        """Minimum draw below the minimum load of a fuel cell in Vdc on the stack bus."""
+        out: list[str] = []
+        others = [u for u, _ in network.ports_at_bus[self.port_buses["dc_in"]] if u is not self]
+        if (
+            self.cfg.p_min_pu < 0.0
+            and others
+            and all(getattr(u, "absorbs_power", True) is False for u in others)
+        ):
+            out.append(
+                f"unit '{self.name}': p_min_pu = {self.cfg.p_min_pu} allows reverse flow into "
+                "the stack bus, but no unit there can absorb power; set p_min_pu: 0"
+            )
+        for unit, _port in network.ports_at_bus[self.port_buses["dc_in"]]:
+            p_min = getattr(unit, "min_net_power_w", None)
+            if unit is self or not callable(p_min) or unit.mode is not Mode.VDC:
+                continue
+            if p_min() > self.cfg.p_in_min_w * (1.0 + 1.0e-9) + 1.0e-6:
+                out.append(
+                    f"unit '{self.name}': p_in_min_w = {self.cfg.p_in_min_w:.6g} W is below the "
+                    f"minimum load {p_min():.6g} W of '{unit.name}' on the stack bus; a lower "
+                    "converter reference leaves the stack bus without a feasible balance"
+                )
+        return out
 
     def reference(self, ctx: StepContext) -> PortFlow:
         if self.mode is Mode.I:
@@ -160,6 +202,11 @@ class FcLvdcConv(EtaTwoPortBase):
             or (c.i_fc_max_a < BIG and i_fc >= c.i_fc_max_a * (1 - 1e-9))
         )
         extra["flag_v_window_limit"] = float(self.window_blocked(ctx))
+        extra["flag_p_min_limit"] = float(
+            c.p_in_min_w > 0.0
+            and self.is_running
+            and flows["dc_in"].p_w <= c.p_in_min_w * (1.0 + 1.0e-9)
+        )
         self.i_prev_a = i_out
         self.p_prev_w = flows["dc_out"].p_w
         return self.finish_metrics(ctx, flows, extra)

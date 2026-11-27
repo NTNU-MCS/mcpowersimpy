@@ -170,6 +170,18 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   cap at a P_net maximum (F8) and rating check against the model maximum (`rating_check`).
 - Unit hooks `attach(buses)`, `state_labels`/`state_label()` and `summary_kpis()`; the run
   summary lists unit KPIs under `kpis.units.<name>` and lifecycle-event labels for typed states.
+- `FuelCellSystem` (option B of D4.2 Sec. 4.3.2): fuel cell and isolated converter as one unit
+  on the LVDC port, system efficiency `converter` (loss model or output-power curve composed with
+  the stack) or `combined_map` (BoL/EoL efficiency vs p_out per unit or stack current, lerp with
+  k_eol, lumped BoP required); modes `P` (PR) and `I` (CR); ratings, limits, degradation regimes
+  and the fuel `sfc` table refer to the LVDC output. Same stack current, power, loss and H2 as
+  option A with the same converter model (`tests/integration/test_fc_chain.py`).
+- `FcLvdcConv`: minimum stack draw `p_in_min_w` with `flag_p_min_limit` (a reference below the
+  stack minimum delivers the minimum; the LVDC balancing set absorbs the surplus); network build
+  warnings for a minimum below that of a `FuelCell` in `Vdc` on dc_in and for a reverse window on
+  a stack bus that cannot absorb (`p_min_pu: 0` recommended; `FuelCell.absorbs_power = False`).
+  Option A chain roles: deviation No. 14.
+- Unit hook `network_warnings(network)`, issued by `build_network`.
 - Report: total hydrogen mass (`total_h2_kg`); fuel-cell output selected by unit type
   (`FuelCell`, `FuelCellSystem`), so an FC converter named `fc_*` is no longer counted twice.
 
@@ -281,6 +293,14 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 Pre-existing in v0.1.
 - `systems/sst_vessel_bess_avg_fuel_duration`: the duration-based average-fuel rule never
   dispatches the BESS with the generic SFOC curve.
+
+Found in WP3.
+- Network solver: a follower (`P`, `I`) whose reference sends power into an island that cannot
+  absorb it is booked as curtailment instead of being clipped (for example a reverse request on
+  `FcLvdcConv` towards a stack bus). Workaround: `FcLvdcConv` with `p_min_pu: 0`, and a build
+  warning when the window allows reverse flow into a stack bus that cannot absorb. A fix in the
+  solver (clip follower references to the absorb capability of the receiving island; DAB
+  reverse, EH circulation, genset buses) is planned for WP4.
 
 ## [0.1.0] - 2026-11-06
 

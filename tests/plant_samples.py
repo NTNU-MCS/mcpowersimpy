@@ -159,6 +159,18 @@ def samples(fc_folder: Path) -> dict[str, tuple[dict[str, str], dict[str, Any]]]
             },
         ),
         "FuelCell": ({"dc": "DC1"}, write_fuel_cell_tables(fc_folder)),
+        # Option B: the same stack behind a 96 % converter (P_net max 55 kW -> 52.8 kW out).
+        "FuelCellSystem": (
+            {"dc": "DC1"},
+            {
+                **write_fuel_cell_tables(fc_folder),
+                "p_rated_w": 50.0e3,
+                "system_efficiency": {
+                    "type": "converter",
+                    "efficiency": {"type": "constant", "eta": 0.96},
+                },
+            },
+        ),
         "FcLvdcConv": (
             {"dc_in": "DC2", "dc_out": "DC1"},
             {"efficiency": {"type": "constant", "eta": 0.96}},

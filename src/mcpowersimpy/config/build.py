@@ -7,6 +7,8 @@ rule defined; ``core.network.Network.check``).
 
 from __future__ import annotations
 
+import warnings
+
 from mcpowersimpy.config.schema import Scenario
 from mcpowersimpy.core.contract import BusState, Droop, PortFlow, Unit
 from mcpowersimpy.core.lifecycle import Lifecycle, LifecycleTimers
@@ -59,6 +61,9 @@ def build_network(
     ]
     ties = [Tie(t.name, t.bus_a, t.bus_b, t.closed) for t in scenario.ties]
     net = Network(buses, build_units(scenario, registry), ties)
+    for u in net.units.values():  # unit checks that need the whole network
+        for msg in u.network_warnings(net):
+            warnings.warn(msg, stacklevel=2)
     if check:
         net.check()
     return net

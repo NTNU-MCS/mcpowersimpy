@@ -1,0 +1,222 @@
+"""Fuel-cell chains (WP3 step c): option A (FuelCell in Vdc + FcLvdcConv) against option B
+(FuelCellSystem), minimum load in option A, stack-current limit at the published stack voltage,
+no power into the stack.
+
+Synthetic stack (``plant_samples.write_fuel_cell_tables``, no ramp): V = 300 - 0.3 i,
+BoP = 2 kW + 20 W/A, P_net(i) = 280 i - 0.3 i^2 - 2000 W. Values are test values.
+"""
+
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from plant_samples import samples, write_fuel_cell_tables
+
+from mcpowersimpy.config.schema import validate_scenario
+from mcpowersimpy.core.engine import Engine
+
+QUAD = {"type": "quadratic_loss", "a0_w": 200.0, "a1": 0.02}
+FARADAY = {"basis": "faraday", "n_cells": 400, "fuel_utilisation": 0.95}
+REFS = [-10.0e3, -30.0e3, -45.0e3]  # LVDC references (W, port power of the delivering unit)
+
+
+def stack(folder: Path, **over: Any) -> dict[str, Any]:
+    params = write_fuel_cell_tables(folder)
+    del params["di_max_a_per_s"], params["sfc_curve"]
+    params["fuel"] = FARADAY
+    params.update(over)
+    return params
+
+
+def buses() -> list[dict[str, Any]]:
+    return [
+        {"name": "STACK", "kind": "DC", "v_base_v": 300.0, "s_base_va": 1.0e5},
+        {"name": "LVDC", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e5},
+    ]
+
+
+def lvdc_units(load_w: float = 60.0e3) -> list[dict[str, Any]]:
+    return [
+        {"name": "grid", "type": "PowerSource", "bus": "LVDC", "mode": "Vdc"},
+        {"name": "load", "type": "ConstantPowerLoad", "bus": "LVDC", "params": {"p_w": load_w}},
+    ]
+
+
+def option_a(fc_params: dict[str, Any], conv: dict[str, Any], refs: list[float]) -> dict:
+    return {
+        "schema_version": 1,
+        "meta": {"name": "option_a"},
+        "runtime": {"dt_s": 1.0, "steps": len(refs)},
+        "buses": buses(),
+        "units": [
+            {
+                "name": "stack",
+                "type": "FuelCell",
+                "bus": "STACK",
+                "mode": "Vdc",
+                "params": fc_params,
+            },
+            {
+                "name": "conv",
+                "type": "FcLvdcConv",
+                "ports": {"dc_in": "STACK", "dc_out": "LVDC"},
+                "mode": "P",
+                "reference": {"p_w": refs[0]},
+                "params": {"p_min_pu": 0.0, **conv},  # the stack cannot absorb (C6)
+            },
+            *lvdc_units(),
+        ],
+        "timeline": [
+            {"at_s": float(k), "action": "reference", "unit": "conv", "p_w": p}
+            for k, p in enumerate(refs)
+            if k > 0
+        ],
+    }
+
+
+def option_b(fcs_params: dict[str, Any], refs: list[float]) -> dict:
+    return {
+        "schema_version": 1,
+        "meta": {"name": "option_b"},
+        "runtime": {"dt_s": 1.0, "steps": len(refs)},
+        "buses": buses(),
+        "units": [
+            {
+                "name": "fcs",
+                "type": "FuelCellSystem",
+                "bus": "LVDC",
+                "mode": "P",
+                "reference": {"p_w": refs[0]},
+                "params": fcs_params,
+            },
+            *lvdc_units(),
+        ],
+        "timeline": [
+            {"at_s": float(k), "action": "reference", "unit": "fcs", "p_w": p}
+            for k, p in enumerate(refs)
+            if k > 0
+        ],
+    }
+
+
+def run(doc: dict) -> list[dict[str, float]]:
+    rows = Engine(validate_scenario(doc)).run().timeseries
+    for r in rows:
+        assert r["system.max_abs_bus_residual_pu"] < 1e-9
+        assert r["system.unserved_power_w"] < 1e-6 and r["system.curtailed_power_w"] < 1e-6
+    return rows
+
+
+# -- option A against option B -------------------------------------------------------------------
+
+
+def test_option_a_and_b_with_the_same_converter_model(tmp_path: Path) -> None:
+    rows_a = run(option_a(stack(tmp_path), {"efficiency": QUAD}, REFS))
+    fcs = stack(tmp_path, p_rated_w=50.0e3)
+    fcs["system_efficiency"] = {"type": "converter", "efficiency": QUAD}
+    rows_b = run(option_b(fcs, REFS))
+    for a, b, ref in zip(rows_a, rows_b, REFS, strict=True):
+        assert (
+            a["unit.conv.dc_out.P_W"] == pytest.approx(ref) == pytest.approx(b["unit.fcs.dc.P_W"])
+        )
+        assert b["unit.fcs.I_fc_A"] == pytest.approx(a["unit.stack.I_fc_A"], rel=1e-9)
+        assert b["unit.fcs.P_stack_W"] == pytest.approx(-a["unit.stack.dc.P_W"], rel=1e-9)
+        # Loss of B = BoP + converter loss of A.
+        loss_a = a["unit.stack.P_loss_W"] + a["unit.conv.P_loss_W"]
+        assert b["unit.fcs.P_loss_W"] == pytest.approx(loss_a, rel=1e-9)
+    assert rows_b[-1]["unit.fcs.m_h2_kg"] == pytest.approx(
+        rows_a[-1]["unit.stack.m_h2_kg"], rel=1e-9
+    )
+
+
+def test_option_b_combined_map_sampled_from_option_a(tmp_path: Path) -> None:
+    """Lumped BoP: eta_sys(p_out) = p_out / (p_out + loss(p_out)) sampled at 21 points; option B
+    then needs the same stack current as option A within the interpolation error."""
+    fc_params = stack(tmp_path)
+    del fc_params["electrical_performance"]
+    fc_params["polarization"] = {"type": "table", "file": str(tmp_path / "elec.csv")}
+    rows_a = run(option_a(fc_params, {"efficiency": QUAD}, REFS))
+    p_rated = 50.0e3
+    x = np.linspace(0.0, 1.0, 21)
+    p = x * p_rated
+    eta = np.where(p > 0.0, p / (p + 200.0 + 0.02 * p), 0.0)
+    eta[0] = eta[1]  # p_out = 0: the map value is not used (gross 0)
+    lines = ["x,eta_bol"] + [f"{a:.6f},{b:.10f}" for a, b in zip(x, eta, strict=True)]
+    (tmp_path / "map.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    fcs = dict(fc_params, p_rated_w=p_rated)
+    fcs["system_efficiency"] = {"type": "combined_map", "file": str(tmp_path / "map.csv")}
+    rows_b = run(option_b(fcs, REFS))
+    for a, b in zip(rows_a, rows_b, strict=True):
+        assert b["unit.fcs.dc.P_W"] == pytest.approx(a["unit.conv.dc_out.P_W"])
+        assert b["unit.fcs.I_fc_A"] == pytest.approx(a["unit.stack.I_fc_A"], rel=1e-3)
+    assert rows_b[-1]["unit.fcs.m_h2_kg"] == pytest.approx(
+        rows_a[-1]["unit.stack.m_h2_kg"], rel=1e-3
+    )
+
+
+# -- minimum load, stack-current limit, reverse flow (option A) ----------------------------------
+
+
+def battery_unit(folder: Path) -> dict[str, Any]:
+    """BatteryPack sample on generic data (``samples`` also writes the synthetic FC tables)."""
+    _, params = samples(folder)["BatteryPack"]
+    return {
+        "name": "bess",
+        "type": "BatteryPack",
+        "bus": "LVDC",
+        "mode": "Vdc",
+        "params": copy.deepcopy(params),
+    }
+
+
+def test_minimum_load_is_held_and_the_bess_absorbs_the_surplus(tmp_path: Path) -> None:
+    fc_params = stack(tmp_path, p_min_pu=0.2)  # 0.2 * 55 kW = 11 kW
+    conv = {"efficiency": {"type": "constant", "eta": 0.96}, "p_in_min_w": 11.0e3}
+    doc = option_a(fc_params, conv, [-5.0e3, -5.0e3])
+    doc["units"][2:] = [
+        battery_unit(tmp_path / "samples"),
+        {"name": "load", "type": "ConstantPowerLoad", "bus": "LVDC", "params": {"p_w": 3.0e3}},
+    ]
+    for r in run(doc):
+        assert r["unit.conv.dc_in.P_W"] == pytest.approx(11.0e3, rel=1e-9)  # minimum, not 5.2 kW
+        assert r["unit.conv.dc_out.P_W"] == pytest.approx(-10560.0, rel=1e-9)
+        assert r["unit.bess.dc.P_W"] == pytest.approx(10560.0 - 3.0e3, rel=1e-9)  # charging
+        assert r["unit.conv.flag_p_min_limit"] == 1.0
+        assert r["unit.stack.dc.P_W"] == pytest.approx(-11.0e3, rel=1e-9)
+
+
+def test_build_warns_when_the_converter_minimum_is_below_the_fc_minimum(tmp_path: Path) -> None:
+    doc = option_a(stack(tmp_path, p_min_pu=0.2), {"efficiency": QUAD}, [-20.0e3])
+    with pytest.warns(UserWarning, match="below the minimum load 11000 W of 'stack'"):
+        Engine(validate_scenario(doc))
+
+
+def test_stack_current_limit_uses_the_published_stack_voltage(tmp_path: Path) -> None:
+    conv = {"efficiency": {"type": "constant", "eta": 0.96}, "i_fc_max_a": 100.0}
+    rows = run(option_a(stack(tmp_path), conv, [-38.4e3, -38.4e3]))
+    # Step 0: stack bus at v_fc(0) = 300 V -> P_in <= 30 kW; i = (280 - 200) / 0.6 = 133.33 A,
+    # v_fc = 260 V. Step 1: P_in <= 260 V * 100 A = 26 kW (the nominal 300 V would allow 30 kW).
+    assert [r["unit.conv.dc_in.P_W"] for r in rows] == pytest.approx([30.0e3, 26.0e3])
+    assert rows[0]["unit.stack.I_fc_A"] == pytest.approx(400.0 / 3.0, rel=1e-9)
+    assert rows[1]["bus.STACK.v_pu"] == pytest.approx(260.0 / 300.0, rel=1e-9)
+    assert rows[1]["unit.conv.flag_i_limit"] == 1.0
+
+
+def test_no_power_flows_into_the_stack(tmp_path: Path) -> None:
+    # Reverse request: draw 10 kW from LVDC towards the stack. With p_min_pu = 0 it is clipped to
+    # zero; the converter only draws its standby loss a0 = 200 W from the stack.
+    rows = run(option_a(stack(tmp_path), {"efficiency": QUAD}, [10.0e3, 10.0e3]))
+    for r in rows:
+        assert r["unit.conv.dc_out.P_W"] == pytest.approx(0.0, abs=1e-9)
+        assert r["unit.conv.dc_in.P_W"] == pytest.approx(200.0, rel=1e-9)  # into the converter
+        assert r["unit.stack.dc.P_W"] == pytest.approx(-200.0, rel=1e-9)  # the stack delivers
+        assert r["unit.conv.flag_limiting"] == 1.0
+    # A bidirectional window on a stack bus that cannot absorb is reported at build.
+    doc = option_a(stack(tmp_path), {"efficiency": QUAD}, [10.0e3])
+    doc["units"][1]["params"]["p_min_pu"] = -1.0
+    with pytest.warns(UserWarning, match="allows reverse flow into the stack bus"):
+        Engine(validate_scenario(doc))
