@@ -1,36 +1,53 @@
-"""PEM fuel-cell stack with balance of plant (v1 contract; D4.2 Sec. 4.4, L1).
+"""PEM fuel-cell system with balance of plant (v1 contract; D4.2 Sec. 4.4, L1).
 
-Port ``dc``. Fits from CSV data (least-squares quadratics in the stack current i):
+Port ``dc`` (stack bus, or a bus balanced by another unit). Stack, BoP, fuel and degradation
+models: ``plant.producers.fc_stack`` (equations there and in ``docs/modules/fuel_cell.md``).
 
-    v_fc(i) = clip(a0 + a1 i + a2 i^2, v_min_v, v_max_v)
-    P_bop(i) = max(0, b0 + b1 i + b2 i^2),  P_gross = v_fc i,  P_net = max(0, P_gross - P_bop)
-    P_dc = -P_net,  P_int = P_gross,  P_loss = P_dc + P_int = min(P_bop, P_gross) >= 0
+    P_dc = -P_net,  P_int = P_gross = v_fc i,  P_loss = P_dc + P_int = P_bop >= 0
 
-Given P_net, i is found on the current window [max(0, i_prev - di_max dt),
-min(i_max_a, i_prev + di_max dt)] (P_net assumed non-decreasing in i). The step window of P_net
-is [P_net(i_lo), min(P_net(i_hi), p_rated_w)]. Degradation and fuel (unchanged from v0.1):
+Modes (D4.2 names in brackets):
 
-    load = clip(P_net / p_max_w, 0, 1),  damage <- clip(damage + dt_h / t_life(load), 0, 1)
-    k_eol = 1 - damage,  SFC = k_eol SFC_BoL(P_net) + (1 - k_eol) SFC_EoL(P_net),
-    eta_net = 3000 / SFC
+- ``P`` (PR): net-power reference at ``dc``; the current follows from P_net(i) = P*.
+- ``I`` (CR): stack-current reference i_fc* (initial value ``i_set_a``, then the timeline event
+  ``current_reference`` or the supervisor command ``set_current``), clipped to the current window;
+  the port reference is -P_net(i_cmd).
+- ``Vdc``: the stack follows its converter (option A, deviation No. 14): the FC balances its
+  stack bus and publishes v_ref_pu = v_fc(i_prev) / V_base (one-step lag at L1, F4).
+- ``off``.
 
-Change from v0.1: the current follows from the solved port power exactly (v0.1 used
-i = P_ref / v_fc(i_prev), which left a bus residual); P_bop of the fit is clipped at 0.
-The PR/CR modes and the OFF to TRIP state set of D4.2 are planned for WP3.
-Modes ``P``, ``Vdc``, ``off``. ``docs/modules/fuel_cell.md``.
+Optional reference filter (``tau_ref_s``, default 0): first-order lag on the PR or CR reference
+(Najjaran and Skjetne 2024), exact discretisation as the other lags (deviation No. 2). It is a
+tunable reference filter, not a plant limit; the ramp rates stay the protective limits. It is
+inactive in ``Vdc``.
+
+Limits per step (dt), with i_prev and P_prev of the last step:
+
+    current:  [max(0, i_prev - rho_I dt), min(i_cap, i_prev + rho_I dt)], floor i_min_a
+    power:    [P_net(i_lo), min(P_net(i_hi), P_cap)] intersected with
+              [P_prev - rho_P P_rated dt, P_prev + rho_P P_rated dt] (if ``ramp_p_pu_per_s``),
+              floor p_min_pu P_rated (if ``p_min_pu``); an empty intersection holds the value
+              nearest to the previous one, a floor above the window holds the window top
+
+P_cap = p_rated_w. ``rating_check``: ``reject`` (default) refuses p_rated_w above the maximum
+P_net of the model; ``cap`` warns and uses that maximum.
+
+States (D4.2 sigma_fc on the generic lifecycle, deviation No. 12): OFF = OFF, STBY = READY,
+START = PRECHARGE (timer ``precharge_s``), RUN = RUN, SHDN = STOPPING (timer ``stopping_s``),
+TRIP = FAULT. Channel ``fc_state`` codes them 0 to 5 in this order. Only RUN delivers power;
+outside RUN the stack current is 0.
+
+Run KPIs (``summary_kpis``): H2 mass, start-ups, voltage loss, V_decay = dV / Q_through, Phi_J.
+``docs/modules/fuel_cell.md``.
 """
 
 from __future__ import annotations
 
-import csv
+import math
+import warnings
 from collections.abc import Mapping
-from pathlib import Path
 
-import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_validator
-
-from mcpowersimpy.config.schema import DataFile
 from mcpowersimpy.core.contract import (
+    BusState,
     Category,
     Mode,
     PortCapability,
@@ -38,63 +55,50 @@ from mcpowersimpy.core.contract import (
     PortKind,
     PortSpec,
     StepContext,
+    VoltageSetpoint,
     port_metrics,
 )
+from mcpowersimpy.core.lifecycle import LifecycleState
 from mcpowersimpy.core.registry import register_unit
-from mcpowersimpy.core.resources import register_provenance
-from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_span, solve_increasing
+from mcpowersimpy.plant.common import PlantUnit, clamp, first_order_lag, ramp_span
+from mcpowersimpy.plant.producers.fc_stack import (
+    RATING_RTOL,
+    DegHoursAtLoad,
+    DegVoltageDecay,
+    FcStack,
+    FcStackParams,
+    decay_increments_uv,
+)
+
+S = LifecycleState
+# D4.2 fuel-cell states on the generic lifecycle, in D4.2 order (code = index).
+FC_STATE_LABELS: dict[LifecycleState, str] = {
+    S.OFF: "OFF",
+    S.READY: "STBY",
+    S.PRECHARGE: "START",
+    S.RUN: "RUN",
+    S.STOPPING: "SHDN",
+    S.FAULT: "TRIP",
+}
+FC_STATE_CODES: dict[LifecycleState, int] = {s: k for k, s in enumerate(FC_STATE_LABELS)}
 
 
-class CsvRef(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    file: DataFile
-
-
-class FuelCellParams(BaseModel):
-    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    p_max_w: float = Field(gt=0.0)
-    p_rated_w: float = Field(gt=0.0)
-    i_max_a: float = Field(gt=0.0)
-    di_max_a_per_s: float = Field(ge=0.0)
-    v_min_v: float = Field(gt=0.0)
-    v_max_v: float = Field(gt=0.0)
-    electrical_performance: CsvRef
-    sfc_curve: CsvRef
-    lifetime_curve: CsvRef
-    i_init_a: float = Field(0.0, ge=0.0)
-    damage_init: float = Field(0.0, ge=0.0, le=1.0)
-
-    @model_validator(mode="after")
-    def _window(self) -> FuelCellParams:
-        if self.v_min_v >= self.v_max_v:
-            raise ValueError("v_min_v must be less than v_max_v")
-        return self
-
-
-def _poly2(x: list[float], y: list[float]) -> tuple[float, float, float]:
-    xa = np.asarray(x, dtype=float)
-    theta, *_ = np.linalg.lstsq(
-        np.column_stack([np.ones_like(xa), xa, xa * xa]), np.asarray(y, dtype=float), rcond=None
-    )
-    return float(theta[0]), float(theta[1]), float(theta[2])
-
-
-def _rows(path: str, provenance: list, kind: str) -> list[dict[str, str]]:
-    p = Path(path)
-    register_provenance(provenance, p, kind=kind)
-    with p.open("r", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+class FuelCellParams(FcStackParams):
+    """Parameters of ``FuelCell`` (all stack parameters; see ``FcStackParams``)."""
 
 
 @register_unit(FuelCellParams)
 class FuelCell(PlantUnit):
     category = Category.PRODUCER
     ports = (PortSpec("dc", PortKind.DC),)
-    modes = frozenset({Mode.P, Mode.VDC, Mode.OFF})
+    modes = frozenset({Mode.P, Mode.I, Mode.VDC, Mode.OFF})
     default_mode = Mode.P
-    kpi_channels = ("sfc_g_per_kwh", "damage")
+    state_labels = FC_STATE_LABELS
+    kpi_channels = ("sfc_g_per_kwh", "damage", "m_h2_kg", "n_starts", "dv_v", "phi_j", "k_eol")
     extra_channels = (
         "I_fc_A",
+        "I_net_A",
+        "I_bop_A",
         "V_fc_V",
         "P_gross_W",
         "P_bop_W",
@@ -102,98 +106,234 @@ class FuelCell(PlantUnit):
         "k_eol",
         "sfc_g_per_kwh",
         "eta_net",
+        "mdot_h2_kg_s",
+        "m_h2_kg",
+        "fc_state",
+        "n_starts",
+        "q_through_ah",
+        "phi_j",
+        "dv_v",
     )
 
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = FuelCellParams.model_validate(self.params)
-        rows = _rows(c.electrical_performance.file, self.provenance, "fuelcell_electrical")
-        i = [float(r["Stack current [A]"]) for r in rows]
-        v = [float(r["Stack voltage [V]"]) for r in rows]
-        bop = [(float(r["Gross power [kW]"]) - float(r["Net power [kW]"])) * 1e3 for r in rows]
-        self._v = _poly2(i, v)
-        self._bop = _poly2(i, bop)
-        rows = _rows(c.sfc_curve.file, self.provenance, "fuelcell_sfc")
-        self._sfc_p = [float(r["Net Power Output [kW]"]) * 1e3 for r in rows]
-        self._sfc_bol = [float(r["SFC BoL [g/kWh]"]) for r in rows]
-        eol: list[float] = []
-        for r in rows:
-            eol.append(float(r["SFC EoL [g/kWh]"]) if r["SFC EoL [g/kWh]"] else eol[-1])
-        self._sfc_eol = eol
-        rows = _rows(c.lifetime_curve.file, self.provenance, "fuelcell_lifetime")
-        self._life_load = [float(r["Load [%]"]) / 100.0 for r in rows]
-        self._life_h = [float(r["Expected stack lifetime [h]"]) for r in rows]
-        self.i_fc = c.i_init_a
-        self.damage = c.damage_init
+        self.stack = FcStack(c, self.provenance)
+        self.p_cap = self._rating(c)
+        self.p_max_w = c.p_max_w if c.p_max_w is not None else c.p_rated_w
+        self.p_min_w = c.p_min_pu * c.p_rated_w if c.p_min_pu is not None else 0.0
+        self.set_current_reference(c.i_set_a)
+        self.i_fc = min(c.i_init_a, self.stack.i_cap)
+        self.p_prev_w = self.stack.p_net(self.i_fc)
+        self._pref_state = -self.p_prev_w  # filtered PR reference (port power)
+        self._iref_state = self.i_fc  # filtered CR reference (A)
+        self.m_h2_kg = 0.0
+        self.n_starts = 0
+        self.q_through_ah = 0.0
+        self.t_total_s = 0.0
+        self.t_high_j_s = 0.0
+        self._n_events = 0
+        self._v_base_v: float | None = None
+        deg = self.stack.deg
+        self._v_cell_ref = math.nan
+        if isinstance(deg, DegVoltageDecay):
+            if deg.v_cell_ref_v is not None:
+                self._v_cell_ref = deg.v_cell_ref_v
+            else:  # BoL cell voltage at the rated current (D4.2: 10 % loss at rated current)
+                i_rated = self.stack.current_of_net_power(self.p_cap, 0.0, self.stack.i_cap)
+                self._v_cell_ref = self.stack.v_bol(i_rated) / deg.n_cells
 
-    # -- stack model ---------------------------------------------------------------------------
+    def _rating(self, c: FuelCellParams) -> float:
+        """P_cap: p_rated_w, checked against the maximum P_net of the model (change 2)."""
+        p_max = self.stack.p_net_max
+        if c.p_rated_w <= p_max * (1.0 + RATING_RTOL):
+            return min(c.p_rated_w, p_max)
+        msg = (
+            f"unit '{self.name}': p_rated_w = {c.p_rated_w:.6g} W exceeds the maximum net power "
+            f"{p_max:.6g} W of the polarization and BoP model (at i = {self.stack.i_cap:.6g} A)"
+        )
+        if c.rating_check == "reject":
+            raise ValueError(msg + "; set rating_check: cap to use that maximum")
+        warnings.warn(msg + "; capped", stacklevel=2)
+        return p_max
+
+    def attach(self, buses: Mapping[str, BusState]) -> None:
+        self._v_base_v = buses[self.port_buses["dc"]].base.v_base_v
+
+    # -- stack model (delegates) -----------------------------------------------------------------
 
     def v_fc(self, i: float) -> float:
-        a0, a1, a2 = self._v
-        return clamp(a0 + a1 * i + a2 * i * i, self.cfg.v_min_v, self.cfg.v_max_v)
+        return self.stack.v_fc(i)
 
     def p_bop(self, i: float) -> float:
-        b0, b1, b2 = self._bop
-        return max(0.0, b0 + b1 * i + b2 * i * i)
+        return self.stack.p_bop(i)
 
     def p_net(self, i: float) -> float:
-        return max(0.0, self.v_fc(i) * i - self.p_bop(i))
+        return self.stack.p_net(i)
+
+    @property
+    def damage(self) -> float:
+        return self.stack.damage
+
+    def k_eol(self) -> float:
+        deg = self.stack.deg
+        if isinstance(deg, DegHoursAtLoad):
+            return 1.0 - self.stack.damage
+        if isinstance(deg, DegVoltageDecay):
+            dv_eol = deg.dv_eol_frac * self._v_cell_ref
+            return clamp(1.0 - self.stack.dv_cell_v / dv_eol, 0.0, 1.0)
+        return 1.0
+
+    # -- limits ----------------------------------------------------------------------------------
+
+    def ramp_current_window(self, dt_s: float) -> tuple[float, float]:
+        """Current window from the ramp rate and i_cap (no minimum-load floor)."""
+        d = ramp_span(self.cfg.di_max_a_per_s, dt_s)
+        hi = min(self.stack.i_cap, self.i_fc + d)
+        return min(max(0.0, self.i_fc - d), hi), hi
 
     def current_window(self, dt_s: float) -> tuple[float, float]:
-        d = ramp_span(self.cfg.di_max_a_per_s, dt_s)
-        return max(0.0, self.i_fc - d), min(self.cfg.i_max_a, self.i_fc + d)
+        """Ramp window with the minimum-load current floor ``i_min_a``."""
+        lo, hi = self.ramp_current_window(dt_s)
+        if self.cfg.i_min_a is not None:
+            lo = min(max(lo, self.cfg.i_min_a), hi)
+        return lo, hi
+
+    def net_window(self, ctx: StepContext) -> tuple[float, float]:
+        """Admissible P_net of this step (W)."""
+        c = self.cfg
+        lo_i, hi_i = self.current_window(ctx.ramp_dt_s)
+        hi = min(self.stack.p_net(hi_i), self.p_cap)
+        lo = min(self.stack.p_net(lo_i), hi)
+        if c.ramp_p_pu_per_s is not None:
+            d = ramp_span(c.ramp_p_pu_per_s * c.p_rated_w, ctx.ramp_dt_s)
+            a, b = max(lo, self.p_prev_w - d), min(hi, self.p_prev_w + d)
+            lo, hi = (a, b) if a <= b else (clamp(self.p_prev_w, lo, hi),) * 2
+        if self.p_min_w > 0.0:
+            lo = min(max(lo, self.p_min_w), hi)
+        return lo, hi
 
     def current_of_net_power(self, p_net: float, dt_s: float) -> float:
-        lo, hi = self.current_window(dt_s)
-        if hi < lo:
-            return lo
-        if p_net <= self.p_net(lo):
-            return lo
-        if p_net >= self.p_net(hi):
-            return hi
-        return solve_increasing(self.p_net, p_net, lo, hi, tol=1.0e-9 * max(1.0, p_net))
+        lo, hi = self.ramp_current_window(dt_s)
+        return self.stack.current_of_net_power(p_net, lo, hi)
 
-    # -- contract ------------------------------------------------------------------------------
+    # -- contract --------------------------------------------------------------------------------
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
-        lo_i, hi_i = self.current_window(ctx.ramp_dt_s)
-        hi = min(self.p_net(max(hi_i, lo_i)), self.cfg.p_rated_w)
-        lo = min(self.p_net(lo_i), hi)
+        lo, hi = self.net_window(ctx)
         return {"dc": PortCapability(-hi, -lo)}
 
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         return {"dc": flow}
 
+    def _p_ref_filtered(self, ctx: StepContext) -> float:
+        return first_order_lag(
+            self._pref_state, self.reference_setpoint.p_w, self.cfg.tau_ref_s, ctx.ramp_dt_s
+        )
+
+    def _i_ref_filtered(self, ctx: StepContext) -> float:
+        i_ref = clamp(self.current_setpoint, 0.0, self.stack.i_cap)
+        return first_order_lag(self._iref_state, i_ref, self.cfg.tau_ref_s, ctx.ramp_dt_s)
+
+    def reference(self, ctx: StepContext) -> PortFlow:
+        if self.mode is Mode.I:
+            lo, hi = self.current_window(ctx.ramp_dt_s)
+            i_cmd = clamp(self._i_ref_filtered(ctx), lo, hi)
+            return PortFlow(-self.stack.p_net(i_cmd))
+        if self.mode is Mode.P:
+            return PortFlow(self._p_ref_filtered(ctx))
+        return super().reference(ctx)
+
+    def voltage_setpoint(self) -> VoltageSetpoint:
+        """In ``Vdc``: the stack voltage at the last current, v_fc(i_prev) / V_base (F4)."""
+        if self._v_base_v is None:
+            return super().voltage_setpoint()
+        return VoltageSetpoint(max(self.stack.v_fc(self.i_fc), 1.0e-9) / self._v_base_v)
+
     def internal_power_w(
         self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
     ) -> float:
+        if not self.is_running:
+            return 0.0
         dt = ctx.ramp_dt_s if ctx is not None else 0.0
         i = self.current_of_net_power(-flows["dc"].p_w, dt)
-        return self.v_fc(i) * i
+        return self.stack.v_fc(i) * i
 
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
+        c, st = self.cfg, self.stack
         ports_before = port_metrics(self, flows, ctx)
-        p_net = -flows["dc"].p_w
-        i = self.current_of_net_power(p_net, ctx.ramp_dt_s)
-        v = self.v_fc(i)
-        load = clamp(p_net / self.cfg.p_max_w, 0.0, 1.0)
-        t_life = float(np.interp(load, self._life_load, self._life_h))
-        self.damage = clamp(self.damage + dt_s / 3600.0 / t_life, 0.0, 1.0)
-        k_eol = 1.0 - self.damage
-        sfc = k_eol * float(np.interp(p_net, self._sfc_p, self._sfc_bol)) + (1.0 - k_eol) * float(
-            np.interp(p_net, self._sfc_p, self._sfc_eol)
-        )
+        running = self.is_running
+        p_net = max(0.0, -flows["dc"].p_w) if running else 0.0
+        i = self.current_of_net_power(p_net, ctx.ramp_dt_s) if running else 0.0
+        v = st.v_fc(i) if running else 0.0
+        p_bop = st.p_bop(i) if running else 0.0
+        i_bop = p_bop / v if v > 0.0 else 0.0
+        # Lifecycle transitions since the last commit: start-ups and stops from RUN.
+        new = self.lifecycle.events[self._n_events :]
+        self._n_events = len(self.lifecycle.events)
+        self.n_starts += sum(1 for e in new if e.to_state is S.PRECHARGE)
+        stops = sum(1 for e in new if e.from_state is S.RUN and e.to_state is not S.RUN)
+        # Degradation.
+        deg = st.deg
+        if isinstance(deg, DegHoursAtLoad) and running:
+            load = clamp(p_net / self.p_max_w, 0.0, 1.0)
+            st.damage = clamp(st.damage + dt_s / 3600.0 / st.t_life_h(load), 0.0, 1.0)
+        elif isinstance(deg, DegVoltageDecay):
+            p_pu = p_net / c.p_rated_w
+            dp_pu = (p_net - self.p_prev_w) / c.p_rated_w
+            inc = decay_increments_uv(deg, p_pu, dp_pu, dt_s, running, stops)
+            st.dv_cell_v += sum(inc.values()) * 1.0e-6
+            st.damage = 1.0 - self.k_eol()
+            st.maybe_update_peak(self._v_cell_ref * deg.n_cells)
+        k_eol = self.k_eol()
+        # Fuel and hydrogen.
+        mdot, sfc, eta = st.fuel_state(p_net, i, k_eol)
+        self.m_h2_kg += mdot * dt_s
+        # Lifetime KPI inputs (D4.2 Ch. 8): charge throughput and high current-density time.
+        self.q_through_ah += abs(i) * dt_s / 3600.0
+        self.t_total_s += dt_s
+        if c.a_act_cm2 is not None and c.j_thr_a_cm2 is not None:
+            if abs(i) / c.a_act_cm2 >= c.j_thr_a_cm2:
+                self.t_high_j_s += dt_s
+        phi_j = self.t_high_j_s / self.t_total_s if self.t_total_s > 0.0 else 0.0
+        # Reference-filter states: the filtered reference in its mode, else the operating point.
+        self._pref_state = self._p_ref_filtered(ctx) if self.mode is Mode.P else -p_net
+        self._iref_state = self._i_ref_filtered(ctx) if self.mode is Mode.I else i
         self.i_fc = i
+        self.p_prev_w = p_net
         extra = {
             "I_fc_A": i,
+            "I_net_A": i - i_bop,
+            "I_bop_A": i_bop,
             "V_fc_V": v,
             "P_gross_W": v * i,
-            "P_bop_W": self.p_bop(i),
-            "damage": self.damage,
+            "P_bop_W": p_bop,
+            "damage": st.damage,
             "k_eol": k_eol,
             "sfc_g_per_kwh": sfc,
-            "eta_net": 3000.0 / sfc if sfc > 0.0 else 0.0,
+            "eta_net": eta,
+            "mdot_h2_kg_s": mdot,
+            "m_h2_kg": self.m_h2_kg,
+            "fc_state": float(FC_STATE_CODES[self.lifecycle.state]),
+            "n_starts": float(self.n_starts),
+            "q_through_ah": self.q_through_ah,
+            "phi_j": phi_j,
+            "dv_v": st.dv_stack_v,
         }
         return self.finish_metrics(ctx, flows, extra, ports_before)
+
+    def summary_kpis(self) -> dict[str, float]:
+        dv = self.stack.dv_stack_v
+        q = self.q_through_ah
+        return {
+            "h2_kg": self.m_h2_kg,
+            "n_starts": float(self.n_starts),
+            "dv_v": dv,
+            "q_through_ah": q,
+            "v_decay_v_per_ah": dv / q if q > 0.0 else 0.0,
+            "phi_j": self.t_high_j_s / self.t_total_s if self.t_total_s > 0.0 else 0.0,
+            "k_eol": self.k_eol(),
+            "damage": self.stack.damage,
+        }

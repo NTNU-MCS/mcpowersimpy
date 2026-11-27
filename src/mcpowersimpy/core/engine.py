@@ -320,18 +320,34 @@ class Engine:
             "provenance": provenance,
             "events": self.event_log,
             "lifecycle_events": [
-                {
-                    "unit": u.name,
-                    "t_s": e.t_s,
-                    "from": e.from_state.value,
-                    "to": e.to_state.value,
-                    "cause": e.cause,
-                }
+                self._lifecycle_entry(u, e)
                 for u in self.net.units.values()
                 for e in u.lifecycle.events
             ],
-            "kpis": acc.kpis(),
+            "kpis": self._kpis(acc),
         }
+
+    def _kpis(self, acc: _Accumulator) -> dict[str, Any]:
+        """Run KPIs; units with run-level KPIs add ``units.<name>`` (``Unit.summary_kpis``)."""
+        out = acc.kpis()
+        units = {u.name: k for u in self.net.units.values() if (k := u.summary_kpis())}
+        if units:
+            out["units"] = units
+        return out
+
+    @staticmethod
+    def _lifecycle_entry(u: Any, e: Any) -> dict[str, Any]:
+        entry = {
+            "unit": u.name,
+            "t_s": e.t_s,
+            "from": e.from_state.value,
+            "to": e.to_state.value,
+            "cause": e.cause,
+        }
+        if u.state_labels:  # type-specific state names, for example the D4.2 FC states
+            entry["from_label"] = u.state_label(e.from_state)
+            entry["to_label"] = u.state_label(e.to_state)
+        return entry
 
 
 class _Accumulator:

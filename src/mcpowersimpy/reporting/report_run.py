@@ -8,6 +8,9 @@ from typing import Any
 import matplotlib.pyplot as plt
 import pandas as pd
 
+# Unit types whose single port delivers the fuel-cell net power (selected by type, not name).
+FUEL_CELL_TYPES = ("FuelCell", "FuelCellSystem")
+
 # ---------------------------------------------------------------------------
 # Basic I/O helpers
 # ---------------------------------------------------------------------------
@@ -31,7 +34,9 @@ def _read_v1_run(output_dir: Path) -> tuple[pd.DataFrame, dict[str, Any]] | None
     - single-port producers and storage: ``p_out_w`` = -P; storage also ``p_bus_w`` = -P;
     - two-ports: ``p_in_w`` = P at the input port, ``p_out_w`` = -P at the output port;
     - every unit: ``p_loss_w`` = ``P_loss_W`` (for a consumer the loss of its drive or
-      conversion; zero for an ideal load).
+      conversion; zero for an ideal load);
+    - fuel-cell types (``FuelCell``, ``FuelCellSystem``, by type, not by name):
+      ``p_fc_net_w`` = -P at the unit port (net power delivered).
     """
     run_path = output_dir / "run.json"
     if not run_path.exists():
@@ -59,6 +64,8 @@ def _read_v1_run(output_dir: Path) -> tuple[pd.DataFrame, dict[str, Any]] | None
             extra[f"unit.{name}.p_in_w"] = df[col[inp]]
         if f"unit.{name}.P_loss_W" in df.columns:
             extra[f"unit.{name}.p_loss_w"] = df[f"unit.{name}.P_loss_W"]
+        if u.get("type") in FUEL_CELL_TYPES and len(ports) == 1:
+            extra[f"unit.{name}.p_fc_net_w"] = -df[col[ports[0]]]
     extra = {k: v for k, v in extra.items() if k not in df.columns}
     if extra:
         df = pd.concat([df, pd.DataFrame(extra)], axis=1)
@@ -216,6 +223,11 @@ def _genset_output_cols(df: pd.DataFrame) -> list[str]:
 
 
 def _fuel_cell_output_cols(df: pd.DataFrame) -> list[str]:
+    """Net output of the fuel cells. v1 runs: ``p_fc_net_w`` of the fuel-cell types only (an FC
+    converter named ``fc_*`` is not counted twice); v0.1 folders: the name-based selection."""
+    typed = [c for c in df.columns if c.startswith("unit.") and c.endswith(".p_fc_net_w")]
+    if typed:
+        return typed
     cols: list[str] = []
     for c in df.columns:
         cl = c.lower()
@@ -351,6 +363,8 @@ def _compute_extended_energy_kpis(df: pd.DataFrame, summary: dict[str, Any]) -> 
 
     out["total_fuel_kg"] = total_fuel_kg
     out["total_co2_kg"] = total_co2_kg
+    h2_flow_cols = [c for c in df.columns if c.startswith("unit.") and c.endswith(".mdot_h2_kg_s")]
+    out["total_h2_kg"] = sum(_integrate_flow_kg(df, c, dt_s) for c in h2_flow_cols)
 
     if total_requested_load_energy_kwh > 1.0e-12:
         out["specific_fuel_g_per_kwh_requested_load"] = (
@@ -1281,6 +1295,9 @@ def _write_kpi_report(summary: dict[str, Any], report_dir: Path, plot_files: lis
     )
     lines.append(
         f"| Total fuel consumed [kg] | {_format_float(extended.get('total_fuel_kg', 0.0), 6)} |"
+    )
+    lines.append(
+        f"| Total hydrogen consumed [kg] | {_format_float(extended.get('total_h2_kg', 0.0), 6)} |"
     )
     lines.append(
         f"| Total CO2 emitted [kg] | {_format_float(extended.get('total_co2_kg', 0.0), 6)} |"

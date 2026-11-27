@@ -355,3 +355,7 @@ def test_fuel_cell(fc_dir: Path) -> None:
     assert out["damage"] == pytest.approx(m["damage"], rel=1e-7)
     assert out["sfc_g_per_kwh"] == pytest.approx(m["sfc_g_per_kwh"], rel=1e-7)
     assert math.isclose(out["P_int_W"], out["P_gross_W"], rel_tol=1e-12)
+    # eta_net is a fraction since WP3 (D4.2: 1000 / (LHV SFC), LHV 33.33 kWh/kg); v0.1 stored
+    # 3000 / SFC in percent (43.64 in the reference file, kept as the v0.1 record).
+    assert m["eta_net"] == pytest.approx(3000.0 / m["sfc_g_per_kwh"], rel=1e-9)
+    assert out["eta_net"] == pytest.approx(1000.0 / (33.33 * m["sfc_g_per_kwh"]), rel=1e-7)

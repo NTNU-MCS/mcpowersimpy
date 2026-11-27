@@ -32,8 +32,13 @@ Each profile contains the previous one:
 | `full` | + `bus.<b>.p_residual_w`, `solver.iterations` |
 
 KPI channels by unit type (`Unit.kpi_channels`): `ACGeneratorSet` `fuel_flow_kg_s`, `fuel_kg`,
-`co2_flow_kg_s`, `co2_kg`; `BatteryPack` `soc`, `soh`; `FuelCell` `sfc_g_per_kwh`, `damage`;
-`TimeSeriesLoad` `P_demand_W`.
+`co2_flow_kg_s`, `co2_kg`; `BatteryPack` `soc`, `soh`; `FuelCell` `sfc_g_per_kwh`, `damage`,
+`m_h2_kg`, `n_starts`, `dv_v`, `phi_j`, `k_eol`; `TimeSeriesLoad` `P_demand_W`.
+
+Run-level unit KPIs (`Unit.summary_kpis`, for example the fuel-cell H2 mass, start-ups, voltage
+loss, V_decay and Phi_J) are written to `kpis.units.<name>` of the run record; the key is absent
+when no unit reports any. Lifecycle events of types with state labels (`Unit.state_labels`, for
+example the D4.2 fuel-cell states) carry `from_label` and `to_label`.
 
 `logging.channels` adds the channels matching shell-style patterns to the profile, for example
 `["unit.genset1.*", "bus.*.p_residual_w"]`. `logging.decimation` = n records the steps with

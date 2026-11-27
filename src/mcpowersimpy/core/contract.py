@@ -326,6 +326,9 @@ class Unit(ABC):
     derives_droop: ClassVar[bool] = False
     # Isochronous balancing unit in a droop set (instance attribute; see ``core/solver.py``).
     isochronous: bool = False
+    # Type-specific names of the generic lifecycle states (for example the D4.2 fuel-cell
+    # states OFF, STBY, START, RUN, SHDN, TRIP); no new generic states.
+    state_labels: ClassVar[Mapping[LifecycleState, str]] = {}
 
     def __init__(
         self,
@@ -500,6 +503,18 @@ class Unit(ABC):
     def reference_setpoint(self) -> PortFlow:
         """Reference set by ``set_reference`` (before profiles of ``reference``)."""
         return self._reference
+
+    def attach(self, buses: Mapping[str, BusState]) -> None:
+        """Called once by the network with its buses (for example to read port bus bases)."""
+
+    def state_label(self, state: LifecycleState | None = None) -> str:
+        """Type-specific label of a lifecycle state (default: the generic name)."""
+        s = self.lifecycle.state if state is None else state
+        return self.state_labels.get(s, s.value)
+
+    def summary_kpis(self) -> dict[str, float]:
+        """Run-level unit KPIs for the run summary (``kpis.units.<name>``); default none."""
+        return {}
 
     def set_current_reference(self, i_a: float) -> None:
         """Set the current reference of mode ``I`` (A).

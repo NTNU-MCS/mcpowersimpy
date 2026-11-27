@@ -182,6 +182,7 @@ class Network:
         for u in self.units.values():
             for spec in u.ports:
                 self.ports_at_bus[u.port_buses[spec.name]].append((u, spec.name))
+            u.attach(self.buses)
 
     def set_tie(self, name: str, closed: bool) -> None:
         """Open or close a tie (topology command)."""

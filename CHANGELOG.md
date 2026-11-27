@@ -155,8 +155,33 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   in mode `I` (`tests/integration/test_current_reference.py`).
 - CI step `ruff format --check .`; `.git-blame-ignore-revs` lists the formatting-only commit
   of WP3; `ruff` pinned to `>=0.14.10,<0.15` in the `dev` extra.
+- `FuelCell` rework per D4.2 Sec. 4.4 (WP3), stack models in `plant/producers/fc_stack.py`
+  (shared with the planned `FuelCellSystem`): polarization `table` (quadratic fit) or `linear`
+  (Reddy et al. 2024); BoP `table`, `polynomial` or `lumped`; fuel basis `sfc` (SFC or
+  efficiency table, BoL/EoL with k_eol, EoL fallback) or `faraday` (n_cells, fuel_utilisation
+  required); degradation `hours_at_load` (v0.1), `voltage_decay` (per-cell rates for low power,
+  high power, transients and start-stop, constant or linear form; no default rates) or `none`.
+  Hydrogen mass flow and mass (`mdot_h2_kg_s`, `m_h2_kg`), BoP current split (`I_net_A`,
+  `I_bop_A`, deviation No. 13), D4.2 states as lifecycle labels with `fc_state` 0 to 5 and
+  `n_starts` (deviation No. 12), lifetime KPI inputs `q_through_ah`, `phi_j`, `dv_v`.
+  Modes `P` (PR) and new `I` (CR, current reference command), `Vdc` publishes the stack voltage
+  v_fc(i_prev) on its bus. Minimum load (`p_min_pu` or `i_min_a`), power ramp
+  (`ramp_p_pu_per_s`), optional PR/CR reference filter `tau_ref_s` (default off), usable-current
+  cap at a P_net maximum (F8) and rating check against the model maximum (`rating_check`).
+- Unit hooks `attach(buses)`, `state_labels`/`state_label()` and `summary_kpis()`; the run
+  summary lists unit KPIs under `kpis.units.<name>` and lifecycle-event labels for typed states.
+- Report: total hydrogen mass (`total_h2_kg`); fuel-cell output selected by unit type
+  (`FuelCell`, `FuelCellSystem`), so an FC converter named `fc_*` is no longer counted twice.
 
 ### Changed
+- `FuelCell` `eta_net` is a fraction, 1000 / (LHV SFC) (D4.2); v0.1 logged the percent form
+  3000 / SFC under this name. The v0.1 golden record keeps the percent value; the golden test
+  asserts the conversion. `p_max_w` is optional (default `p_rated_w`); `di_max_a_per_s`,
+  `v_min_v` and `v_max_v` are optional. The v0.1 parameter set stays valid and reproduces the
+  v0.1 golden values. Outside RUN the stack current is 0. Behaviour change: the
+  `hours_at_load` damage (v0.1 `lifetime_curve`) accumulates only in RUN; v0.1 accumulated it
+  at every step, also at zero load. No effect on the golden values (the v0.1 unit had no
+  lifecycle states, so every v0.1 step corresponds to RUN).
 - Plant modules moved from `plant_modules/power_*` to
   `plant/{producers,converters,consumers,storage}`; the battery pack is an energy storage device.
 - `plant/` holds the plant units on the v1 contract.

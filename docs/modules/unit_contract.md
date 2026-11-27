@@ -135,6 +135,9 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 | `set_current_reference()`, `current_setpoint` | current reference of mode `I` (A) |
 | `internal_power_w(flows, ctx)`, `loss_w(flows, ctx)` | internal source power and unit loss |
 | `flags()` | READY, RUN, FAULT, LIMITING, GFM_ROLE, GFL_ROLE |
+| `attach(buses)` | called once by the network with its buses (for example to read a port bus base); default no-op |
+| `state_label(state)` | type-specific name of a lifecycle state (class attribute `state_labels`; default the generic name) |
+| `summary_kpis()` | run-level unit KPIs for `kpis.units.<name>` of the run summary; default none |
 
 Class attribute `kpi_channels`: unit metrics recorded in the `kpi` log profile besides the port
 powers and the loss (`docs/modules/logging.md`). `commit` must return exactly the metrics named
@@ -156,6 +159,8 @@ network behaviour follows ports and mode.
 
 States OFF, PRECHARGE, READY, RUN, STOPPING, FAULT (D4.2 "PRECHARGE, READY, RUN, STOPPED; FAULT is
 latched and requires RESET"; STOPPED is named OFF, deviation No. 6). Only RUN delivers power.
+Types may name the states differently through `state_labels` without new generic states (for
+example the D4.2 fuel-cell states, deviation No. 12, `fuel_cell.md`).
 
 | From | Event | To |
 |---|---|---|
