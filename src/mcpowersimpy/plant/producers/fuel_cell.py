@@ -179,8 +179,9 @@ class FuelCell(PlantUnit):
         regimes): ``p_rated_w`` for ``FuelCell``."""
         return self.cfg.p_rated_w
 
-    def port_channels_extra(self, i: float, p_port: float) -> dict[str, float]:
-        """Type-specific channels of ``commit`` (none for ``FuelCell``)."""
+    def port_channels_extra(self, i: float, p_port: float, p_gross: float) -> dict[str, float]:
+        """Type-specific channels of ``commit`` at the step's operating point (stack current,
+        port power, gross power v_fc i before the voltage-decay update); none for ``FuelCell``."""
         return {}
 
     def min_net_power_w(self) -> float:
@@ -373,7 +374,7 @@ class FuelCell(PlantUnit):
             "phi_j": phi_j,
             "dv_v": st.dv_stack_v,
         }
-        extra.update(self.port_channels_extra(i, p_net))
+        extra.update(self.port_channels_extra(i, p_net, v * i))
         return self.finish_metrics(ctx, flows, extra, ports_before)
 
     def summary_kpis(self) -> dict[str, float]:

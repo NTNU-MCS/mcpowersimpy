@@ -40,8 +40,12 @@ def test_fuel_cell_pr_steps_ramp_decay_and_stop() -> None:
         pytest.approx([3, 4, 0])  # RUN, SHDN (stopping_s 10), OFF
     )
     # Net efficiency at 20 kW (0.2 pu) between the vertices (0.15, 0.61) and (0.3075, 0.59925).
+    # BoL/EoL lerp with k_eol (EoL fallback 0.9 eta_BoL): the decay so far lowers eta slightly.
     eta_20 = 0.61 + (0.2 - 0.15) / (0.3075 - 0.15) * (0.59925 - 0.61)
-    assert col(out, "unit.fc.eta_net")[30] == pytest.approx(eta_20, rel=1e-6)  # float32 log
+    k = col(out, "unit.fc.k_eol")[30]
+    assert k < 1.0
+    eta_k = k * eta_20 + (1.0 - k) * 0.9 * eta_20
+    assert col(out, "unit.fc.eta_net")[30] == pytest.approx(eta_k, rel=1e-12)
     h2_consistent(out, "fc", "unit.fc.dc.P_W")
     # Voltage decay (Fletcher et al. 2016 per cell): transient sum |dp| = 0.1 + 0.1 + 0.75 +
     # 0.45 + 0.5 = 1.9 pu; high power (p = 0.95 > 0.9) for 113 s; one stop.
@@ -61,9 +65,9 @@ def test_fuel_cell_system_cr_reference_filter() -> None:
     assert -col(out, "unit.fcs.dc.P_W")[0] == pytest.approx(0.1 * 92551.947)  # P_min at LVDC
     assert i[-1] == pytest.approx(100.0, abs=0.05)  # settles to the last reference
     p_out = -col(out, "unit.fcs.dc.P_W")
-    p_gross = col(out, "unit.fcs.P_int_W")
+    p_gross = col(out, "unit.fcs.P_gross_W")  # same stack current as eta_sys
     assert col(out, "unit.fcs.P_loss_W") == pytest.approx(p_gross - p_out, abs=1e-6)
-    assert col(out, "unit.fcs.eta_sys") == pytest.approx(p_out / p_gross, rel=1e-6)
+    assert col(out, "unit.fcs.eta_sys") == pytest.approx(p_out / p_gross, rel=1e-12)
     h2_consistent(out, "fcs", "unit.fcs.P_stack_W")
 
 

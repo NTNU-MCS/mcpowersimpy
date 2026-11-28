@@ -300,6 +300,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- `FuelCellSystem` channels `P_stack_W` (now the converter input p_in(p_out), or the gross
+  power for a combined map) and `eta_sys` refer to the step's operating point; before, they used
+  the stack voltage after the step's voltage-decay update (relative difference about 1e-8).
 - Run report (`reporting/report_run.py`): matplotlib uses the non-interactive `Agg` backend (the
   report only writes files). The default backend could select Tk and fail on a Python
   installation with an incomplete Tcl/Tk (WP3).

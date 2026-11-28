@@ -233,11 +233,15 @@ class FuelCellSystem(FuelCell):
             return self.gross_of_out(p_rated)
         return self.stack.p_net(self.i_of_p_port(p_rated, 0.0, self.stack.i_cap))
 
-    def port_channels_extra(self, i: float, p_port: float) -> dict[str, float]:
-        gross = self.stack.v_fc(i) * i if self.is_running else 0.0
+    def port_channels_extra(self, i: float, p_port: float, p_gross: float) -> dict[str, float]:
+        """P_stack_W: the converter input p_in(p_out) (the gross power for a combined map, lumped
+        BoP); eta_sys = p_out / P_gross, both at the step's operating point."""
+        if not self.is_running:
+            return {"P_stack_W": 0.0, "eta_sys": 0.0}
+        p_stack = p_gross if self._combined else self.p_in_of_out(p_port)
         return {
-            "P_stack_W": self.stack.p_net(i) if self.is_running else 0.0,
-            "eta_sys": p_port / gross if gross > 0.0 else 0.0,
+            "P_stack_W": p_stack,
+            "eta_sys": p_port / p_gross if p_gross > 0.0 else 0.0,
         }
 
     def commit(self, ctx, flows, dt_s):  # type: ignore[no-untyped-def]
