@@ -6,6 +6,19 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP4 (PMS and FSM per D4.2 Sec. 5.2 and 5.2.1) is complete: transfer clip of follower references
+in the network balance and dead islands without residue; AFE grid-forming (`Vf`, `droop`) and
+the regulated-port choice (DAB holding MVDC); PMS plant operations with start permissives, tie
+close check, rule interlocks with delays, the bus-loss interlock (loads keep their demand as
+unserved power) and derating; FC chain start-up from OFF; supervisor tap command; the PMS state
+machine with start/stop sequences as scenario data (timeouts to a safe state, fault rules, role
+lock, static check), generic GFM and GFL sequences after D4.2 Tables 2 and 3; and the genset PMS
+(start/stop table after Thorat and Skjetne 2017, online set after Thorat, Skjetne and Osen 2021).
+Acceptance: ordered transitions in the D4.2 order, balanced at every step; timeout to the safe
+state, then FAULT; static and run-time rejection of illegal role changes; FC trip handled with one
+event (equal to the two-event result); the `sst_vessel` snapshot and the v0.1 golden values are
+unchanged. Deviations Nos. 15 to 18 added (`docs/d42_deviations.md`).
+
 WP3 (fuel-cell branch per D4.2 Sec. 4.3.2 and 4.4) is complete: current-reference command for
 mode `I`, `FuelCell` rework (PR/CR modes, D4.2 states, BoP current, hydrogen flow, voltage-decay
 and hours-at-load degradation, rating check), `FcLvdcConv` minimum draw and network checks,
