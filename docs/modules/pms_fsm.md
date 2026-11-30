@@ -93,7 +93,10 @@ Reddy, Skjetne and Papageorgiou (2023): between PMS ticks the plant flows (conti
 such as SoC and fuel; at L1 a sequence of balanced operating points), and the state machine,
 the interlocks and the trips are jumps of the discrete state (machine state, step, unit
 lifecycle states, ties, modes). The guards of a step are the jump set of its transition, and the
-lifecycle windows and limits of the units bound the flow set.
+lifecycle windows and limits of the units bound the flow set. Thorat and Skjetne (2017) state
+the same structure for load-dependent genset start/stop, H = (C, F, D, G) with timers as flow
+states, jump sets built from the start and stop conditions and timer-reset jumps
+(`genset_pms.md`); the step guards and timeouts here are jump sets of that form.
 
 ### Generic scenarios
 
@@ -222,6 +225,8 @@ exactly; start from OFF), `tests/unit/test_schema.py`.
 - R. Skjetne, "Power system simulator design", technical report Rev. E, NTNU IMT, 9 Oct 2025:
   Sec. 2.1.1 (initial conditions, black bus and live bus), Sec. 2.2.6 (generator breaker, safety
   functions such as reverse-power trip), Sec. 2.3.3 (bus-tie breakers, InSynch).
+- L. Thorat, R. Skjetne, "Load-dependent start-stop of gensets modeled as a hybrid dynamical
+  system", IFAC-PapersOnLine 50(1) (2017) 9321-9328 (hybrid-system formulation).
 - N. P. Reddy, R. Skjetne, D. Papageorgiou, "A decentralized droop-based power management
   system for ship power systems using hybrid dynamical systems framework", OMAE2023-102570
   (fault classes: disconnection and derating).

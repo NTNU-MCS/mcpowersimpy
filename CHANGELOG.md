@@ -26,6 +26,14 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Genset PMS (WP4; `docs/modules/genset_pms.md`): load-dependent start/stop of genset groups
+  (`pms.gensets`) with the start/stop table of Thorat and Skjetne (2017; High, High-High and Low
+  limits with delay timers per number of online gensets, standby order) or the online set of
+  Thorat, Skjetne and Osen (2021; least online capacity with gamma loading and optional N-1
+  redundancy, exact enumeration), both with delays and dwell times; genset start as engine
+  start, synchronisation timer `sync_s` and breaker close, stop with offload `offload_s`
+  (PowerSysSim Sec. 2.2.6). `ACGeneratorSet.rated_power_w()`. Generic scenarios
+  `systems/conventional_ac_genset_pms.yaml` and `systems/conventional_ac_genset_pms_online_set.yaml`.
 - PMS state machine with start/stop sequences as scenario data (WP4; D4.2 Sec. 5.2 and 5.2.1,
   deviations Nos. 16 to 18; `docs/modules/pms_fsm.md`): states IDLE, STARTING, RUN, STOPPING,
   FAULT; steps with actions, wait conditions (guards, `dwell_s`) and timeouts; `run_when_ready`,

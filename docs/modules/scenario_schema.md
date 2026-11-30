@@ -120,7 +120,13 @@ shorthand `bus_loss: trip` sets the action), `every_n_steps` (1), `initial` (`ca
 `roles` (unit to mode), `start` and `stop` (lists of steps: `name`, `do` actions, `wait`
 conditions, `timeout_s`), `on_timeout` (`stop` default, `trip`), `faults` (rules: `units`,
 `reaction` `degrade`, `stop` or `trip`, `do`, `escalate_after_s`, `escalate`),
-`default_fault` (`stop`) and `emergency_stop` (`include_consumers`: false). Step actions accept `run_when_ready` (lifecycle), `handover` (mode)
+`default_fault` (`stop`) and `emergency_stop` (`include_consumers`: false). `gensets` (list of
+genset groups, `genset_pms.md`): `name`, `units` (standby order, at most 12, each in one group),
+`method` (`start_stop_table` default with `table` rows `n`, `p_high`, `tau_high`,
+`p_high_high`, `tau_high_high`, `p_low`, `tau_low`; or `online_set` with `online_set`:
+`gamma` 0.8, `redundancy` `none` or `n_minus_1`, `start_delay_s` 10, `stop_delay_s` 60,
+`stop_margin` 0.1), `n_min` (1), `sync_s`, `offload_s`, `min_run_s`, `min_off_s` (0). With
+sequences, `initial: live_bus` needs a `sequence`; without, it marks a plant configured running. Step actions accept `run_when_ready` (lifecycle), `handover` (mode)
 and `ramp_w_per_s` (reference); a `wait` condition is a guard or `dwell_s`. A guard has exactly one of `state`
 (`unit` or `units`, `in`: lifecycle states), `tie` (`name`, `closed`), `bus` (`name`,
 `energised`, optional `v_pu`, `f_pu`, `tol_pu` 0.05), `signal` (`channel`: a declared channel,

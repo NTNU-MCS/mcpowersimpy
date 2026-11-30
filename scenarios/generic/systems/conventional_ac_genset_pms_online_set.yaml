@@ -1,0 +1,32 @@
+# Genset PMS with the online-set method (WP4; Thorat, Skjetne and Osen 2021, J. Offshore Mech.
+# Arct. Eng. 143(6): 061401, eqs. 4 and 8): overlay of conventional_ac_genset_pms.yaml, same
+# load. A connected set c is feasible when gamma P_b^T c >= P_load (gamma = 0.8, four 1 MVA
+# gensets); the chosen set has the least online capacity. Start after 10 s of an infeasible
+# online set; stop after 60 s when a smaller set is feasible with the load raised by 10 %.
+# Expected (online capacity 0.8 MW per genset; P_load is the electrical output at the genset
+# terminals, here equal to the load because the loads sit on the genset bus; the generator's own
+# stator losses are inside its air-gap power and not part of P_load):
+#   100 s  900 kW > 0.8 MW (n = 1)                 -> start genset2 at 111 s
+#   300 s  1400 kW <= 1.6 MW, no start
+#   500 s  1900 kW > 1.6 MW                        -> start genset3 at 511 s
+#   700 s  2400 kW <= 2.4 MW (on the bound, covered within 1 ppm), no start
+#   900 s  1900 kW: two gensets 1.6 MW < 2090 kW, no stop
+#   1100 s 1400 kW: two gensets 1.6 MW >= 1540 kW  -> stop genset3 (offload 1161 s, open 1166 s)
+#   1300 s 900 kW: one genset 0.8 MW < 990 kW, no stop
+#   1500 s 400 kW: one genset 0.8 MW >= 440 kW     -> stop genset2 (offload 1561 s, open 1566 s)
+extends: conventional_ac_genset_pms.yaml
+meta:
+  name: conventional_ac_genset_pms_online_set
+  description: Four gensets with load-dependent start/stop (online-set method) and droop sharing
+  operation_case: genset_pms_online_set
+pms:
+  initial: {case: live_bus}
+  gensets:
+  - name: main
+    units: [genset1, genset2, genset3, genset4]
+    method: online_set
+    online_set: {gamma: 0.8, redundancy: none, start_delay_s: 10.0, stop_delay_s: 60.0, stop_margin: 0.1}
+    sync_s: 5.0
+    offload_s: 5.0
+    min_run_s: 60.0
+    min_off_s: 60.0

@@ -49,6 +49,7 @@ import numpy as np
 from mcpowersimpy.config.build import build_network, solver_settings
 from mcpowersimpy.config.schema import PmsEvent, Scenario
 from mcpowersimpy.control.interface import Commands, SupervisorView, merged_config
+from mcpowersimpy.control.pms.genset_pms import GensetGroup
 from mcpowersimpy.control.pms.guards import PlantView, signal_channels
 from mcpowersimpy.control.pms.interlocks import Interlocks
 from mcpowersimpy.control.pms.plant_ops import PlantOps
@@ -138,6 +139,8 @@ class Engine:
                 raise ValueError("pms sequences: " + "; ".join(problems))
             self.sequencer = Sequencer(self.net, self.ops, pms, self.view)
             self.ops.role_lock = self.sequencer.locked_family
+        # Genset PMS groups (WP4): active without sequences or while the state machine runs.
+        self.gensets = [GensetGroup(self.net, self.ops, g) for g in (pms.gensets if pms else [])]
 
     def declared_channels(self) -> list[str]:
         """All channels of a row except the supervisor metrics, in log order."""
@@ -273,10 +276,14 @@ class Engine:
             self.view.row = self._last_row  # guards read the last committed step
             for ev in self.timeline.pop_due(t):
                 self._apply_event(ev, t)
+            pms_due = Timebase.due(k, self.pms_every)
             if self.sequencer is not None:
                 self.sequencer.advance_ramps(dt)
-                if Timebase.due(k, self.pms_every):
+                if pms_due:
                     self.event_log += self.sequencer.tick(t)
+            if pms_due and (self.sequencer is None or self.sequencer.state == "RUN"):
+                for g in self.gensets:
+                    self.event_log += g.tick(t, self._last_row)
             self.event_log += self.interlocks.step(t, self.view)
             sup_metrics: dict[str, float] = {}
             if self.supervisor is not None and Timebase.due(k, self.sup_every):
@@ -423,6 +430,8 @@ class Engine:
             "interlocks_fired": self.interlocks.n_fired,
             "bus_loss_commands": self.interlocks.n_bus_loss,
         }
+        if self.gensets:
+            out["pms"]["gensets"] = {g.spec.name: g.kpis() for g in self.gensets}
         if self.sequencer is not None:
             sq = self.sequencer
             out["pms"].update(

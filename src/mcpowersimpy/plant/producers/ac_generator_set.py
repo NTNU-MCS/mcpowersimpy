@@ -162,6 +162,12 @@ class ACGeneratorSet(PlantUnit):
 
     # -- helpers -------------------------------------------------------------------------------
 
+    def rated_power_w(self) -> float | None:
+        """Rated active power P_n for load sharing and the genset PMS: ``p_rated_for_droop_w``,
+        else ``s_rating_va`` (PowerSysSim: P_n = S_b cos phi_b); None if neither is given."""
+        c = self.cfg
+        return c.p_rated_for_droop_w if c.p_rated_for_droop_w is not None else c.s_rating_va
+
     def derived_droop(self) -> Droop | None:
         """Droop law from the governor parameters (None if the rating or droop is missing)."""
         c = self.cfg

@@ -34,7 +34,9 @@ are planned for WP4.
    topology check of a close), `tap`, `derate`. Every event-log entry has `source` and
    `accepted`; a rejected command has a `reason` and does not stop the run.
 3. **PMS state machine** (WP4, `control.pms.sequencer`): reference ramps of the sequences every
-   step; the active sequence step every `pms.every_n_steps` steps (`pms_fsm.md`). Then the
+   step; the active sequence step every `pms.every_n_steps` steps (`pms_fsm.md`); the genset
+   PMS groups at the same rate when there are no sequences or the machine is in RUN
+   (`genset_pms.md`). Then the
    **interlocks** (every step, `control.pms.interlocks`): rule interlocks and the bus-loss
    interlock. Guards read the present states and the last committed step.
 4. **Supervisor** (if due). It reads the plant through a `SupervisorView` and issues commands
@@ -61,7 +63,7 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | `nonconverged_steps`, `max_solver_iterations` | solver diagnostics |
 | `loss_problem_steps`, `loss_problems` | steps with unit flow problems (`check_port_flows`), first messages |
 | `bus` | per bus: unserved energy, largest residual |
-| `pms` | `rejected_commands`, `interlocks_fired`, `bus_loss_commands` (WP4); with sequences also `final_state`, `alarm`, `alarms`, `timeouts`, `role_rejections`, `sequence_codes` |
+| `pms` | `rejected_commands`, `interlocks_fired`, `bus_loss_commands` (WP4); with genset groups `gensets.<group>.{starts, stops}`; with sequences also `final_state`, `alarm`, `alarms`, `timeouts`, `role_rejections`, `sequence_codes` |
 
 `EngineOutputs.timeseries`: an `io.timeseries.TimeSeries` with the channels of the log profile
 (`docs/modules/logging.md`), one row per recorded step; the full channel set is

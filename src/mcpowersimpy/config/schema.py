@@ -556,15 +556,88 @@ class SequenceSpec(Strict):
 
 class PmsInitialSpec(Strict):
     """Initial condition (PowerSysSim Sec. 2.1.1): ``black_bus`` (state IDLE) or ``live_bus``
-    (state RUN of ``sequence``, the plant configured running)."""
+    (the plant configured running; with sequences, state RUN of ``sequence``)."""
 
     case: Literal["black_bus", "live_bus"] = "black_bus"
     sequence: Name | None = None
 
+
+# -- genset PMS (WP4; Thorat and Skjetne 2017; Thorat, Skjetne and Osen 2021) ---------------------
+
+
+class StartStopRow(Strict):
+    """Row of the load-dependent start/stop table for ``n`` online gensets (Thorat and Skjetne
+    2017, Tables 1 and 2): start the next genset when the average load (pu of rating) stays at or
+    above ``p_high`` for ``tau_high`` s or at or above ``p_high_high`` for ``tau_high_high`` s;
+    stop the last connected genset when it stays at or below ``p_low`` for ``tau_low`` s. A
+    missing pair disables that rule for this n."""
+
+    n: PosInt
+    p_high: float | None = Field(None, ge=0.0)
+    tau_high: float | None = Field(None, ge=0.0)
+    p_high_high: float | None = Field(None, ge=0.0)
+    tau_high_high: float | None = Field(None, ge=0.0)
+    p_low: float | None = Field(None, ge=0.0)
+    tau_low: float | None = Field(None, ge=0.0)
+
     @model_validator(mode="after")
-    def _live(self) -> PmsInitialSpec:
-        if self.case == "live_bus" and self.sequence is None:
-            raise ValueError("pms.initial live_bus needs a 'sequence'")
+    def _pairs(self) -> StartStopRow:
+        for a, b in (
+            ("p_high", "tau_high"),
+            ("p_high_high", "tau_high_high"),
+            ("p_low", "tau_low"),
+        ):
+            if (getattr(self, a) is None) != (getattr(self, b) is None):
+                raise ValueError(f"start/stop table row n={self.n}: give both {a} and {b}")
+        return self
+
+
+class OnlineSetSpec(Strict):
+    """Online-set method (Thorat, Skjetne and Osen 2021): the connected set c minimises the
+    online capacity P_b^T c subject to P_b^T Gamma c >= P_load (eqs. 4, 8) and, with
+    ``n_minus_1``, the same with any one connected genset lost (eqs. 10 to 13); Gamma =
+    ``gamma`` I. Hysteresis: start when the present set violates the constraint for
+    ``start_delay_s``; stop when a smaller set meets it with the load raised by ``stop_margin``
+    for ``stop_delay_s``."""
+
+    gamma: float = Field(0.8, gt=0.0, le=1.0)
+    redundancy: Literal["none", "n_minus_1"] = "none"
+    start_delay_s: float = Field(10.0, ge=0.0)
+    stop_delay_s: float = Field(60.0, ge=0.0)
+    stop_margin: float = Field(0.1, ge=0.0)
+
+
+class GensetGroupSpec(Strict):
+    """Genset group managed by the genset PMS (load-dependent start/stop).
+
+    ``units``: gensets in standby (start) order I_stdby; stops take the last connected one.
+    Start (PowerSysSim Sec. 2.2.6): START (engine start, the unit's ``precharge_s``), then
+    synchronisation in READY for ``sync_s`` (StartSynch to InSynch; an L1 simplification), then
+    RUN (close breaker). Stop: offload for ``offload_s`` (derating 0, the others take the load),
+    then STOP (open breaker; engine stop with the unit's ``stopping_s``). ``n_min``: least number
+    of online gensets; ``min_run_s`` and ``min_off_s``: dwell times.
+    """
+
+    name: Name
+    units: list[Name] = Field(min_length=1, max_length=12)
+    method: Literal["start_stop_table", "online_set"] = "start_stop_table"
+    table: list[StartStopRow] = Field(default_factory=list)
+    online_set: OnlineSetSpec = Field(default_factory=OnlineSetSpec)
+    n_min: PosInt = 1
+    sync_s: float = Field(0.0, ge=0.0)
+    offload_s: float = Field(0.0, ge=0.0)
+    min_run_s: float = Field(0.0, ge=0.0)
+    min_off_s: float = Field(0.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def _table(self) -> GensetGroupSpec:
+        if len(set(self.units)) != len(self.units):
+            raise ValueError(f"genset group '{self.name}': duplicate units")
+        if self.method == "start_stop_table" and not self.table:
+            raise ValueError(f"genset group '{self.name}': method start_stop_table needs a table")
+        ns = [r.n for r in self.table]
+        if len(set(ns)) != len(ns) or any(n > len(self.units) for n in ns):
+            raise ValueError(f"genset group '{self.name}': table rows need distinct n <= units")
         return self
 
 
@@ -590,6 +663,13 @@ class PmsSpec(Strict):
         return {"action": v} if isinstance(v, str) else v
 
     initial: PmsInitialSpec = Field(default_factory=PmsInitialSpec)
+    gensets: list[GensetGroupSpec] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _live_bus(self) -> PmsSpec:
+        if self.initial.case == "live_bus" and self.sequences and self.initial.sequence is None:
+            raise ValueError("pms.initial live_bus needs a 'sequence' when sequences are defined")
+        return self
 
 
 class SupervisorSpec(Strict):
@@ -772,6 +852,15 @@ class Scenario(Strict):
             init = self.pms.initial
             if init.sequence is not None and init.sequence not in self.pms.sequences:
                 errors.append(f"pms.initial: unknown sequence '{init.sequence}'")
+            grouped: set[str] = set()
+            for g in self.pms.gensets:
+                where = f"pms.gensets '{g.name}'"
+                for n in g.units:
+                    if n not in units:
+                        errors.append(f"{where}: unknown unit '{n}'")
+                    elif n in grouped:
+                        errors.append(f"{where}: unit '{n}' is in another genset group")
+                    grouped.add(n)
 
         if self.supervisor is not None:
             from mcpowersimpy.control.supervisor_factory import SUPERVISORS

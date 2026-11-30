@@ -1,0 +1,117 @@
+# Genset PMS: load-dependent start/stop of four 1 MVA gensets on a 690 V AC bus (WP4).
+# Method start_stop_table after Thorat and Skjetne (2017, IFAC-PapersOnLine 50(1): 9321-9328);
+# the table values below are illustrative (as in the paper), chosen around an optimal loading of
+# 0.8 pu and mutually exclusive: after a start at p_avg = p_H,n the average n p_H,n / (n + 1)
+# stays above p_L,n+1, and after a stop at p_avg = p_L,n the average n p_L,n / (n - 1) stays
+# below p_H,n-1, so the PMS does not chatter.
+#   n   start High (p, tau)   start High-High (p, tau)   stop Low (p, tau)
+#   1   0.80, 10 s            0.95, 2 s                  -
+#   2   0.80, 10 s            0.95, 2 s                  0.30, 60 s
+#   3   0.80, 10 s            0.95, 2 s                  0.45, 60 s
+#   4   -                     -                          0.55, 60 s
+# Load (ConstantPowerLoad steps): 400 kW, +500 kW at 100, 300, 500 and 700 s, -500 kW at 900,
+# 1100, 1300 and 1500 s. Expected (p_avg in pu of 1 MVA):
+#   100 s  900 kW,  n = 1: 0.90 >= 0.80 for 10 s -> start genset2 (online at 125 s)
+#   300 s  1400 kW, n = 2: 0.70, no start
+#   500 s  1900 kW, n = 2: 0.95 >= 0.95 for 2 s -> start genset3 (High-High)
+#   700 s  2400 kW, n = 3: 0.80 for 10 s -> start genset4
+#   900 s  1900 kW, n = 4: 0.475 <= 0.55 for 60 s -> stop genset4 (last connected)
+#   1100 s 1400 kW, n = 3: 0.467, above 0.45, no stop
+#   1300 s 900 kW,  n = 3: 0.30 <= 0.45 for 60 s -> stop genset3
+#   1500 s 400 kW,  n = 2: 0.20 <= 0.30 for 60 s -> stop genset2
+# Genset start (PowerSysSim Sec. 2.2.6): engine start 10 s (precharge_s), synchronisation 5 s
+# (sync_s), close breaker; stop: offload 5 s, open breaker, engine stop 30 s (stopping_s).
+# Timers are synthetic illustrative values. Genset data as systems/conventional_ac_baseline.yaml
+# (generic, provenance in data/generic/SOURCES.md); droop 4 %, equal per-unit sharing.
+schema_version: 1
+meta:
+  name: conventional_ac_genset_pms
+  description: Four gensets with load-dependent start/stop (start/stop table) and droop sharing
+  operation_case: genset_pms_start_stop_table
+runtime:
+  dt_s: 1.0
+  steps: 1700
+  seed: 1
+buses:
+- {name: AC_MAIN, kind: AC, v_base_v: 690.0, s_base_va: 1000000.0, f_base_hz: 50.0}
+units:
+- name: base_load
+  type: ConstantPowerLoad
+  bus: AC_MAIN
+  params: {p_w: 400000.0}
+- {name: step1, type: ConstantPowerLoad, bus: AC_MAIN, mode: "off", params: {p_w: 500000.0}}
+- {name: step2, type: ConstantPowerLoad, bus: AC_MAIN, mode: "off", params: {p_w: 500000.0}}
+- {name: step3, type: ConstantPowerLoad, bus: AC_MAIN, mode: "off", params: {p_w: 500000.0}}
+- {name: step4, type: ConstantPowerLoad, bus: AC_MAIN, mode: "off", params: {p_w: 500000.0}}
+- name: genset1
+  type: ACGeneratorSet
+  bus: AC_MAIN
+  mode: droop
+  params: &genset
+    p_min_pu: 0.0
+    p_max_pu: 1.1
+    q_ref_pu: 0.0
+    q_min_pu: -0.5
+    q_max_pu: 0.5
+    ramp_p_pu_per_s: 1.0
+    ramp_q_pu_per_s: 10.0
+    s_rating_va: 1000000.0
+    i_ac_max_a: 1000.0
+    rs_pu: 0.01
+    p_fixed_loss_w: 0.0
+    f_ref_hz: 50.0
+    f_no_load_hz: 50.0
+    speed_droop_percent: 4.0
+    voltage_droop_percent: 2.5
+    sfoc:
+      type: load_pu_csv
+      file: data/generic/genset/sfoc_curve_generic.csv
+      load_col: load_pu
+      sfoc_col: sfoc_g_per_kwh
+      extrapolate_below_min: true
+      extrapolate_above_max: false
+    co2_kg_per_kg_fuel: 3.206
+- name: genset2
+  type: ACGeneratorSet
+  bus: AC_MAIN
+  mode: droop
+  lifecycle: {initial: "OFF", precharge_s: 10.0, stopping_s: 30.0}
+  params: *genset
+- name: genset3
+  type: ACGeneratorSet
+  bus: AC_MAIN
+  mode: droop
+  lifecycle: {initial: "OFF", precharge_s: 10.0, stopping_s: 30.0}
+  params: *genset
+- name: genset4
+  type: ACGeneratorSet
+  bus: AC_MAIN
+  mode: droop
+  lifecycle: {initial: "OFF", precharge_s: 10.0, stopping_s: 30.0}
+  params: *genset
+pms:
+  initial: {case: live_bus}
+  gensets:
+  - name: main
+    units: [genset1, genset2, genset3, genset4]  # standby order I_stdby
+    method: start_stop_table
+    table:
+    - {n: 1, p_high: 0.80, tau_high: 10.0, p_high_high: 0.95, tau_high_high: 2.0}
+    - {n: 2, p_high: 0.80, tau_high: 10.0, p_high_high: 0.95, tau_high_high: 2.0, p_low: 0.30, tau_low: 60.0}
+    - {n: 3, p_high: 0.80, tau_high: 10.0, p_high_high: 0.95, tau_high_high: 2.0, p_low: 0.45, tau_low: 60.0}
+    - {n: 4, p_low: 0.55, tau_low: 60.0}
+    sync_s: 5.0
+    offload_s: 5.0
+    min_run_s: 60.0
+    min_off_s: 60.0
+timeline:
+- {at_s: 100.0, action: mode, unit: step1, mode: P}
+- {at_s: 300.0, action: mode, unit: step2, mode: P}
+- {at_s: 500.0, action: mode, unit: step3, mode: P}
+- {at_s: 700.0, action: mode, unit: step4, mode: P}
+- {at_s: 900.0, action: mode, unit: step4, mode: "off"}
+- {at_s: 1100.0, action: mode, unit: step3, mode: "off"}
+- {at_s: 1300.0, action: mode, unit: step2, mode: "off"}
+- {at_s: 1500.0, action: mode, unit: step1, mode: "off"}
+logging:
+  profile: standard

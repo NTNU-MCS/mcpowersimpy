@@ -140,3 +140,55 @@ def test_fc_chain_start_degrade_and_escalation() -> None:
     assert conv[120:] == pytest.approx(0.0, abs=1e-9)  # stopped by the bus-loss interlock
     assert out.summary["kpis"]["pms"]["bus_loss_commands"] == 1
     assert out.summary["kpis"]["pms"]["final_state"] == "IDLE"  # reset at 170 s
+
+
+# -- genset PMS (WP4 commit d) --------------------------------------------------------------------
+
+
+def genset_events(out) -> list[tuple[float, str, str]]:
+    return [
+        (e["t_s"], e["unit"], e["command"])
+        for e in out.summary["events"]
+        if e.get("source", "").startswith("pms:gensets") and e.get("action") == "lifecycle"
+    ]
+
+
+GENSET_TABLE = [
+    (111.0, "genset2", "START"),  # High: 0.90 from 100 s, tau_H 10 s
+    (126.0, "genset2", "RUN"),  # engine start 10 s, synchronisation 5 s
+    (503.0, "genset3", "START"),  # High-High: 0.95 from 500 s, tau_HH 2 s
+    (518.0, "genset3", "RUN"),
+    (711.0, "genset4", "START"),  # High: 0.80 from 700 s
+    (726.0, "genset4", "RUN"),
+    (966.0, "genset4", "STOP"),  # Low: 0.475 from 900 s, tau_L 60 s, offload 5 s
+    (1366.0, "genset3", "STOP"),  # Low: 0.30 from 1300 s
+    (1566.0, "genset2", "STOP"),  # Low: 0.20 from 1500 s
+]
+GENSET_ONLINE_SET = [
+    (111.0, "genset2", "START"),
+    (126.0, "genset2", "RUN"),
+    (511.0, "genset3", "START"),  # start delay 10 s
+    (526.0, "genset3", "RUN"),  # 700 s: 2.4 MW terminal output on the bound 0.8 x 3 MW, covered
+    (1166.0, "genset3", "STOP"),  # 1.4 MW x 1.1 <= 1.6 MW from 1100 s, delay 60 s, offload 5 s
+    (1566.0, "genset2", "STOP"),
+]
+
+
+@pytest.mark.parametrize(
+    ("name", "expected", "count"),
+    [
+        ("conventional_ac_genset_pms", GENSET_TABLE, 3),
+        ("conventional_ac_genset_pms_online_set", GENSET_ONLINE_SET, 2),
+    ],
+)
+def test_genset_pms_starts_and_stops(name: str, expected: list, count: int) -> None:
+    _, out = run_in_memory(SYSTEMS / f"{name}.yaml")
+    assert run_clean_problems(out, residual_tol_pu=1e-6) == []
+    assert genset_events(out) == expected
+    assert out.summary["kpis"]["pms"]["gensets"]["main"] == {"starts": count, "stops": count}
+    # Equal per-unit sharing (droop with equal gains, Thorat and Skjetne 2018 eq. 3) at 800 s.
+    # Both methods compare the terminal output with the rating (not the air-gap power).
+    p = [col(out, f"unit.genset{i}.ac.P_W")[800] for i in (1, 2, 3, 4)]
+    assert p[0] == pytest.approx(p[1], rel=1e-9) and p[1] == pytest.approx(p[2], rel=1e-9)
+    # The online capacity covers the load after every transition (no unserved power).
+    assert out.summary["kpis"]["total_unserved_energy_kwh"] < 1e-9

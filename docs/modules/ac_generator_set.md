@@ -83,6 +83,16 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 
 ## Notation and equation differences
 
+- PowerSysSim Rev. E (Skjetne 2025, Sec. 1.2.4) writes the droop governor setpoint as
+  f_sp,j = f_ref,j - (d%-Droop,j / 100) P_j / P_n,j (eq. 18) with f_ref,j the per-unit no-load
+  reference frequency and P_n,j = S_b cos phi_b, and the isochronous setpoint as
+  f_sp,j = f_ref - k_iso (P_j / P_n,j - (1 / N_iso) sum_i P_i / P_n,i) (eq. 19). Parameter
+  names here (no renames): d%-Droop,j = `speed_droop_percent`; f_ref,j (no-load) =
+  `f_no_load_hz` / `f_ref_hz`; the nominal frequency f_ref of eq. 19 and the base of delta =
+  `f_ref_hz`; P_n,j = `p_rated_for_droop_w`, else `s_rating_va` (set `p_rated_for_droop_w` =
+  S_b PF_b for the PowerSysSim base). At L1 the isochronous load-sharing line reaches equal
+  per-unit load at f_ref, the law above; k_iso and the iso bias act on the dynamics only (L2,
+  v1.1). `rated_power_w()` returns P_n,j for the genset PMS (`genset_pms.md`).
 - The PowerSysSim note writes the droop setpoint in per unit, f_sp = f_ref - (d% / 100) P / P_n,
   and the isochronous setpoint with a load-sharing line,
   f_sp = f_ref - k_iso (P_j / P_n,j - mean_i P_i / P_n,i). At steady state the isochronous line
@@ -101,6 +111,8 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 - Not specified in D4.2 Ch. 4; generator model of the SST vessel cases (DeWaTra type).
 - T. I. Bø et al., "Marine vessel and power plant system simulator", IEEE Access 3 (2015)
   2065-2079, doi:10.1109/ACCESS.2015.2496122 (model reference).
+- R. Skjetne, "Power system simulator design", technical report Rev. E, NTNU IMT, 9 Oct 2025
+  (Sec. 1.1 notation and bases, Sec. 1.2.4 speed control, eqs. 18 and 19).
 - PowerSysSim background note (`PowerSysSim_Saber_Modeling_DRAFT.tex`, speed control: droop and
   isochronous modes); HES background note (`HESmdl`, static load-sharing equations based on droop
   curves).
