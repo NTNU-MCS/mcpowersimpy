@@ -47,11 +47,12 @@ from typing import Any
 import numpy as np
 
 from mcpowersimpy.config.build import build_network, solver_settings
-from mcpowersimpy.config.schema import Scenario
+from mcpowersimpy.config.schema import PmsEvent, Scenario
 from mcpowersimpy.control.interface import Commands, SupervisorView, merged_config
 from mcpowersimpy.control.pms.guards import PlantView, signal_channels
 from mcpowersimpy.control.pms.interlocks import Interlocks
 from mcpowersimpy.control.pms.plant_ops import PlantOps
+from mcpowersimpy.control.pms.sequencer import STATE_CODE, Sequencer, check_sequences
 from mcpowersimpy.control.supervisor_factory import get_supervisor
 from mcpowersimpy.core.contract import Mode, PortFlow, PortKind, StepContext
 from mcpowersimpy.core.network import TopologyError
@@ -87,6 +88,7 @@ class Engine:
         self.steady_state_init = rt.initialization == "steady_state"
         self.decimation = scenario.logging.decimation
         self.unit_info = [self._unit_info(u) for u in self.net.units.values()]  # configured
+        self._has_fsm = scenario.pms is not None and bool(scenario.pms.sequences)
         self.all_channels = self.declared_channels()
         unit_kpi = {u.name: frozenset(u.kpi_channels) for u in self.net.units.values()}
         log = scenario.logging
@@ -113,15 +115,29 @@ class Engine:
             self.net,
             self.ops,
             pms.interlocks if pms is not None else None,
-            pms.bus_loss if pms is not None else "stop",
+            pms.bus_loss.action if pms is not None else "stop",
+            pms.bus_loss.include_consumers if pms is not None else False,
         )
         self.view: PlantView = self.ops.view  # shared by the timeline, the PMS and the guards
         if pms is not None:
             guards = [g for gs in pms.permissives.values() for g in gs]
             guards += [g for r in pms.interlocks for g in r.when]
+            for seq in pms.sequences.values():
+                for step in [*seq.start, *seq.stop]:
+                    guards += [w for w in step.wait if w.dwell_s is None]
             unknown = sorted(signal_channels(guards) - set(self.all_channels))
             if unknown:
                 raise ValueError(f"pms: unknown signal channels {unknown}")
+        # State machine with start/stop sequences (WP4); statically checked on the topology.
+        self.sequencer: Sequencer | None = None
+        self.pms_every = pms.every_n_steps if pms is not None else 1
+        if self._has_fsm:
+            assert pms is not None
+            problems = check_sequences(self.net, pms)
+            if problems:
+                raise ValueError("pms sequences: " + "; ".join(problems))
+            self.sequencer = Sequencer(self.net, self.ops, pms, self.view)
+            self.ops.role_lock = self.sequencer.locked_family
 
     def declared_channels(self) -> list[str]:
         """All channels of a row except the supervisor metrics, in log order."""
@@ -144,6 +160,8 @@ class Engine:
                 for c in ("p_residual_w", "p_residual_pu", "unserved_w", "curtailed_w")
             ]
         out += [f"tie.{t}.p_w" for t in self.net.ties]
+        if self._has_fsm:
+            out += ["pms.state", "pms.sequence", "pms.step", "pms.alarm"]
         out += [
             "system.unserved_power_w",
             "system.curtailed_power_w",
@@ -170,7 +188,41 @@ class Engine:
         for u in self.net.units.values():
             u.clear_limits()
 
+    def _topology_problems(self, topo: Any) -> list[str]:
+        """Topology problems that stop the run. An energised island without a balancing unit is
+        accepted (a dead island whose loads keep their demand, booked as unserved power) if one
+        of its buses was energised earlier in the run and the bus-loss interlock is active."""
+        if self.interlocks.bus_loss == "off":
+            return list(topo.problems)
+        dead = {
+            isl.name
+            for isl in topo.islands
+            if isl.energised and not isl.balancing and self.interlocks.lived_buses & set(isl.buses)
+        }
+        return [
+            p
+            for p in topo.problems
+            if not (
+                p.endswith("no balancing unit")
+                and any(p.startswith(f"island '{n}' ") for n in dead)
+            )
+        ]
+
+    def _role_locked(self, name: str) -> bool:
+        """A supervisor reference command would move a unit out of its locked balancing role."""
+        lock = self.ops.role_lock(name) if self.ops.role_lock is not None else None
+        if lock == "balancing":
+            self.ops.n_rejected += 1
+            if self.sequencer is not None:
+                self.sequencer.n_role_rejections += 1
+            return True
+        return False
+
     def _apply_commands(self, cmds: Commands) -> None:
+        cmds.references = {n: f for n, f in cmds.references.items() if not self._role_locked(n)}
+        cmds.current_references = {
+            n: i for n, i in cmds.current_references.items() if not self._role_locked(n)
+        }
         for name, flow in cmds.references.items():
             u = self.net.units[name]
             self._saved[name] = (u.mode, u.reference_setpoint, u.current_setpoint)
@@ -191,7 +243,13 @@ class Engine:
             u.set_tap(tap)  # type: ignore[attr-defined]
 
     def _apply_event(self, ev: Any, t_s: float) -> None:
-        """Timeline event through the plant operations (permissives, tie checks; WP4)."""
+        """Timeline event through the plant operations (permissives, tie checks; WP4) or, for a
+        ``pms`` event, to the state machine."""
+        if isinstance(ev, PmsEvent):
+            if self.sequencer is None:
+                raise ValueError("pms event without sequences")
+            self.event_log += self.sequencer.command(ev.command, ev.sequence, t_s)
+            return
         self.event_log.append(self.ops.apply(ev, t_s, "timeline"))
 
     # -- run ---------------------------------------------------------------------------------
@@ -215,6 +273,10 @@ class Engine:
             self.view.row = self._last_row  # guards read the last committed step
             for ev in self.timeline.pop_due(t):
                 self._apply_event(ev, t)
+            if self.sequencer is not None:
+                self.sequencer.advance_ramps(dt)
+                if Timebase.due(k, self.pms_every):
+                    self.event_log += self.sequencer.tick(t)
             self.event_log += self.interlocks.step(t, self.view)
             sup_metrics: dict[str, float] = {}
             if self.supervisor is not None and Timebase.due(k, self.sup_every):
@@ -231,8 +293,9 @@ class Engine:
                 self._commands = cmds
             self._apply_commands(self._commands)
             topo = net.topology()
-            if topo.problems:
-                raise TopologyError(f"t = {t} s: " + "; ".join(topo.problems))
+            problems = self._topology_problems(topo)
+            if problems:
+                raise TopologyError(f"t = {t} s: " + "; ".join(problems))
             ramp_free = k == 0 and self.steady_state_init
             sol = self.solver.solve(t, dt, ramp_free)
             row = self._commit(k, t, dt, sol, ramp_free)
@@ -295,6 +358,12 @@ class Engine:
             row[f"bus.{name}.curtailed_w"] = curtailed_at[name]
         for name, p in sol.tie_flows_w.items():
             row[f"tie.{name}.p_w"] = p
+        if self.sequencer is not None:
+            sq = self.sequencer
+            row["pms.state"] = float(STATE_CODE[sq.state])
+            row["pms.sequence"] = float(sq.codes.get(sq.seq, 0) if sq.seq is not None else 0)
+            row["pms.step"] = float(sq.step + 1 if sq.state in ("STARTING", "STOPPING") else 0)
+            row["pms.alarm"] = float(bool(sq.alarm))
         row["system.unserved_power_w"] = sol.unserved_w
         row["system.curtailed_power_w"] = sol.curtailed_w
         row["system.clipped_power_w"] = sol.clipped_w
@@ -337,6 +406,7 @@ class Engine:
             "note": ENGINE_NOTE,
             "provenance": provenance,
             "events": self.event_log,
+            "pms_events": self.sequencer.events if self.sequencer is not None else [],
             "lifecycle_events": [
                 self._lifecycle_entry(u, e)
                 for u in self.net.units.values()
@@ -353,6 +423,18 @@ class Engine:
             "interlocks_fired": self.interlocks.n_fired,
             "bus_loss_commands": self.interlocks.n_bus_loss,
         }
+        if self.sequencer is not None:
+            sq = self.sequencer
+            out["pms"].update(
+                {
+                    "final_state": sq.state,
+                    "alarm": sq.alarm,
+                    "alarms": sq.n_alarms,
+                    "timeouts": sq.n_timeouts,
+                    "role_rejections": sq.n_role_rejections,
+                    "sequence_codes": dict(sq.codes),
+                }
+            )
         units = {u.name: k for u in self.net.units.values() if (k := u.summary_kpis())}
         if units:
             out["units"] = units

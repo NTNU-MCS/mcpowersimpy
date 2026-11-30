@@ -198,7 +198,10 @@ configured otherwise.
 Lifecycle commands from the timeline and the PMS pass the PMS plant operations (WP4,
 `pms_fsm.md`): start permissives (guards before START and RUN), rule interlocks (for example a
 trip cascade or a delayed protection trip), and the bus-loss interlock that stops the running
-units of an energised island that lost its last balancing unit.
+sources, converters and storage units of an energised island that lost its last balancing unit.
+Consumers are not stopped by the bus-loss interlock or by a sequence's emergency stop unless
+`include_consumers: true` is set: a load that loses its supply keeps its demand, booked as
+unserved power (blackout KPI).
 
 ## Tests
 

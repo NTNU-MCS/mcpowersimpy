@@ -123,8 +123,8 @@ def test_reverse_power_protection_trips_after_the_delay() -> None:
     load: the AFE reverses (100 kW into the AFE at dc, p_pu = 0.1). Rule: dc p_pu above 0.05 for
     3 s -> TRIP code reverse_power. The condition holds in the committed row of 2 s (observed at
     3 s, one-step detection lag); the delay counts from 2 s, so the trip follows at 5 s. The DC
-    bus then has no balancing unit and the bus-loss interlock stops the DC injection and the DC
-    load."""
+    bus then has no balancing unit: the bus-loss interlock stops the DC injection; the DC load
+    keeps its 50 kW demand, unserved from 5 s to the end (4 steps of 1 s)."""
     d = {
         "schema_version": 1,
         "runtime": {"dt_s": 1.0, "steps": 9},
@@ -171,14 +171,17 @@ def test_reverse_power_protection_trips_after_the_delay() -> None:
     lc = [e for e in out.summary["lifecycle_events"] if e["unit"] == "afe"]
     assert lc[-1]["to"] == "FAULT" and lc[-1]["cause"] == "TRIP reverse_power"
     stopped = {e["unit"] for e in out.summary["events"] if e.get("source") == "interlock:bus_loss"}
-    assert stopped == {"dc_load", "pv"}
+    assert stopped == {"pv"}
+    assert rows[5]["bus.DC.unserved_w"] == pytest.approx(50e3)
+    assert out.summary["kpis"]["total_unserved_energy_kwh"] == pytest.approx(50e3 * 4 / 3.6e6)
     assert rows[4]["unit.afe.dc.P_W"] == pytest.approx(100e3, rel=1e-9)
     assert rows[5]["unit.afe.dc.P_W"] == 0.0 and rows[5]["unit.pv.terminal.P_W"] == 0.0
     assert out.summary["kpis"]["pms"]["interlocks_fired"] == 1
 
 
 def test_trip_cascade_rule() -> None:
-    """Rule: when src_a is in FAULT, trip the B load (delay 0, same step)."""
+    """Rule: when src_a is in FAULT, trip the B load (delay 0, same step). The bus-loss
+    interlock trips the A load too, because consumers are included explicitly here."""
     d = doc(
         [src("src_a", "A"), load("la", "A", 10e3), src("src_b", "B"), load("lb", "B", 10e3)],
         [{"at_s": 2.0, "action": "lifecycle", "unit": "src_a", "command": "TRIP", "code": "x"}],
@@ -190,7 +193,7 @@ def test_trip_cascade_rule() -> None:
                     "do": [{"action": "lifecycle", "unit": "lb", "command": "TRIP", "code": "c"}],
                 }
             ],
-            "bus_loss": "trip",
+            "bus_loss": {"action": "trip", "include_consumers": True},
         },
     )
     out, rows = run(d)

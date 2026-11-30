@@ -26,6 +26,22 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- PMS state machine with start/stop sequences as scenario data (WP4; D4.2 Sec. 5.2 and 5.2.1,
+  deviations Nos. 16 to 18; `docs/modules/pms_fsm.md`): states IDLE, STARTING, RUN, STOPPING,
+  FAULT; steps with actions, wait conditions (guards, `dwell_s`) and timeouts; `run_when_ready`,
+  `handover`, reference ramps; TIMEOUT to the safe state (stop sequence, then FAULT, or emergency
+  stop); fault rules `degrade` (with escalation), `stop`, `trip`; role lock against timeline and
+  supervisor commands; static check of every sequence on the topology at build; initial
+  `black_bus` or `live_bus`; timeline event `pms` (`start`, `stop`, `reset`); channels `pms.*`,
+  summary `pms_events`. Consumers are not stopped by the bus-loss interlock or the emergency
+  stop unless `include_consumers: true` (on `pms.bus_loss` and a sequence's `emergency_stop`): a
+  load that loses its supply keeps its demand, booked as unserved power on the dead island, which
+  the engine accepts when its bus was energised earlier in the run. Generic scenarios `systems/sst_gfm_start_stop.yaml` (D4.2 Table 2),
+  `systems/sst_gfl_start_stop.yaml` (Table 3), `systems/sst_gfm_timeout.yaml`,
+  `subsystems/fc_chain_start.yaml`.
+- Topology: several balancing units on one AC island must form a droop (or isochronous) set;
+  a priority order is reported as a problem (two voltage sources forming one AC bus; WP4,
+  PowerSysSim Sec. 2.3.3). No existing scenario is affected.
 - PMS plant operations and interlocks (WP4, `docs/modules/pms_fsm.md`): every timeline (and PMS)
   command passes `control.pms.plant_ops` with start permissives (guards `state`, `tie`, `bus`,
   `signal`), a tie close check (setpoint synchronism `sync_dv_pu`, `sync_df_pu` when both sides

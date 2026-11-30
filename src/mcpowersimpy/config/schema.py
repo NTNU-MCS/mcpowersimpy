@@ -23,6 +23,7 @@ from pydantic import (
     Field,
     ValidationError,
     ValidationInfo,
+    field_validator,
     model_validator,
 )
 
@@ -332,6 +333,21 @@ class DerateEvent(DerateAction, _Event):
     pass
 
 
+class PmsEvent(_Event):
+    """Command to the PMS state machine (WP4): ``start`` a sequence (from IDLE), ``stop`` (from
+    STARTING or RUN), ``reset`` (from FAULT)."""
+
+    action: Literal["pms"]
+    command: Literal["start", "stop", "reset"]
+    sequence: Name | None = None
+
+    @model_validator(mode="after")
+    def _sequence(self) -> PmsEvent:
+        if self.command == "start" and self.sequence is None:
+            raise ValueError("pms start needs a 'sequence'")
+        return self
+
+
 TimelineEvent = Annotated[
     ModeEvent
     | ReferenceEvent
@@ -339,7 +355,8 @@ TimelineEvent = Annotated[
     | LifecycleEvent
     | TieEvent
     | TapEvent
-    | DerateEvent,
+    | DerateEvent
+    | PmsEvent,
     Field(discriminator="action"),
 ]
 
@@ -424,18 +441,155 @@ class InterlockSpec(Strict):
     do: list[PlantAction] = Field(min_length=1)
 
 
+# -- PMS sequences (WP4; D4.2 Sec. 5.2 Tables 2 and 3, Sec. 5.2.1) --------------------------------
+
+
+class SeqModeAction(ModeAction):
+    """Mode action of a sequence step; ``handover`` allows a change between the balancing and
+    the following role of a running unit with a locked role (fallback reactions)."""
+
+    handover: bool = False
+
+
+class SeqReferenceAction(ReferenceAction):
+    """Reference action of a sequence step; with ``ramp_w_per_s`` the PMS moves the configured
+    reference to ``p_w`` at that rate (W/s) instead of in one step."""
+
+    ramp_w_per_s: float | None = Field(None, gt=0.0)
+
+
+class SeqLifecycleAction(LifecycleAction):
+    """Lifecycle action of a sequence step; with ``run_when_ready`` a START is sent when the
+    unit's permissives hold (deferred until then) and followed by RUN as soon as the unit is
+    READY and its permissives hold. START or STOP of a unit that is already
+    starting, ready or running (already off or stopping) counts as done."""
+
+    run_when_ready: bool = False
+
+
+StepAction = Annotated[
+    SeqModeAction
+    | SeqReferenceAction
+    | CurrentReferenceAction
+    | SeqLifecycleAction
+    | TieAction
+    | TapAction
+    | DerateAction,
+    Field(discriminator="action"),
+]
+
+
+class WaitSpec(GuardSpec):
+    """Guard of a sequence step, or ``dwell_s``: time in the step at least dwell_s."""
+
+    dwell_s: float | None = Field(None, ge=0.0)
+
+    @model_validator(mode="after")
+    def _one(self) -> WaitSpec:
+        keys = ("state", "tie", "bus", "signal", "dwell_s")
+        given = [k for k in keys if getattr(self, k) is not None]
+        if len(given) != 1:
+            raise ValueError(f"a wait has exactly one of {', '.join(keys)} (got {given})")
+        return self
+
+
+class StepSpec(Strict):
+    """Step of a start or stop sequence: actions ``do`` once on entry, then wait until all
+    ``wait`` conditions hold (and every ``run_when_ready`` unit runs); ``timeout_s`` (optional)
+    raises the alarm TIMEOUT:<name>."""
+
+    name: Name
+    do: list[StepAction] = Field(default_factory=list)
+    wait: list[WaitSpec] = Field(default_factory=list)
+    timeout_s: float | None = Field(None, gt=0.0)
+
+
+class FaultRuleSpec(Strict):
+    """Reaction to a trip (FAULT) of one of ``units`` while the sequence is active: ``degrade``
+    (stay in RUN, apply ``do``; with ``escalate_after_s``, ``escalate`` if a tripped unit is not
+    back in RUN in time), ``stop`` (orderly stop, then FAULT) or ``trip`` (all sequence units
+    stop at once, then FAULT)."""
+
+    units: list[Name] = Field(min_length=1)
+    reaction: Literal["degrade", "stop", "trip"]
+    do: list[StepAction] = Field(default_factory=list)
+    escalate_after_s: float | None = Field(None, gt=0.0)
+    escalate: Literal["stop", "trip"] = "stop"
+
+
+class EmergencyStopSpec(Strict):
+    """Emergency stop of a sequence: STOP to every sequence unit that is starting, ready or
+    running; consumers (category consumer) only with ``include_consumers`` (a load that loses its
+    supply keeps its demand, booked as unserved power)."""
+
+    include_consumers: bool = False
+
+
+class BusLossSpec(Strict):
+    """Bus-loss interlock: ``action`` on the running units of an energised island that lost its
+    last balancing unit (``stop``, ``trip``, or ``off``: keep the topology error); consumers only
+    with ``include_consumers`` (load-shedding breakers), otherwise their demand stays and is
+    booked as unserved power."""
+
+    action: Literal["stop", "trip", "off"] = "stop"
+    include_consumers: bool = False
+
+
+class SequenceSpec(Strict):
+    """Start and stop sequence of one operating mode (for example GFM or GFL).
+
+    ``roles``: unit to mode; while the sequence is active these units keep the role family of
+    that mode (balancing: Vdc, Vf, droop; following: P, I) against timeline and supervisor
+    commands. ``on_timeout``: safe-state reaction to a step timeout (``stop``: orderly stop
+    sequence, then FAULT; ``trip``: all sequence units stop at once, then FAULT).
+    ``default_fault``: reaction to a trip of a sequence unit without a fault rule.
+    """
+
+    roles: dict[Name, str] = Field(default_factory=dict)
+    start: list[StepSpec] = Field(min_length=1)
+    stop: list[StepSpec] = Field(min_length=1)
+    on_timeout: Literal["stop", "trip"] = "stop"
+    faults: list[FaultRuleSpec] = Field(default_factory=list)
+    default_fault: Literal["degrade", "stop", "trip"] = "stop"
+    emergency_stop: EmergencyStopSpec = Field(default_factory=EmergencyStopSpec)
+
+
+class PmsInitialSpec(Strict):
+    """Initial condition (PowerSysSim Sec. 2.1.1): ``black_bus`` (state IDLE) or ``live_bus``
+    (state RUN of ``sequence``, the plant configured running)."""
+
+    case: Literal["black_bus", "live_bus"] = "black_bus"
+    sequence: Name | None = None
+
+    @model_validator(mode="after")
+    def _live(self) -> PmsInitialSpec:
+        if self.case == "live_bus" and self.sequence is None:
+            raise ValueError("pms.initial live_bus needs a 'sequence'")
+        return self
+
+
 class PmsSpec(Strict):
     """Power management layer (WP4).
 
     ``permissives``: guards that must hold before a START or RUN command to a unit is accepted.
     ``interlocks``: rules checked every plant step. ``bus_loss``: reaction when an energised
-    island loses its last balancing unit (``stop`` its running units, ``trip`` them, or ``off``,
-    which leaves the topology error).
+    island loses its last balancing unit (``BusLossSpec``; the shorthand ``stop``, ``trip`` or
+    ``off`` sets its action). ``sequences``: start/stop sequences run by the PMS state
+    machine every ``every_n_steps`` plant steps, from ``initial``.
     """
 
+    every_n_steps: PosInt = 1
     permissives: dict[Name, list[GuardSpec]] = Field(default_factory=dict)
     interlocks: list[InterlockSpec] = Field(default_factory=list)
-    bus_loss: Literal["stop", "trip", "off"] = "stop"
+    bus_loss: BusLossSpec = Field(default_factory=BusLossSpec)
+    sequences: dict[Name, SequenceSpec] = Field(default_factory=dict)
+
+    @field_validator("bus_loss", mode="before")
+    @classmethod
+    def _bus_loss_shorthand(cls, v: Any) -> Any:
+        return {"action": v} if isinstance(v, str) else v
+
+    initial: PmsInitialSpec = Field(default_factory=PmsInitialSpec)
 
 
 class SupervisorSpec(Strict):
@@ -561,10 +715,17 @@ class Scenario(Strict):
                 out.append(f"{where}: unknown bus '{g.bus.name}'")
             return out  # signal channels are checked against the declared channels at build
 
+        seqs = self.pms.sequences if self.pms is not None else {}
         for k, ev in enumerate(self.timeline):
             where = f"timeline[{k}] ({ev.action} at {ev.at_s} s)"
             if ev.at_s > self.runtime.duration_s:
                 errors.append(f"{where}: after the end of the run ({self.runtime.duration_s} s)")
+            if isinstance(ev, PmsEvent):
+                if not seqs:
+                    errors.append(f"{where}: no pms sequences defined")
+                elif ev.sequence is not None and ev.sequence not in seqs:
+                    errors.append(f"{where}: unknown sequence '{ev.sequence}'")
+                continue
             errors += action_errors(ev, where)
 
         if self.pms is not None:
@@ -583,6 +744,34 @@ class Scenario(Strict):
                     errors += guard_errors(g, where)
                 for a in rule.do:
                     errors += action_errors(a, where)
+            for sname, seq in self.pms.sequences.items():
+                for uname, mode in seq.roles.items():
+                    where = f"pms.sequences.{sname}.roles"
+                    if uname not in units:
+                        errors.append(f"{where}: unknown unit '{uname}'")
+                        continue
+                    try:
+                        ok = Mode(mode) in reg.get(units[uname].type).modes
+                    except ValueError:
+                        ok = False
+                    if not ok:
+                        errors.append(f"{where}: unit '{uname}' does not support mode '{mode}'")
+                for part in ("start", "stop"):
+                    for step in getattr(seq, part):
+                        where = f"pms.sequences.{sname}.{part} step '{step.name}'"
+                        for a in step.do:
+                            errors += action_errors(a, where)
+                        for w in step.wait:
+                            if w.dwell_s is None:
+                                errors += guard_errors(w, where)
+                for fr in seq.faults:
+                    where = f"pms.sequences.{sname}.faults"
+                    errors += [f"{where}: unknown unit '{n}'" for n in fr.units if n not in units]
+                    for a in fr.do:
+                        errors += action_errors(a, where)
+            init = self.pms.initial
+            if init.sequence is not None and init.sequence not in self.pms.sequences:
+                errors.append(f"pms.initial: unknown sequence '{init.sequence}'")
 
         if self.supervisor is not None:
             from mcpowersimpy.control.supervisor_factory import SUPERVISORS

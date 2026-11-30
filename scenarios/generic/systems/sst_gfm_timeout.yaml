@@ -1,0 +1,28 @@
+# GFM start with a step timeout and the safe state (WP4; D4.2 Sec. 5.2: "Timeouts raise TIMEOUT
+# and fall back to a safe state"). Overlay of sst_gfm_start_stop.yaml: the DAB holds MVDC at
+# 0.9 pu, outside the DAB_ON window (1.0 +- 0.05 pu), so DAB_ON (entered at 38 s) times out at
+# 48 s. The state machine raises TIMEOUT:DAB_ON, runs the stop sequence from the present step
+# (actions on units that are off count as done) and latches FAULT; every source, converter and
+# storage unit ends OFF. A hotel load of 20 kW on LVDC_A (on from 10 s, not part of the
+# sequence) keeps its demand when the stop sequence removes the LVDC supply (step LVDC_OFF,
+# 61 s): consumers are not stopped by the PMS, and the demand of the dead bus is booked as
+# unserved power (blackout KPI). A reset at 100 s returns to IDLE.
+extends: sst_gfm_start_stop.yaml
+meta:
+  name: sst_gfm_timeout
+  description: GFM start with an MVDC setpoint outside its window; timeout, safe state, FAULT
+  operation_case: start_timeout
+runtime:
+  steps: 120
+units:
+- name: dab
+  v_ref_pu: 0.9
+- name: hotel_load
+  type: ConstantPowerLoad
+  bus: LVDC_A
+  mode: "off"
+  params: {p_w: 20000.0}
+timeline:
+- {at_s: 1.0, action: pms, command: start, sequence: gfm}
+- {at_s: 10.0, action: mode, unit: hotel_load, mode: P}
+- {at_s: 100.0, action: pms, command: reset}

@@ -244,6 +244,13 @@ def _sharing_rule(isl_name: str, units: list[Unit], problems: list[str]) -> tupl
             f"island '{isl_name}': droop units mixed with other balancing units "
             f"{sorted(u.name for u in units)}"
         )
+    elif any(u.port_spec(u.regulated_port()).kind is PortKind.AC for u in units):
+        # Two voltage sources forming one AC bus need a sharing law (PowerSysSim Sec. 1.4,
+        # 2.3.3): droop or isochronous, not a priority order (WP4).
+        problems.append(
+            f"AC island '{isl_name}': several grid-forming units {sorted(u.name for u in units)} "
+            "need droop (or isochronous) sharing"
+        )
     prios = [u.balance_priority for u in units]
     if any(p is None for p in prios) or len(set(prios)) != len(prios):
         problems.append(

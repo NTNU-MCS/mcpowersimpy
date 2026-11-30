@@ -13,12 +13,15 @@ Checks before a command takes effect:
   voltage and frequency setpoints must agree within the tie's ``sync_dv_pu`` and ``sync_df_pu``
   (InSynch at L1); a dead side is energised by the close (dead-bus closing). The close is also
   rejected if the merged island would have no valid balancing set (for example two ``Vf``
-  units without a droop law), so a tie action never breaks the topology.
+  units without a droop law), so a tie action never breaks the topology;
+- role lock (WP4 state machine): while a PMS sequence is active, a timeline ``mode`` event that
+  changes the role family (balancing or following) of a unit in the sequence's ``roles`` is
+  rejected (``role_lock``, set by the engine).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from mcpowersimpy.config.schema import (
@@ -32,11 +35,21 @@ from mcpowersimpy.config.schema import (
     TieAction,
 )
 from mcpowersimpy.control.pms.guards import PlantView, first_failing, guard_text
-from mcpowersimpy.core.contract import PortKind
+from mcpowersimpy.core.contract import BALANCING_MODES, Mode, PortKind
 from mcpowersimpy.core.lifecycle import LifecycleCommand
 from mcpowersimpy.core.network import Network
 
 _PERMISSIVE_COMMANDS = (LifecycleCommand.START, LifecycleCommand.RUN)
+
+
+def role_family(mode: Mode | str) -> str:
+    """``balancing`` (Vdc, Vf, droop), ``following`` (P, I) or ``none`` (other modes)."""
+    m = Mode(mode)
+    if m in BALANCING_MODES:
+        return "balancing"
+    if m in (Mode.P, Mode.I):
+        return "following"
+    return "none"
 
 
 class PlantOps:
@@ -53,6 +66,8 @@ class PlantOps:
         self.tie_sync = dict(tie_sync or {})
         self.view = PlantView(net)
         self.n_rejected = 0
+        # Role family a unit must keep (None: free); set by the engine from the state machine.
+        self.role_lock: Callable[[str], str | None] | None = None
 
     def apply(self, ev: Any, t_s: float, source: str = "timeline") -> dict[str, Any]:
         entry: dict[str, Any] = {"t_s": t_s, "action": ev.action, "source": source}
@@ -64,10 +79,14 @@ class PlantOps:
             u = self.net.units[ev.unit]
             entry["unit"] = ev.unit
             if isinstance(ev, ModeAction):
-                u.set_mode(ev.mode, ev.port)
                 entry["mode"] = ev.mode
                 if ev.port is not None:
                     entry["port"] = ev.port
+                lock = self.role_lock(ev.unit) if self.role_lock is not None else None
+                if source == "timeline" and lock is not None and role_family(ev.mode) != lock:
+                    reason = f"role locked ({lock}) by the active PMS sequence"
+                else:
+                    u.set_mode(ev.mode, ev.port)
             elif isinstance(ev, ReferenceAction):
                 u.set_reference(ev.p_w, ev.q_var)
                 entry.update(p_w=ev.p_w, q_var=ev.q_var)
@@ -90,6 +109,11 @@ class PlantOps:
             entry["reason"] = reason
             self.n_rejected += 1
         return entry
+
+    def permissive_ok(self, unit: str) -> bool:
+        """True if the start permissives of ``unit`` hold (no command, nothing counted)."""
+        guards = self.permissives.get(unit)
+        return not guards or first_failing(guards, self.view) is None
 
     def lifecycle(self, unit: str, cmd: LifecycleCommand | str, t_s: float, code: str = "") -> str:
         """Lifecycle command with permissives; returns the rejection reason ('' = accepted)."""

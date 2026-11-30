@@ -31,10 +31,13 @@ non-decreasing in x.
 
 `Network.check()` rejects: passive meshes (including a passive element parallel to a closed tie),
 passive elements that are not two-ports, islands that join AC and DC buses, droop units mixed with
-other balancing units, several balancing units without distinct priorities or droop laws, and
+other balancing units, several balancing units without distinct priorities or droop laws,
+several balancing units on one AC island that do not form a droop (or isochronous) set (two
+voltage sources forming one AC bus need a sharing law; WP4, PowerSysSim Sec. 2.3.3), and
 islands with running units but no balancing unit. Construction rejects unknown buses, port kinds
 that differ from the bus kind, ties between buses of different kind and duplicate names. The
-topology is rebuilt every step, so tie, mode and lifecycle changes take effect immediately.
+topology is rebuilt every step, so tie, mode, regulated-port and lifecycle changes take effect
+immediately.
 
 **Limitation (WP1 decision D8).** Passive elements of an island must form a tree. Purely passive
 meshes, for example two transformers in parallel between the same AC buses, need an

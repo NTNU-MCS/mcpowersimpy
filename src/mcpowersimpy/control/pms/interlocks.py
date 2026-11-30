@@ -14,10 +14,14 @@ example reverse power, a genset port power above a threshold into the genset for
 
 Bus-loss interlock (``pms.bus_loss``, default ``stop``, also without a ``pms`` block). If an
 energised island lost its last balancing unit since the previous step (for example the stack
-bus after a fuel-cell trip), its running units are stopped (``stop``) or tripped (``trip``,
-code ``bus_loss:<bus>``), repeated until no such island is left. At L1 this stands for the
-undervoltage protection of the units on a collapsing bus. Islands that had no balancing unit
-before (a configuration error at step 0) are left to the topology check.
+bus after a fuel-cell trip), its running sources, converters and storage units are stopped
+(``stop``) or tripped (``trip``, code ``bus_loss:<bus>``), repeated until no such island is left.
+At L1 this stands for the undervoltage protection of the units on a collapsing bus. Consumers
+are not stopped by default: a load that loses its supply keeps its demand, which the balance
+books as unserved power (blackout KPI, D4.2); ``include_consumers: true`` stops them too (for
+load-shedding breakers). A bus that was energised earlier in the run may stay energised by
+consumers alone (``lived_buses``; the engine accepts such a dead island); islands that never had
+a balancing unit (a configuration error at step 0) are left to the topology check.
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from typing import Any
 from mcpowersimpy.config.schema import InterlockSpec
 from mcpowersimpy.control.pms.guards import PlantView, first_failing
 from mcpowersimpy.control.pms.plant_ops import PlantOps
+from mcpowersimpy.core.contract import Category
 from mcpowersimpy.core.lifecycle import LifecycleCommand
 from mcpowersimpy.core.network import Network, Topology
 
@@ -43,11 +48,15 @@ class Interlocks:
         ops: PlantOps,
         rules: list[InterlockSpec] | None = None,
         bus_loss: str = "stop",
+        include_consumers: bool = False,
     ) -> None:
         self.net = net
         self.ops = ops
         self.rules = list(rules or [])
         self.bus_loss = bus_loss
+        self.include_consumers = include_consumers
+        # Buses that had a balancing unit at some step of the run.
+        self.lived_buses: set[str] = set()
         self._since: dict[str, float | None] = {r.name: None for r in self.rules}
         self._fired: dict[str, bool] = {r.name: False for r in self.rules}
         self._balanced_buses: set[str] = set()
@@ -85,6 +94,7 @@ class Interlocks:
     def record(self, topo: Topology) -> None:
         """Remember the buses of islands with a balancing unit (after the step's solution)."""
         self._balanced_buses = {b for isl in topo.islands if isl.balancing for b in isl.buses}
+        self.lived_buses |= self._balanced_buses
 
     def _bus_loss(self, t_s: float) -> list[dict[str, Any]]:
         log: list[dict[str, Any]] = []
@@ -95,7 +105,16 @@ class Interlocks:
             lost = [
                 isl
                 for isl in topo.islands
-                if isl.energised and not isl.balancing and self._balanced_buses & set(isl.buses)
+                if isl.energised
+                and not isl.balancing
+                and self._balanced_buses & set(isl.buses)
+                and any(
+                    u.is_running
+                    and u.name not in tried
+                    and (self.include_consumers or u.category is not Category.CONSUMER)
+                    and any(b in set(isl.buses) for b in u.port_buses.values())
+                    for u in self.net.units.values()
+                )
             ]
             if not lost:
                 break
@@ -103,6 +122,8 @@ class Interlocks:
                 buses = set(isl.buses)
                 for u in self.net.units.values():
                     if u.name in tried or not u.is_running:
+                        continue
+                    if u.category is Category.CONSUMER and not self.include_consumers:
                         continue
                     if not any(b in buses for b in u.port_buses.values()):
                         continue

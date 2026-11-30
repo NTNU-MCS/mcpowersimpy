@@ -12,7 +12,8 @@ shell-style patterns, for example ``unit.genset1.*``):
 
 - ``kpi``: ``k``, ``t_s``; port active powers ``unit.<u>.<port>.P_W``; ``P_loss_W``; the KPI
   channels of the unit (``Unit.kpi_channels``: fuel and CO2 flows and masses, SoC, ...);
-  ``bus.<b>.{p_residual_pu, unserved_w, curtailed_w}``; ``system.*``; ``solver.converged``.
+  ``bus.<b>.{p_residual_pu, unserved_w, curtailed_w}``; ``system.*``; ``pms.*`` (state machine,
+  WP4); ``solver.converged``.
 - ``standard`` (default): + per-unit mirrors ``p_pu``, ``Q_var``, ``q_pu``; ``P_int_W``; all
   other unit metrics, including ``flag_limiting``, ``P_shed_W``, ``P_curtailed_W``,
   ``P_clipped_W``;
@@ -59,7 +60,7 @@ def channel_tier(name: str, unit_kpi: Mapping[str, frozenset[str]] | None = None
         return "standard"
     if group == "bus":
         return _BUS_TIER.get(rest.rpartition(".")[2], "standard")
-    if group == "system":
+    if group in ("system", "pms"):
         return "kpi"
     if group == "solver":
         return _SOLVER_TIER.get(rest, "full")

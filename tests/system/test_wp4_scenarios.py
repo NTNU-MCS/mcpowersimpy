@@ -34,3 +34,109 @@ def test_circulation_loop_clips_the_dab_at_the_afe_limit() -> None:
     assert lv[30:] == pytest.approx(-400.0e3, abs=CLIP_TOL_W)
     # Clipped energy: 216 kW for 10 s.
     assert kpis["total_clipped_energy_kwh"] == pytest.approx(216.0 * 10.0 / 3600.0, rel=1e-6)
+
+
+# -- PMS sequences (WP4 commit c) -----------------------------------------------------------------
+
+SYSTEMS = GENERIC_SCENARIOS / "systems"
+SST_UNITS = ["battery", "bess_conv", "stack", "fc_conv", "dab", "afe"]
+
+
+def entered(out, part: str) -> list[str]:
+    return [
+        e["step"] for e in out.summary["pms_events"] if e["cause"] == "enter" and e["part"] == part
+    ]
+
+
+def assert_all_off(out, units: list[str]) -> None:
+    last = {}
+    for e in out.summary["lifecycle_events"]:
+        last[e["unit"]] = e["to"]
+    for u in units:
+        assert last.get(u, "OFF") in ("OFF", "FAULT"), (u, last.get(u))
+
+
+@pytest.mark.parametrize(
+    ("name", "start", "stop"),
+    [
+        (
+            "sst_gfm_start_stop",
+            ["PRECHECK", "BESS_ON", "FC_ARMED", "DAB_ON", "AFE_ON"],  # D4.2 Table 2 / Sec. 5.2.1
+            ["STOP_RECEIVED", "AFE_OFF", "DAB_OFF", "FC_LEG_OFF", "LVDC_OFF"],
+        ),
+        (
+            "sst_gfl_start_stop",
+            ["PRECHECK", "BESS_ON", "FC_ARMED", "AFE_ON", "DAB_ON"],  # D4.2 Table 3
+            ["STOP_RECEIVED", "DAB_FC_OFF", "LVDC_OFF", "AFE_OFF"],  # corrected (No. 17)
+        ),
+    ],
+)
+def test_sst_start_stop_follows_the_d42_order(name: str, start: list, stop: list) -> None:
+    _, out = run_in_memory(SYSTEMS / f"{name}.yaml")
+    assert run_clean_problems(out, residual_tol_pu=1e-6) == []
+    assert entered(out, "start") == start
+    assert entered(out, "stop") == stop
+    states = [e["to"] for e in out.summary["pms_events"] if e["cause"] != "enter"]
+    assert states == ["STARTING", "RUN", "STOPPING", "IDLE"]
+    k = out.summary["kpis"]
+    assert k["pms"]["rejected_commands"] == 0 and k["pms"]["alarms"] == 0
+    assert k["total_unserved_energy_kwh"] == 0.0
+    assert np.abs(col(out, "system.max_abs_bus_residual_pu")).max() < 1e-6
+    # Loads served in RUN (MV load from the AFE in GFM, from the genset grid in GFL).
+    state = col(out, "pms.state")
+    assert (state[60:150] == 2.0).all()
+    assert col(out, "unit.lv_load.terminal.P_W")[100] == pytest.approx(50e3)
+    assert_all_off(out, SST_UNITS)
+
+
+def test_gfm_roles_in_run() -> None:
+    """GFM RUN (100 s): the AFE forms MVAC and delivers the 300 kW MV load; the DAB holds MVDC
+    (reverse flow lv -> mv); the BESS converter holds LVDC; the FC converter delivers 60 kW."""
+    _, out = run_in_memory(SYSTEMS / "sst_gfm_start_stop.yaml")
+    assert col(out, "unit.afe.ac.P_W")[100] == pytest.approx(-300e3, rel=1e-9)
+    assert col(out, "unit.dab.mv.P_W")[100] == pytest.approx(
+        -300e3 / 0.98, rel=1e-6
+    )  # AFE draw at MVDC
+    assert col(out, "unit.fc_conv.dc_out.P_W")[100] == pytest.approx(-60e3, rel=1e-9)
+    assert col(out, "bus.MVAC.f_pu")[100] == 1.0
+
+
+def test_gfm_timeout_reaches_the_safe_state_then_fault() -> None:
+    """DAB_ON (entered at 38 s) times out at 48 s; the stop sequence runs (safe state) and FAULT
+    is latched at 62 s; every source, converter and storage unit ends OFF. The 20 kW hotel load on
+    LVDC_A is not stopped by the PMS: from the step that removes the LVDC supply (LVDC_OFF, 61 s)
+    to the end of the run (120 s) its demand is unserved:
+    E = 20 kW x 59 s = 0.32778 kWh."""
+    _, out = run_in_memory(SYSTEMS / "sst_gfm_timeout.yaml")
+    assert run_clean_problems(out, residual_tol_pu=1e-6, check_unserved=False) == []
+    ev = [
+        (e["t_s"], e["to"], e["cause"]) for e in out.summary["pms_events"] if e["cause"] != "enter"
+    ]
+    assert ev == [
+        (1.0, "STARTING", "start gfm"),
+        (48.0, "STOPPING", "timeout DAB_ON"),
+        (62.0, "FAULT", "stop complete"),
+        (100.0, "IDLE", "reset"),
+    ]
+    assert out.summary["kpis"]["pms"]["timeouts"] == 1
+    assert col(out, "pms.alarm")[80] == 1.0 and col(out, "pms.state")[80] == 4.0
+    assert_all_off(out, SST_UNITS)  # sources, converters and storage (not the loads)
+    assert col(out, "unit.afe.ac.P_W")[60:] == pytest.approx(0.0, abs=1e-9)
+    unserved = col(out, "system.unserved_power_w")
+    assert (unserved[:61] == 0.0).all()
+    assert unserved[61:] == pytest.approx(20e3, rel=1e-12)
+    kwh = out.summary["kpis"]["total_unserved_energy_kwh"]
+    assert kwh == pytest.approx(20e3 * (120 - 61) / 3.6e6, rel=1e-12)
+    assert out.summary["kpis"]["bus"]["LVDC_A"]["unserved_energy_kwh"] == pytest.approx(kwh)
+
+
+def test_fc_chain_start_degrade_and_escalation() -> None:
+    _, out = run_in_memory(SUBSYSTEMS / "fc_chain_start.yaml")
+    assert run_clean_problems(out) == []
+    causes = [(e["t_s"], e["cause"]) for e in out.summary["pms_events"]]
+    assert (120.0, "degraded: trip stack") in causes and (140.0, "escalation stack") in causes
+    conv = col(out, "unit.fc_conv.dc_out.P_W")
+    assert conv[64] == pytest.approx(-60e3, rel=1e-9)  # ramp done
+    assert conv[120:] == pytest.approx(0.0, abs=1e-9)  # stopped by the bus-loss interlock
+    assert out.summary["kpis"]["pms"]["bus_loss_commands"] == 1
+    assert out.summary["kpis"]["pms"]["final_state"] == "IDLE"  # reset at 170 s

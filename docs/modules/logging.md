@@ -29,7 +29,7 @@ Each profile contains the previous one:
 
 | Profile | Channels |
 |---|---|
-| `kpi` | `k`, `t_s`; port active powers `unit.<u>.<port>.P_W`; `P_loss_W`; the KPI channels of the unit type (below); `bus.<b>.{p_residual_pu, unserved_w, curtailed_w}`; `system.*`; `solver.converged` |
+| `kpi` | `k`, `t_s`; port active powers `unit.<u>.<port>.P_W`; `P_loss_W`; the KPI channels of the unit type (below); `bus.<b>.{p_residual_pu, unserved_w, curtailed_w}`; `system.*`; `pms.*` (state machine, WP4); `solver.converged` |
 | `standard` (default) | + per-unit mirrors, `Q_var`, `P_int_W`, all other unit metrics including `flag_limiting`, `P_shed_W`, `P_curtailed_W`, `P_clipped_W`; `bus.<b>.{v_pu, f_pu}`; `tie.*`; `supervisor.*` |
 | `full` | + `bus.<b>.p_residual_w`, `solver.iterations` |
 

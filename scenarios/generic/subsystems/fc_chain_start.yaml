@@ -1,0 +1,63 @@
+# Fuel-cell chain (option A) started by a PMS sequence, with a fault rule (WP4). Overlay of
+# fc_bess_lvdc_trip.yaml: the stack and its converter start from OFF (synthetic warm-up 30 s,
+# converter pre-charge 2 s; illustrative values). The converter runs only when the stack runs
+# (permissive); its minimum draw ramps in (fc_lvdc_conv.md, start-up), then the request is ramped
+# to 60 kW at 2 kW/s by the sequence. At 120 s the stack trips: the bus-loss interlock stops the
+# converter, the fault rule ``degrade`` keeps the system in RUN with the BESS carrying the load,
+# and escalates to the stop sequence (then FAULT) when the stack is not back in RUN after 20 s.
+# A reset at 170 s returns to IDLE.
+extends: fc_bess_lvdc_trip.yaml
+meta:
+  name: fc_chain_start
+  description: FC chain started by a PMS sequence; stack trip degraded, escalated, reset
+runtime:
+  steps: 180
+units:
+- name: stack
+  lifecycle: {initial: "OFF", precharge_s: 30.0, stopping_s: 5.0}
+- name: fc_conv
+  lifecycle: {initial: "OFF", precharge_s: 2.0}
+  reference: {p_w: 0.0}
+pms:
+  permissives:
+    fc_conv: [{state: {unit: stack, in: [RUN]}}]
+  sequences:
+    fc:
+      roles: {stack: Vdc, fc_conv: P}
+      start:
+      - name: FC_ON
+        do:
+        - {action: lifecycle, unit: stack, command: START, run_when_ready: true}
+        - {action: reference, unit: fc_conv, p_w: 0.0}
+        - {action: lifecycle, unit: fc_conv, command: START, run_when_ready: true}
+        wait:
+        - state: {unit: fc_conv, in: [RUN]}
+        timeout_s: 60.0
+      - name: FC_RAMP
+        do:
+        - {action: reference, unit: fc_conv, p_w: -60000.0, ramp_w_per_s: 2000.0}
+        wait:
+        - signal: {channel: unit.fc_conv.dc_out.P_W, max: -59999.0}
+        timeout_s: 60.0
+      stop:
+      - name: FC_REF_ZERO
+        do:
+        - {action: reference, unit: fc_conv, p_w: 0.0}
+        wait:
+        - dwell_s: 5.0
+      - name: FC_OFF
+        do:
+        - {action: lifecycle, unit: fc_conv, command: STOP}
+        - {action: lifecycle, unit: stack, command: STOP}
+        wait:
+        - state: {units: [fc_conv, stack], in: ["OFF", FAULT]}
+        timeout_s: 30.0
+      faults:
+      - units: [stack]
+        reaction: degrade
+        escalate_after_s: 20.0
+        escalate: stop
+timeline:
+- {at_s: 1.0, action: pms, command: start, sequence: fc}
+- {at_s: 120.0, action: lifecycle, unit: stack, command: TRIP, code: fc_trip}
+- {at_s: 170.0, action: pms, command: reset}

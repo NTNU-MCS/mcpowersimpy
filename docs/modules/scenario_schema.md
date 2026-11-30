@@ -110,9 +110,18 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 | `tap` | `unit` (a type with a tap changer, `AcTransformer`), `tap_index` (clipped to the unit's tap range) |
 | `derate` | `unit`, `factor` (0 to 1): derated operation, the output window limited to `factor` times its static window until changed (WP4) |
 
+| `pms` | `command` (`start`, `stop`, `reset`), `sequence` (for `start`): command to the PMS state machine (WP4) |
+
 PMS (`pms`, optional; WP4, `pms_fsm.md`): `permissives` (unit to a list of guards that must hold
 before a START or RUN command), `interlocks` (rules: `name`, `when` guards, `delay_s`, `do`
-actions), `bus_loss` (`stop` default, `trip`, `off`). A guard has exactly one of `state`
+actions), `bus_loss` (`action`: `stop` default, `trip`, `off`; `include_consumers`: false; the
+shorthand `bus_loss: trip` sets the action), `every_n_steps` (1), `initial` (`case`:
+`black_bus` default or `live_bus`, `sequence`), `sequences` (name to sequence). A sequence has
+`roles` (unit to mode), `start` and `stop` (lists of steps: `name`, `do` actions, `wait`
+conditions, `timeout_s`), `on_timeout` (`stop` default, `trip`), `faults` (rules: `units`,
+`reaction` `degrade`, `stop` or `trip`, `do`, `escalate_after_s`, `escalate`),
+`default_fault` (`stop`) and `emergency_stop` (`include_consumers`: false). Step actions accept `run_when_ready` (lifecycle), `handover` (mode)
+and `ramp_w_per_s` (reference); a `wait` condition is a guard or `dwell_s`. A guard has exactly one of `state`
 (`unit` or `units`, `in`: lifecycle states), `tie` (`name`, `closed`), `bus` (`name`,
 `energised`, optional `v_pu`, `f_pu`, `tol_pu` 0.05), `signal` (`channel`: a declared channel,
 `min`, `max`). Actions are timeline events without `at_s`. Names are checked at validation;
