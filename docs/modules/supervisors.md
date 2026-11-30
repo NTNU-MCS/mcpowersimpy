@@ -43,9 +43,12 @@ to a unit, `supervisor.bus_roles` a role to a bus. Roles used by the supervisors
 | `follow_output(u, p_pu)` | mode `P` with reference -p_pu * S_base at the output port (p_pu < 0: reverse flow) |
 | `follow(u, p_w)` | mode `P` with port-power reference p_w at `ref_port` |
 | `set_current(u, i_a)` | mode `I` with the current reference i_a in A (quantity and sign of the type's `i_set_a`; types with mode `I` only) |
+| `set_tap(u, tap_index)` | tap position of a unit with a tap changer (`AcTransformer`; clipped to its tap range); the configured tap returns on restore (WP4) |
 
 A unit holds one reference command per run; the last of `follow` and `set_current` wins. On
-restore the configured mode, power reference and current reference return.
+restore the configured mode, power reference, current reference and tap return. The output port
+is the class default `Unit.output_port()`, independent of a grid-forming mode or a regulated-port
+choice (WP4).
 
 A unit in mode `P` or `I` leaves the balancing set of its island; the other balancing units of the
 island take over. A command that leaves an energised island without balancing unit stops the

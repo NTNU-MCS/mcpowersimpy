@@ -103,6 +103,19 @@ Each unit type supports a subset; `set_mode` rejects other modes. A unit balance
 a balancing mode and in lifecycle state RUN (`Unit.is_balancing`). A two-port declares which port
 it regulates (`balancing_port`).
 
+Regulated port (WP4). `regulated_port()` is, in this order: the instance choice among the type's
+`balancing_ports` (unit field `regulated_port`, or `set_mode(mode, port)` and the `port` of a
+`mode` event; kept across mode changes until changed), the type's port for the present mode
+(`mode_ports`, for example `Vf` and `droop` on the AC port of the AFE), and `balancing_port`.
+`Vdc` needs a DC port and `Vf` an AC port. `output_port()` is the class default
+(`balancing_port`) and does not follow the mode or the instance choice; supervisors use it as
+the output port. The instance choice is part of the topology key. Two-port converters state
+their active-power window at their output port; when they regulate the other port,
+`limited_capability` maps the window to it through the loss model
+(`EtaTwoPortBase.limited_capability`). Types with a choice: `DABMvdcLvdcConverter` (`lv`
+default, `mv` to hold the MVDC bus). Types with mode ports: `AFEMvacMvdcConverter` (grid-forming,
+deviation No. 15).
+
 Network roles in the balance solver (`docs/modules/network_balance.md`):
 
 - **Follower** (`P`, `I`): its flow at `ref_port()` is `reference(ctx)` clipped to the capability
@@ -127,6 +140,8 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 |---|---|
 | `capability(ctx)` | admissible region of every port for this step |
 | `set_limit()`, `clear_limits()`, `limited_capability(ctx)` | commanded active-power windows |
+| `set_derate(q)`, `derate` | derated operation: the output window is limited to q (0 to 1) times its static window (capability without ramp limits), until changed (WP4; Reddy et al. 2023) |
+| `regulated_port()`, `output_port()`, `port_override` | regulated port (mode and instance choice) and class output port (WP4) |
 | `transfer(ctx, port, flow)` | flows at all ports given the flow at one port, through the loss model; pure |
 | `commit(ctx, flows, dt)` | advance internal states (SoC, fuel, ramps) and return SI metrics |
 | `channels()` | metric names declared before the run |
@@ -178,7 +193,12 @@ example the D4.2 fuel-cell states, deviation No. 12, `fuel_cell.md`).
 A zero timer expires immediately. A command not allowed in the present state is rejected
 (`command` returns False and the rejection is counted); a run does not stop on it. Every state
 change is recorded as `(t, from, to, cause)` for the event log. Units start in RUN unless
-configured otherwise. Interlocks at transitions and start/stop sequences are planned for WP4.
+configured otherwise.
+
+Lifecycle commands from the timeline and the PMS pass the PMS plant operations (WP4,
+`pms_fsm.md`): start permissives (guards before START and RUN), rule interlocks (for example a
+trip cascade or a delayed protection trip), and the bus-loss interlock that stops the running
+units of an energised island that lost its last balancing unit.
 
 ## Tests
 

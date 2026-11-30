@@ -9,8 +9,29 @@ Module: `mcpowersimpy.plant.converters.afe_mvac_mvdc_converter`. Category: conve
 | `ac` | AC | input in rectifier (Q1) flow |
 | `dc` | DC | output in rectifier flow; reference and regulated port |
 
-Modes: `P` (default), `Vdc` (regulates the DC bus), `standby`. Inverter flow (Q3, dc to ac) is
-allowed when `p_min_pu < 0`.
+Modes: `P` (default), `Vdc` (regulates the DC bus; grid-following, GFL), `Vf` and `droop`
+(grid-forming, GFM: regulate the AC bus; WP4), `standby`. Inverter flow (Q3, dc to ac) is allowed
+when `p_min_pu < 0`.
+
+## Grid-forming at L1 (D4.2 Sec. 4.2.1; deviation No. 15)
+
+In `Vf` the AFE forms its AC bus at (v_ref, f_ref) and delivers the island balance
+D_ac = -P_ac at port `ac` (the regulated port in these modes). In `droop` it shares the island
+with other droop units, for example gensets or a second grid-forming unit, by the law
+
+    D_ac = p0 + k delta,   delta = (f_ref - f) / f_ref
+
+D4.2 specifies the P-omega droop omega* = omega_0 + k_omega (p* - p). With omega_0 = 1 pu this
+gives p0 = p* S_ac and k = S_ac / k_omega (W per pu); the scenario gives `droop: {k_w, p0_w}`.
+The window of D at `dc` (static, ramp, AC current, overload and Q3 limits, as in GFL) is mapped
+through the loss model to `ac`. Delivering power into the AC bus is reverse flow (Q3) and needs
+`p_min_pu < 0`. Reactive power at `ac` is the AFE's share of the island's Q (bookkeeping at L1);
+the AC current limit uses the Q of the previous step, and `q_cmd_pu` reports it.
+
+Not modelled at L1: voltage synthesis, the virtual impedance (r_v, x_v), the voltage loop and the
+internal oscillator (L2, v1.1), consistent with D4.2 Sec. 3.1 (functional level) and deviation
+No. 3. Generic example: `tests/integration/test_gfm_chain.py` (AFE in `Vf` forms MVAC, the DAB
+holds MVDC, the BESS converter holds LVDC; AFE in `droop` with a genset).
 
 ## Equations, D = -P_dc / S_dc
 

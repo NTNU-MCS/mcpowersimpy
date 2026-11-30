@@ -20,16 +20,24 @@ increasing for every physical loss model (dP_loss/dP < 1).
 Further helpers: ``first_order_lag`` (exact discretisation of a closed-loop first-order lag,
 deviation No. 2), ``OverloadBudget`` (time-limited overload), window mapping between the ports of
 a two-port (``EtaTwoPortBase.map_window``).
+
+Regulated port other than the output port (WP4; for example a DAB holding MVDC, or an AFE
+forming its AC bus): the two-port units state their active-power window at ``out_port``. When a
+balancing unit regulates the other port, ``limited_capability`` maps that window through the
+loss model to the regulated port, so the balance solver limits the delivery there.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, ClassVar
 
 from mcpowersimpy.core.contract import (
+    BALANCING_MODES,
+    PortCapability,
     PortFlow,
     PortKind,
     StepContext,
@@ -391,6 +399,24 @@ class EtaTwoPortBase(PlantUnit):
         """Map an active-power window at ``port`` to the other port (the map is decreasing)."""
         f = [self.p_other(ctx, port, x) if math.isfinite(x) else -x for x in (hi, lo)]
         return f[0], f[1]
+
+    def limited_capability(self, ctx: StepContext) -> dict[str, PortCapability]:
+        """Capability with commanded limits; a balancing unit that regulates the port opposite
+        to ``out_port`` gets the ``out_port`` window mapped to its regulated port (where that
+        port has no window of its own)."""
+        caps = super().limited_capability(ctx)
+        if self.mode not in BALANCING_MODES:
+            return caps
+        reg = self.regulated_port()
+        win = self.out_port
+        if reg == win:
+            return caps
+        c_reg = caps[reg]
+        if math.isfinite(c_reg.p_min_w) or math.isfinite(c_reg.p_max_w):
+            return caps
+        lo, hi = self.map_window(ctx, win, caps[win].p_min_w, caps[win].p_max_w)
+        caps[reg] = dataclasses.replace(c_reg, p_min_w=lo, p_max_w=hi)
+        return caps
 
     def eta_dir(self, ctx: StepContext, p_out_mag_w: float, forward: bool = True) -> float:
         """Effective efficiency output / input when the output power is ``p_out_mag_w``.

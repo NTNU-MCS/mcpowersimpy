@@ -190,10 +190,13 @@ class Network:
         self.ties[name] = Tie(t.name, t.bus_a, t.bus_b, bool(closed))
 
     def state_key(self) -> tuple:
-        """Tie states, modes and roles: the topology is a pure function of this key."""
+        """Tie states, modes, roles and regulated-port choices: the topology is a pure
+        function of this key."""
         return (
             tuple(sorted(t.name for t in self.ties.values() if t.closed)),
-            tuple((u.name, u.mode.value, role(u)) for u in self.units.values()),
+            tuple(
+                (u.name, u.mode.value, role(u), u.port_override or "") for u in self.units.values()
+            ),
         )
 
     def topology(self) -> Topology:

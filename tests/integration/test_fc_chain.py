@@ -287,3 +287,94 @@ def test_no_power_flows_into_the_stack(tmp_path: Path) -> None:
         assert r["unit.stack.dc.P_W"] <= tol_w  # nothing into the stack
         assert r["unit.conv.P_clipped_W"] == pytest.approx(10.0e3 - p_out, abs=tol_w)
         assert r["unit.conv.flag_limiting"] == 1.0
+
+
+# -- WP4: interlock on trip, start-up from OFF ----------------------------------------------------
+
+TRIP_SCENARIO = (
+    Path(__file__).resolve().parents[2] / "scenarios/generic/subsystems/fc_bess_lvdc_trip.yaml"
+)
+
+
+def trip_doc() -> dict[str, Any]:
+    import yaml
+
+    return yaml.safe_load(TRIP_SCENARIO.read_text(encoding="utf-8"))
+
+
+def run_rows(doc: dict[str, Any], base_dir: Path) -> tuple[Any, list[dict[str, float]]]:
+    out = Engine(validate_scenario(doc, base_dir=base_dir)).run()
+    return out, list(out.timeseries)
+
+
+def test_fc_trip_stops_the_converter_with_one_event() -> None:
+    """WP3 used two events at 120 s (stack TRIP, converter STOP). With the bus-loss interlock the
+    stack TRIP alone stops the converter in the same step; every channel equals the two-event
+    run exactly."""
+    base = TRIP_SCENARIO.parent
+    two = trip_doc()
+    one = trip_doc()
+    one["timeline"] = [ev for ev in one["timeline"] if ev.get("unit") != "fc_conv"]
+    out2, rows2 = run_rows(two, base)
+    out1, rows1 = run_rows(one, base)
+    for r1, r2 in zip(rows1, rows2, strict=True):
+        for key, v in r2.items():
+            assert r1[key] == pytest.approx(v, rel=1e-12, abs=1e-12), key
+    stop = [e for e in out1.summary["events"] if e.get("source") == "interlock:bus_loss"]
+    assert [(e["t_s"], e["unit"], e["command"], e["accepted"]) for e in stop] == [
+        (120.0, "fc_conv", "STOP", True)
+    ]
+    assert out1.summary["kpis"]["pms"]["bus_loss_commands"] == 1
+
+
+def test_fc_chain_starts_from_off_with_the_minimum_ramping_in() -> None:
+    """Stack START at 0 s (synthetic warm-up 10 s), RUN at 10 s (Vdc, no load); converter START at
+    10 s (2 s), RUN at 12 s with reference 0. The converter minimum draw (10 kW at the stack) ramps
+    in at the converter ramp of 0.08 pu/s x 100 kVA = 8 kW/s at LVDC:
+      12 s: 8 kW at LVDC, stack side 8000 + a0 + a1 8000 + a2 8000^2 = 8115.93 W (not yet armed);
+      13 s: least delivery that meets the minimum, stack side 10 kW (armed);
+    at 40 s the 60 kW request ramps in. No unserved or curtailed power at any step."""
+    doc = trip_doc()
+    for u in doc["units"]:
+        if u["name"] == "stack":
+            u["lifecycle"] = {"initial": "OFF", "precharge_s": 10.0}
+        if u["name"] == "fc_conv":
+            u["lifecycle"] = {"initial": "OFF", "precharge_s": 2.0}
+            u["reference"] = {"p_w": 0.0}
+    doc["runtime"]["steps"] = 60
+    doc["timeline"] = [
+        {"at_s": 0.0, "action": "lifecycle", "unit": "stack", "command": "START"},
+        {"at_s": 10.0, "action": "lifecycle", "unit": "stack", "command": "RUN"},
+        {"at_s": 10.0, "action": "lifecycle", "unit": "fc_conv", "command": "START"},
+        {"at_s": 12.0, "action": "lifecycle", "unit": "fc_conv", "command": "RUN"},
+        {"at_s": 40.0, "action": "reference", "unit": "fc_conv", "p_w": -60000.0},
+    ]
+    out, rows = run_rows(doc, TRIP_SCENARIO.parent)
+    kpis = out.summary["kpis"]
+    assert kpis["total_unserved_energy_kwh"] == 0.0
+    assert kpis["total_curtailed_energy_kwh"] < 1e-9
+    assert kpis["pms"]["rejected_commands"] == 0
+    conv_in = [r["unit.fc_conv.dc_in.P_W"] for r in rows]
+    conv_out = [r["unit.fc_conv.dc_out.P_W"] for r in rows]
+    assert conv_in[:12] == pytest.approx([0.0] * 12, abs=1e-9)
+    loss_8k = 42.8558 + 0.00242875 * 8000.0 + 8.38259e-7 * 8000.0**2
+    assert conv_out[12] == pytest.approx(-8000.0, abs=1e-6)
+    assert conv_in[12] == pytest.approx(8000.0 + loss_8k, rel=1e-9)
+    assert conv_in[13] == pytest.approx(10000.0, rel=1e-9)
+    assert conv_in[14:40] == pytest.approx([10000.0] * 26, rel=1e-9)
+    assert rows[13]["unit.fc_conv.flag_p_min_limit"] == 1.0
+    # The stack follows its converter (Vdc) from its first RUN step.
+    stack_out = [r["unit.stack.dc.P_W"] for r in rows]
+    assert [a + b for a, b in zip(stack_out, conv_in, strict=True)] == pytest.approx(
+        [0.0] * 60, abs=1e-6
+    )
+    assert conv_out[59] == pytest.approx(-60000.0, rel=1e-9)
+
+
+def test_converter_ramp_above_the_stack_ramp_is_reported() -> None:
+    doc = trip_doc()
+    for u in doc["units"]:
+        if u["name"] == "fc_conv":
+            u["params"]["ramp_p_pu_per_s"] = 0.2  # 20 kW/s at LVDC > 10 kW/s stack ramp
+    with pytest.warns(UserWarning, match="exceeds the power ramp"):
+        Engine(validate_scenario(doc, base_dir=TRIP_SCENARIO.parent))

@@ -25,7 +25,13 @@ The current reference of mode `I` starts at `i_set_a` and is changed by the time
 In option A (FC on its own stack bus behind `FcLvdcConv`), the FC is in `Vdc` and the EMS request
 goes to the converter (CP or CC), which carries the stack minimum (`p_in_min_w`) and no reverse
 window (`p_min_pu: 0`; the stack cannot absorb power, `absorbs_power = False`; the transfer clip of
-the network balance also keeps a reverse request out of the stack). PR and CR apply to
+the network balance also keeps a reverse request out of the stack).
+
+Minimum load after a start (WP4): the floors `p_min_pu` and `i_min_a` apply once the stack has
+reached its minimum load in RUN. After a start through the lifecycle the stack ramps up to the
+minimum within its ramp window; a fuel cell configured to start in RUN starts with the floors
+active (WP3 behaviour). In option A the converter minimum ramps in at the converter ramp
+(`fc_lvdc_conv.md`), and the stack in `Vdc` follows it. PR and CR apply to
 an FC on a bus balanced by another unit, and to `FuelCellSystem` (option B). Deviation No. 14,
 `fc_lvdc_conv.md`.
 

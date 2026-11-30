@@ -74,7 +74,14 @@ def test_timeline_current_reference_steps_the_converter_current() -> None:
     for r in rows:
         assert_balanced(r)
     assert eng.event_log == [
-        {"t_s": 2.0, "action": "current_reference", "unit": "conv", "i_a": 200.0}
+        {
+            "t_s": 2.0,
+            "action": "current_reference",
+            "source": "timeline",
+            "unit": "conv",
+            "i_a": 200.0,
+            "accepted": True,
+        }
     ]
 
 

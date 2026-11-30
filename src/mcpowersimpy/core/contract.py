@@ -39,6 +39,10 @@ Commanded limits. A supervisor may restrict the active-power range of a port for
 step (``Unit.set_limit``); the solver uses ``Unit.limited_capability``, the intersection of the
 physical capability with the commanded window. Unit parameters are never changed by commands.
 
+Derating (WP4; Reddy et al. 2023, derating factor q in [0, 1]). ``Unit.set_derate(q)`` limits the
+output port to q times its static window (the capability without ramp limits), until changed;
+q = 0 is equivalent to disconnection, q = 1 restores normal operation.
+
 Lower-case quantities are per unit on the bus base (S_base, V_base, f_base); upper-case are SI.
 """
 
@@ -308,6 +312,14 @@ class Unit(ABC):
       droop power at the reference (delta = 0) while the isochronous units share the residual.
     - passive: two-port whose flows follow from the node balances.
 
+    Regulated port (WP4). By default the class ``balancing_port`` (or the only port); a type may
+    regulate another port in some modes (``mode_ports``, for example a grid-forming AFE in
+    ``Vf`` on its AC port) and may let the scenario choose among ``balancing_ports`` per
+    instance (``regulated_port`` argument, ``set_mode(mode, port)``; for example a DAB holding
+    the MVDC bus). ``output_port()`` stays the class default; supervisors use it as the output.
+    The kind of the regulated port must match the mode: ``Vdc`` on a DC port, ``Vf`` on an AC
+    port.
+
     ``shed_priority`` and ``curtail_priority`` (0 = never; higher values first) select followers
     that are shed in a deficit or curtailed in a surplus when a balancing set saturates.
     """
@@ -318,6 +330,10 @@ class Unit(ABC):
     default_mode: ClassVar[Mode]
     # Port whose bus the unit regulates in a balancing mode (None: the only port).
     balancing_port: ClassVar[str | None] = None
+    # Regulated port per balancing mode where it differs from ``balancing_port``.
+    mode_ports: ClassVar[Mapping[Mode, str]] = {}
+    # Ports a scenario may select as the regulated port per instance (None: no choice).
+    balancing_ports: ClassVar[tuple[str, ...] | None] = None
     # Port at which a follower's reference applies (None: the regulated port).
     reference_port: ClassVar[str | None] = None
     # Metrics recorded in the ``kpi`` log profile besides the port powers and the loss.
@@ -346,6 +362,7 @@ class Unit(ABC):
         f_ref_pu: float = 1.0,
         reference: PortFlow | None = None,
         port_kinds: Mapping[str, PortKind | str] | None = None,
+        regulated_port: str | None = None,
     ) -> None:
         declared = [p.name for p in self.ports]
         if len(set(declared)) != len(declared):
@@ -378,6 +395,8 @@ class Unit(ABC):
         self.limiting = False
         # Commanded active-power windows per port (W), see ``set_limit``.
         self.limits: dict[str, tuple[float, float]] = {}
+        # Derating factor of the output window (persistent, ``set_derate``).
+        self.derate = 1.0
         self.shed_priority = _non_negative_int("shed_priority", shed_priority)
         self.curtail_priority = _non_negative_int("curtail_priority", curtail_priority)
         self.balance_priority = (
@@ -396,7 +415,9 @@ class Unit(ABC):
             self.set_reference(reference.p_w, reference.q_var)
         # Current reference of mode I (A); types with mode I set it from their ``i_set_a``.
         self._current_ref = 0.0
-        self.set_mode(self.default_mode if mode is None else mode)
+        # Instance choice of the regulated port (None: the type default for the mode).
+        self.port_override: str | None = None
+        self.set_mode(self.default_mode if mode is None else mode, regulated_port)
 
     # -- contract -------------------------------------------------------------------------
 
@@ -431,11 +452,24 @@ class Unit(ABC):
     def clear_limits(self) -> None:
         self.limits.clear()
 
+    def set_derate(self, factor: float) -> None:
+        """Derate the output window to ``factor`` (0 to 1) of its static window."""
+        if not (0.0 <= factor <= 1.0):
+            raise ValueError(f"unit '{self.name}': derating factor must be in [0, 1], got {factor}")
+        self.derate = float(factor)
+
     def limited_capability(self, ctx: StepContext) -> dict[str, PortCapability]:
-        """Physical capability restricted by the commanded windows (used by the solver)."""
+        """Physical capability restricted by the commanded windows and the derating factor
+        (used by the solver)."""
         caps = self.capability(ctx)
         for port, (lo, hi) in self.limits.items():
             caps[port] = caps[port].restrict(lo, hi)
+        if self.derate < 1.0:
+            out = self.output_port()
+            static = self.capability(dataclasses.replace(ctx, ramp_free=True))[out]
+            lo = self.derate * static.p_min_w if math.isfinite(static.p_min_w) else -math.inf
+            hi = self.derate * static.p_max_w if math.isfinite(static.p_max_w) else math.inf
+            caps[out] = caps[out].restrict(min(lo, 0.0), max(hi, 0.0))
         return caps
 
     def port_spec(self, port: str) -> PortSpec:
@@ -444,13 +478,36 @@ class Unit(ABC):
                 return spec
         raise KeyError(f"unit '{self.name}' has no port '{port}'")
 
-    def set_mode(self, mode: Mode | str) -> None:
-        """Set the control mode; unsupported modes raise ``ValueError`` (configuration error)."""
+    def set_mode(self, mode: Mode | str, port: str | None = None) -> None:
+        """Set the control mode and, optionally, the regulated port (``balancing_ports``).
+
+        Unsupported modes or ports raise ``ValueError`` (configuration error). Without ``port``
+        an earlier port choice is kept.
+        """
         m = Mode(mode)
         if m not in self.modes:
             supported = sorted(x.value for x in self.modes)
             raise ValueError(f"unit '{self.name}' does not support mode '{m.value}' {supported}")
+        override = self.port_override
+        if port is not None:
+            allowed = self.balancing_ports or ()
+            if port not in allowed:
+                raise ValueError(
+                    f"unit '{self.name}': port '{port}' cannot be selected as the regulated port "
+                    f"(selectable: {list(allowed)})"
+                )
+            override = port
+        if m in BALANCING_MODES:
+            reg = override or self._default_regulated_port(m)
+            kind = self.port_spec(reg).kind
+            if (m is Mode.VDC and kind is not PortKind.DC) or (
+                m is Mode.VF and kind is not PortKind.AC
+            ):
+                raise ValueError(
+                    f"unit '{self.name}': mode '{m.value}' cannot regulate {kind.value} port '{reg}'"
+                )
         self.mode = m
+        self.port_override = override
 
     @property
     def is_running(self) -> bool:
@@ -461,13 +518,24 @@ class Unit(ABC):
         """True if the unit is in a balancing mode and in lifecycle state RUN."""
         return self.mode in BALANCING_MODES and self.is_running
 
-    def regulated_port(self) -> str:
-        """Port whose bus the unit regulates in a balancing mode."""
+    def output_port(self) -> str:
+        """Class default regulated port (``balancing_port`` or the only port): the output port
+        seen by supervisors, independent of the mode and of an instance port choice."""
         if self.balancing_port is not None:
             return self.balancing_port
         if len(self.ports) == 1:
             return self.ports[0].name
         raise ValueError(f"{type(self).__name__} must declare balancing_port")
+
+    def _default_regulated_port(self, mode: Mode) -> str:
+        return self.mode_ports.get(mode) or self.output_port()
+
+    def regulated_port(self) -> str:
+        """Port whose bus the unit regulates in a balancing mode (instance choice, else the
+        type's port for the present mode, else ``balancing_port``)."""
+        if self.port_override is not None:
+            return self.port_override
+        return self._default_regulated_port(self.mode)
 
     def internal_power_w(
         self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None

@@ -26,6 +26,23 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- PMS plant operations and interlocks (WP4, `docs/modules/pms_fsm.md`): every timeline (and PMS)
+  command passes `control.pms.plant_ops` with start permissives (guards `state`, `tie`, `bus`,
+  `signal`), a tie close check (setpoint synchronism `sync_dv_pu`, `sync_df_pu` when both sides
+  are energised; rejection when the merged island has no valid balancing set), rule interlocks
+  with a delay (trip cascades, protection such as reverse power) and the bus-loss interlock (the
+  running units of an energised island that lost its last balancing unit are stopped; `trip` or
+  `off` selectable). Scenario block `pms` (`permissives`, `interlocks`, `bus_loss`); run KPIs
+  `kpis.pms`. A fuel-cell trip now stops its converter with one event.
+- AFE grid-forming (WP4; D4.2 Sec. 4.2.1, deviation No. 15): `AFEMvacMvdcConverter` modes `Vf`
+  and `droop` regulate its AC port (DC-side limits mapped to the AC port). Regulated-port choice
+  per instance (`Unit.balancing_ports`, unit field `regulated_port`, `port` of a `mode` event):
+  `DABMvdcLvdcConverter` with `regulated_port: mv` holds the MVDC bus. `Unit.mode_ports`,
+  `Unit.output_port()`; the port choice is part of the topology key.
+- Derated operation (WP4; Reddy et al. 2023): timeline and PMS action `derate {unit, factor}`,
+  `Unit.set_derate`.
+- Supervisor tap command (WP4, moved from WP2): `SupervisorView.set_tap`, `Commands.tap`; the
+  configured tap is restored before the next supervisor run.
 - Network solver: transfer clip (WP4). A follower (`P`, `I`) with ports on two or more islands
   whose reference draws from an island that cannot deliver, or feeds an island that cannot
   absorb, is reduced after routing and before priority shedding; the balancing set of its other
@@ -221,6 +238,15 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Event log (WP4): every timeline entry has `source` and `accepted` (and `reason` when
+  rejected); before, only lifecycle entries had `accepted`.
+- `FuelCell` and `FcLvdcConv` minimum load after a start (WP4): the floors (`p_min_pu`,
+  `i_min_a`, `p_in_min_w`) apply once reached in RUN; after a start through the lifecycle the
+  minimum ramps in within the ramps. Units configured to start in RUN start with the floors
+  active, so existing scenarios are unchanged. New `FcLvdcConv` build warning when its power ramp
+  exceeds the power ramp of the fuel cell on its stack bus.
+- Supervisors use `Unit.output_port()` (class default) as the output port; unchanged for all
+  existing types and modes.
 - Network solver (WP4): an island without a balancing unit takes the exact sum of its port powers
   as slack (zero for a dead island) instead of the Newton variable. The KPI
   `unserved_duration_s` counts a step only when an island's unserved power exceeds

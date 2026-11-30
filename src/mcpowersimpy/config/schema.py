@@ -106,10 +106,16 @@ class BusSpec(Strict):
 
 
 class TieSpec(Strict):
+    """Bus tie. Closing it while both sides are energised needs their setpoints in synchronism
+    (|v_a - v_b| <= sync_dv_pu, |f_a - f_b| <= sync_df_pu; PowerSysSim Sec. 2.3.3, InSynch).
+    The defaults are illustrative, not from a standard."""
+
     name: Name
     bus_a: Name
     bus_b: Name
     closed: bool = True
+    sync_dv_pu: float = Field(0.1, ge=0.0)
+    sync_df_pu: float = Field(0.004, ge=0.0)
 
 
 class DroopSpec(Strict):
@@ -140,6 +146,9 @@ class UnitSpec(Strict):
     bus: Name | None = None
     ports: dict[str, Name] | None = None
     mode: str | None = None
+    # Regulated port in a balancing mode, among the type's ``balancing_ports`` (WP4; for
+    # example ``mv`` for a DAB that holds the MVDC bus). None: the type default.
+    regulated_port: Name | None = None
     lifecycle: LifecycleSpec = Field(default_factory=LifecycleSpec)
     balance_priority: NonNegInt | None = None
     droop: DroopSpec | None = None
@@ -184,6 +193,10 @@ class UnitSpec(Strict):
                 f"{supported}"
             )
         self.mode = mode.value
+        if self.regulated_port is not None:
+            msg = _port_choice_error(ut.cls, self.regulated_port, mode)
+            if msg:
+                raise ValueError(f"unit '{self.name}': {msg}")
         if self.droop is not None and mode is not Mode.DROOP:
             raise ValueError(f"unit '{self.name}': a droop law is given only in mode droop")
         if mode is Mode.DROOP and self.droop is None and not ut.cls.derives_droop:
@@ -201,46 +214,64 @@ class UnitSpec(Strict):
         return self
 
 
-class _Event(Strict):
-    at_s: float = Field(ge=0.0)
+def _port_choice_error(cls: Any, port: str, mode: Mode) -> str:
+    """Error message if ``port`` cannot be the regulated port of type ``cls`` in ``mode``."""
+    allowed = cls.balancing_ports or ()
+    if port not in allowed:
+        return f"regulated_port '{port}' is not selectable for {cls.__name__} {list(allowed)}"
+    kind = next(p.kind for p in cls.ports if p.name == port)
+    if (mode is Mode.VDC and kind is not PortKind.DC) or (
+        mode is Mode.VF and kind is not PortKind.AC
+    ):
+        return f"mode '{mode.value}' cannot regulate {kind.value} port '{port}'"
+    return ""
 
 
-class ModeEvent(_Event):
+# -- actions and timeline events ---------------------------------------------------------------
+# An action is a plant command without a time; a timeline event is an action with ``at_s``.
+# Actions are shared by the timeline, the PMS interlock rules and (WP4) the PMS sequences.
+
+
+class ModeAction(Strict):
+    """Mode change; ``port`` selects the regulated port among the type's ``balancing_ports``
+    (kept from earlier when omitted)."""
+
     action: Literal["mode"]
     unit: Name
     mode: str
+    port: Name | None = None
 
 
-class ReferenceEvent(_Event):
+class ReferenceAction(Strict):
     action: Literal["reference"]
     unit: Name
     p_w: float
     q_var: float = 0.0
 
 
-class CurrentReferenceEvent(_Event):
+class CurrentReferenceAction(Strict):
     """Current reference of mode ``I`` (A), with the quantity and sign of the type's
-    ``i_set_a``; the mode is not changed (use a ``mode`` event)."""
+    ``i_set_a``; the mode is not changed (use a ``mode`` action)."""
 
     action: Literal["current_reference"]
     unit: Name
     i_a: float
 
 
-class LifecycleEvent(_Event):
+class LifecycleAction(Strict):
     action: Literal["lifecycle"]
     unit: Name
     command: LifecycleCommand
     code: str = ""
 
 
-class TieEvent(_Event):
+class TieAction(Strict):
     action: Literal["tie"]
     tie: Name
     closed: bool
 
 
-class TapEvent(_Event):
+class TapAction(Strict):
     """Tap-changer command (units with ``set_tap``, for example ``AcTransformer``)."""
 
     action: Literal["tap"]
@@ -248,10 +279,163 @@ class TapEvent(_Event):
     tap_index: float
 
 
-TimelineEvent = Annotated[
-    ModeEvent | ReferenceEvent | CurrentReferenceEvent | LifecycleEvent | TieEvent | TapEvent,
+class DerateAction(Strict):
+    """Derated operation (Reddy et al. 2023, derating factor q in [0, 1]): the output window of
+    the unit is limited to ``factor`` times its static window (persistent; 1 restores)."""
+
+    action: Literal["derate"]
+    unit: Name
+    factor: float = Field(ge=0.0, le=1.0)
+
+
+PlantAction = Annotated[
+    ModeAction
+    | ReferenceAction
+    | CurrentReferenceAction
+    | LifecycleAction
+    | TieAction
+    | TapAction
+    | DerateAction,
     Field(discriminator="action"),
 ]
+
+
+class _Event(Strict):
+    at_s: float = Field(ge=0.0)
+
+
+class ModeEvent(ModeAction, _Event):
+    pass
+
+
+class ReferenceEvent(ReferenceAction, _Event):
+    pass
+
+
+class CurrentReferenceEvent(CurrentReferenceAction, _Event):
+    pass
+
+
+class LifecycleEvent(LifecycleAction, _Event):
+    pass
+
+
+class TieEvent(TieAction, _Event):
+    pass
+
+
+class TapEvent(TapAction, _Event):
+    pass
+
+
+class DerateEvent(DerateAction, _Event):
+    pass
+
+
+TimelineEvent = Annotated[
+    ModeEvent
+    | ReferenceEvent
+    | CurrentReferenceEvent
+    | LifecycleEvent
+    | TieEvent
+    | TapEvent
+    | DerateEvent,
+    Field(discriminator="action"),
+]
+
+
+# -- PMS: guards, permissives, interlocks (WP4) --------------------------------------------------
+
+
+class StateCond(Strict):
+    """Lifecycle state of a unit (or of all ``units``) is one of ``in``."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, populate_by_name=True)
+    unit: Name | None = None
+    units: list[Name] | None = None
+    in_: list[LifecycleState] = Field(alias="in", min_length=1)
+
+    @model_validator(mode="after")
+    def _one(self) -> StateCond:
+        if (self.unit is None) == (self.units is None):
+            raise ValueError("state guard: give exactly one of 'unit' or 'units'")
+        return self
+
+    @property
+    def names(self) -> list[str]:
+        return [self.unit] if self.unit is not None else list(self.units or [])
+
+
+class TieCond(Strict):
+    name: Name
+    closed: bool
+
+
+class BusCond(Strict):
+    """Bus energised by a running balancing unit (L1) and, optionally, its voltage and
+    frequency setpoints within ``tol_pu`` of ``v_pu`` and ``f_pu``."""
+
+    name: Name
+    energised: bool = True
+    v_pu: float | None = Field(None, gt=0.0)
+    f_pu: float | None = Field(None, gt=0.0)
+    tol_pu: float = Field(0.05, ge=0.0)
+
+
+class SignalCond(Strict):
+    """A declared channel of the last committed step within [min, max]."""
+
+    channel: Name
+    min: float | None = None
+    max: float | None = None
+
+    @model_validator(mode="after")
+    def _bound(self) -> SignalCond:
+        if self.min is None and self.max is None:
+            raise ValueError(f"signal guard '{self.channel}': give 'min' or 'max'")
+        if self.min is not None and self.max is not None and self.min > self.max:
+            raise ValueError(f"signal guard '{self.channel}': min exceeds max")
+        return self
+
+
+class GuardSpec(Strict):
+    """One guard; exactly one condition is given."""
+
+    state: StateCond | None = None
+    tie: TieCond | None = None
+    bus: BusCond | None = None
+    signal: SignalCond | None = None
+
+    @model_validator(mode="after")
+    def _one(self) -> GuardSpec:
+        given = [k for k in ("state", "tie", "bus", "signal") if getattr(self, k) is not None]
+        if len(given) != 1:
+            raise ValueError(f"a guard has exactly one of state, tie, bus, signal (got {given})")
+        return self
+
+
+class InterlockSpec(Strict):
+    """Interlock rule: when all guards of ``when`` have held for ``delay_s``, apply ``do`` once;
+    the rule re-arms when a guard no longer holds."""
+
+    name: Name
+    when: list[GuardSpec] = Field(min_length=1)
+    delay_s: float = Field(0.0, ge=0.0)
+    do: list[PlantAction] = Field(min_length=1)
+
+
+class PmsSpec(Strict):
+    """Power management layer (WP4).
+
+    ``permissives``: guards that must hold before a START or RUN command to a unit is accepted.
+    ``interlocks``: rules checked every plant step. ``bus_loss``: reaction when an energised
+    island loses its last balancing unit (``stop`` its running units, ``trip`` them, or ``off``,
+    which leaves the topology error).
+    """
+
+    permissives: dict[Name, list[GuardSpec]] = Field(default_factory=dict)
+    interlocks: list[InterlockSpec] = Field(default_factory=list)
+    bus_loss: Literal["stop", "trip", "off"] = "stop"
 
 
 class SupervisorSpec(Strict):
@@ -279,6 +463,7 @@ class Scenario(Strict):
     units: list[UnitSpec] = Field(default_factory=list)
     supervisor: SupervisorSpec | None = None
     timeline: list[TimelineEvent] = Field(default_factory=list)
+    pms: PmsSpec | None = None
     logging: LoggingSpec = Field(default_factory=LoggingSpec)
 
     @model_validator(mode="before")
@@ -340,32 +525,64 @@ class Scenario(Strict):
             elif buses[t.bus_a].kind is not buses[t.bus_b].kind:
                 errors.append(f"tie '{t.name}' joins buses of different kind")
 
-        for k, ev in enumerate(self.timeline):
-            where = f"timeline[{k}] ({ev.action} at {ev.at_s} s)"
-            if ev.at_s > self.runtime.duration_s:
-                errors.append(f"{where}: after the end of the run ({self.runtime.duration_s} s)")
-            if isinstance(ev, TieEvent):
-                if ev.tie not in ties:
-                    errors.append(f"{where}: unknown tie '{ev.tie}'")
-                continue
+        def action_errors(ev: Any, where: str) -> list[str]:
+            if isinstance(ev, TieAction):
+                return [] if ev.tie in ties else [f"{where}: unknown tie '{ev.tie}'"]
             if ev.unit not in units:
-                errors.append(f"{where}: unknown unit '{ev.unit}'")
-                continue
+                return [f"{where}: unknown unit '{ev.unit}'"]
             ut = reg.get(units[ev.unit].type)
-            if isinstance(ev, ModeEvent):
+            if isinstance(ev, ModeAction):
                 try:
                     ok = Mode(ev.mode) in ut.modes
                 except ValueError:
                     ok = False
                 if not ok:
-                    errors.append(f"{where}: unit '{ev.unit}' does not support mode '{ev.mode}'")
-            elif isinstance(ev, ReferenceEvent) and ev.q_var != 0.0:
+                    return [f"{where}: unit '{ev.unit}' does not support mode '{ev.mode}'"]
+                if ev.port is not None:
+                    msg = _port_choice_error(ut.cls, ev.port, Mode(ev.mode))
+                    if msg:
+                        return [f"{where}: unit '{ev.unit}': {msg}"]
+            elif isinstance(ev, ReferenceAction) and ev.q_var != 0.0:
                 if ref_port_kind(units[ev.unit]) is not PortKind.AC:
-                    errors.append(f"{where}: reactive reference needs an AC port")
-            elif isinstance(ev, CurrentReferenceEvent) and Mode.I not in ut.modes:
-                errors.append(f"{where}: unit '{ev.unit}' has no mode I for a current reference")
-            elif isinstance(ev, TapEvent) and not callable(getattr(ut.cls, "set_tap", None)):
-                errors.append(f"{where}: unit '{ev.unit}' has no tap changer")
+                    return [f"{where}: reactive reference needs an AC port"]
+            elif isinstance(ev, CurrentReferenceAction) and Mode.I not in ut.modes:
+                return [f"{where}: unit '{ev.unit}' has no mode I for a current reference"]
+            elif isinstance(ev, TapAction) and not callable(getattr(ut.cls, "set_tap", None)):
+                return [f"{where}: unit '{ev.unit}' has no tap changer"]
+            return []
+
+        def guard_errors(g: GuardSpec, where: str) -> list[str]:
+            out: list[str] = []
+            if g.state is not None:
+                out += [f"{where}: unknown unit '{n}'" for n in g.state.names if n not in units]
+            elif g.tie is not None and g.tie.name not in ties:
+                out.append(f"{where}: unknown tie '{g.tie.name}'")
+            elif g.bus is not None and g.bus.name not in buses:
+                out.append(f"{where}: unknown bus '{g.bus.name}'")
+            return out  # signal channels are checked against the declared channels at build
+
+        for k, ev in enumerate(self.timeline):
+            where = f"timeline[{k}] ({ev.action} at {ev.at_s} s)"
+            if ev.at_s > self.runtime.duration_s:
+                errors.append(f"{where}: after the end of the run ({self.runtime.duration_s} s)")
+            errors += action_errors(ev, where)
+
+        if self.pms is not None:
+            for name, guards in self.pms.permissives.items():
+                if name not in units:
+                    errors.append(f"pms.permissives: unknown unit '{name}'")
+                for g in guards:
+                    errors += guard_errors(g, f"pms.permissives.{name}")
+            seen_rules: set[str] = set()
+            for rule in self.pms.interlocks:
+                where = f"pms.interlocks '{rule.name}'"
+                if rule.name in seen_rules:
+                    errors.append(f"{where}: duplicate name")
+                seen_rules.add(rule.name)
+                for g in rule.when:
+                    errors += guard_errors(g, where)
+                for a in rule.do:
+                    errors += action_errors(a, where)
 
         if self.supervisor is not None:
             from mcpowersimpy.control.supervisor_factory import SUPERVISORS

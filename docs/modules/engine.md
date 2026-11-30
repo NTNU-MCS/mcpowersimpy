@@ -28,17 +28,21 @@ are planned for WP4.
 
 1. **Configured state.** Modes and power and current references changed by supervisor commands
    are restored and commanded limits are cleared. Commands never change unit parameters.
-2. **Timeline.** Due events change the configured state: `mode`, `reference`,
-   `current_reference`, `lifecycle` (lifecycle command; a rejected command is logged with
-   `accepted: false`), `tie`, `tap`.
-3. **Supervisor** (if due). It reads the plant through a `SupervisorView` and issues commands
+2. **Timeline.** Due events change the configured state through the PMS plant operations
+   (`control.pms.plant_ops`, WP4): `mode` (with an optional regulated `port`), `reference`,
+   `current_reference`, `lifecycle` (with start permissives), `tie` (with the synchronism and
+   topology check of a close), `tap`, `derate`. Every event-log entry has `source` and
+   `accepted`; a rejected command has a `reason` and does not stop the run.
+3. **Interlocks** (every step, `control.pms.interlocks`): rule interlocks and the bus-loss
+   interlock (`pms_fsm.md`). Guards read the present states and the last committed step.
+4. **Supervisor** (if due). It reads the plant through a `SupervisorView` and issues commands
    (`docs/modules/supervisors.md`). The commands of its last run are applied on top of the
    configured state at every step until its next run.
-4. **Topology check.** One balancing set per energised island with a defined sharing rule, no
+5. **Topology check.** One balancing set per energised island with a defined sharing rule, no
    passive mesh. A problem stops the run with `TopologyError` naming the time and the island.
-5. **Balance.** `BalanceSolver.solve`: bus voltages from the balancing setpoints, port flows,
+6. **Balance.** `BalanceSolver.solve`: bus voltages from the balancing setpoints, port flows,
    routing, shedding, unserved and curtailed power.
-6. **Commit.** Each unit advances its states with the solved flows and returns its metrics
+7. **Commit.** Each unit advances its states with the solved flows and returns its metrics
    (`Unit.commit`); then the lifecycle timers advance by dt.
 
 ## Outputs
@@ -55,6 +59,7 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | `nonconverged_steps`, `max_solver_iterations` | solver diagnostics |
 | `loss_problem_steps`, `loss_problems` | steps with unit flow problems (`check_port_flows`), first messages |
 | `bus` | per bus: unserved energy, largest residual |
+| `pms` | `rejected_commands`, `interlocks_fired`, `bus_loss_commands` (WP4) |
 
 `EngineOutputs.timeseries`: an `io.timeseries.TimeSeries` with the channels of the log profile
 (`docs/modules/logging.md`), one row per recorded step; the full channel set is

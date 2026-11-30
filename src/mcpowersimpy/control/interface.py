@@ -11,10 +11,12 @@ reads the plant through a ``SupervisorView`` and acts only through commands:
 - ``follow(unit, p_w)``: ``P``-mode follower with the port-power reference p_w at ``ref_port``;
 - ``set_current(unit, i_a)``: ``I``-mode follower with the current reference i_a (A), with the
   quantity and sign of the type's ``i_set_a`` (for example the control-port current of
-  ``DcDcConverter``, i_lvdc of ``FcLvdcConv``).
+  ``DcDcConverter``, i_lvdc of ``FcLvdcConv``);
+- ``set_tap(unit, tap_index)``: tap position of a unit with a tap changer (``AcTransformer``,
+  WP4), clipped by the unit to its tap range.
 
 Commands hold until the next supervisor run; the engine then restores the configured modes,
-references and limits before the supervisor acts again. Unit parameters are never changed.
+references, taps and limits before the supervisor acts again. Unit parameters are never changed.
 
 Units and buses are addressed by role: ``units`` maps a role (for example ``dab``) to a unit
 name and ``bus_roles`` maps a role (for example ``lvdc``) to a bus name, both from the scenario.
@@ -50,6 +52,7 @@ class Commands:
     references: dict[str, PortFlow] = field(default_factory=dict)
     current_references: dict[str, float] = field(default_factory=dict)
     limits: dict[str, list[tuple[str, float, float]]] = field(default_factory=dict)
+    taps: dict[str, float] = field(default_factory=dict)
 
     def follow(self, unit: Unit, p_w: float, q_var: float = 0.0) -> None:
         if not (math.isfinite(p_w) and math.isfinite(q_var)):
@@ -69,6 +72,14 @@ class Commands:
         self.references.pop(unit.name, None)
         self.current_references[unit.name] = float(i_a)
 
+    def tap(self, unit: Unit, tap_index: float) -> None:
+        """Tap position (units with ``set_tap`` and a ``tap`` state, e.g. ``AcTransformer``)."""
+        if not math.isfinite(tap_index):
+            raise ValueError(f"unit '{unit.name}': non-finite tap command")
+        if not callable(getattr(unit, "set_tap", None)) or not hasattr(unit, "tap"):
+            raise ValueError(f"unit '{unit.name}' has no tap changer")
+        self.taps[unit.name] = float(tap_index)
+
     def limit(
         self, unit: Unit, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf
     ) -> None:
@@ -76,7 +87,7 @@ class Commands:
         self.limits.setdefault(unit.name, []).append((port, float(p_min_w), float(p_max_w)))
 
     def __bool__(self) -> bool:
-        return bool(self.references or self.current_references or self.limits)
+        return bool(self.references or self.current_references or self.limits or self.taps)
 
 
 class SupervisorView:
@@ -125,11 +136,12 @@ class SupervisorView:
 
     @staticmethod
     def output_port(unit: Unit) -> str:
-        return unit.regulated_port()
+        """Class default output port (``Unit.output_port``), independent of the mode."""
+        return unit.output_port()
 
     @staticmethod
     def input_port(unit: Unit) -> str:
-        out = unit.regulated_port()
+        out = unit.output_port()
         others = [p.name for p in unit.ports if p.name != out]
         if len(others) != 1:
             raise ValueError(f"unit '{unit.name}' is not a two-port")
@@ -163,7 +175,7 @@ class SupervisorView:
     def battery_range_w(self, battery: Unit) -> tuple[float, float]:
         rng = getattr(battery, "power_range_w", None)
         if rng is None:
-            cap = battery.capability(self.ctx)[battery.regulated_port()]
+            cap = battery.capability(self.ctx)[battery.output_port()]
             return -cap.p_max_w, -cap.p_min_w
         return rng(self.ctx)
 
@@ -204,6 +216,10 @@ class SupervisorView:
     def set_current(self, unit: Unit, i_a: float) -> None:
         """Mode ``I`` with the current reference i_a (A; quantity and sign of ``i_set_a``)."""
         self.commands.follow_current(unit, i_a)
+
+    def set_tap(self, unit: Unit, tap_index: float) -> None:
+        """Tap position until the next supervisor run (then the configured tap is restored)."""
+        self.commands.tap(unit, tap_index)
 
 
 def merged_config(spec: Any) -> dict[str, Any]:

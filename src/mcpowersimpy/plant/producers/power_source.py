@@ -46,7 +46,7 @@ class PowerSource(PlantUnit):
         super().__init__(*args, **kwargs)
         self.cfg = PowerSourceParams.model_validate(self.params)
 
-    def set_mode(self, mode: Mode | str) -> None:
+    def set_mode(self, mode: Mode | str, port: str | None = None) -> None:
         m = Mode(mode)
         kind = self.port_spec("terminal").kind
         wrong_bus = (m is Mode.VDC and kind is not PortKind.DC) or (
@@ -56,7 +56,7 @@ class PowerSource(PlantUnit):
             raise ValueError(
                 f"unit '{self.name}': mode {m.value} needs a {'DC' if m is Mode.VDC else 'AC'} bus"
             )
-        super().set_mode(m)
+        super().set_mode(m, port)
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:
         p_max = self.cfg.p_max_pu * self.bus_of(ctx, "terminal").base.s_base_va

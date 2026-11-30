@@ -171,6 +171,28 @@ def test_balancing_units_declare_a_dc_or_ac_regulated_port(type_name: str, fc_di
         )
 
 
+@pytest.mark.parametrize("type_name", TYPES)
+def test_every_regulated_port_has_a_finite_window(type_name: str, fc_dir: Path) -> None:
+    """WP4: each balancing mode and each selectable regulated port (``mode_ports``,
+    ``balancing_ports``) gives an ordered window with a finite bound at that port, so the
+    balance solver limits the delivery there."""
+    probe = make(type_name, fc_dir)
+    choices: list[tuple[Mode, str | None]] = []
+    for m in probe.modes & BALANCING_MODES:
+        choices.append((m, None))
+        for port in probe.balancing_ports or ():
+            choices.append((m, port))
+    for m, port in choices:
+        unit = make(type_name, fc_dir)
+        try:
+            unit.set_mode(m, port)
+        except ValueError:  # mode or port not available on this port kind
+            continue
+        cap = unit.limited_capability(ctx())[unit.regulated_port()]
+        assert cap.p_min_w <= cap.p_max_w
+        assert math.isfinite(cap.p_min_w) or math.isfinite(cap.p_max_w), (m, port)
+
+
 def test_bus_following_port_takes_the_bus_kind(fc_dir: Path) -> None:
     b = buses()
     for bus in ("DC1", "AC1"):

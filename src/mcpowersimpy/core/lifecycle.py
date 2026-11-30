@@ -17,8 +17,8 @@ Transitions (command or timer):
 
 Only RUN delivers power. A command that is not allowed in the present state is rejected:
 ``command`` returns False and the rejection is counted, so a run never stops on it.
-Interlocks at transitions (D4.2: EBL closed, DC-link above alpha * v*, SoC windows) are planned
-for WP4.
+Interlocks at transitions (D4.2: EBL closed, DC-link above alpha * v*, SoC windows) are start
+permissives and interlock rules of the PMS (``control.pms``, WP4).
 """
 
 from __future__ import annotations

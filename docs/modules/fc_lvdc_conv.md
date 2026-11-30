@@ -69,8 +69,17 @@ stack; the converter then draws only its own loss from LVDC, and the rest of the
 booked as clipped power (`P_clipped_W`). Option-A scenarios keep `p_min_pu: 0`, which closes the
 reverse window in the converter itself (the WP3 build warning for `p_min_pu < 0` was removed).
 
-Network build warning (`Unit.network_warnings`): `p_in_min_w` below the minimum load of a
-`FuelCell` in `Vdc` on dc_in.
+Start-up (WP4): the minimum draw is armed once the stack-side draw has reached `p_in_min_w`
+in RUN. After a start through the lifecycle (OFF, PRECHARGE, READY, RUN) it ramps in: where the
+minimum and the ramps do not overlap, the ramps take precedence until the minimum is reached;
+after that the minimum takes precedence. A converter configured to start in RUN starts armed
+(WP3 behaviour, unchanged); leaving RUN or mode `standby` disarms it. Example: with
+`ramp_p_pu_per_s` 0.08 on 100 kVA the converter delivers 8 kW in its first RUN step and the least
+delivery that meets 10 kW at the stack in the second (`tests/integration/test_fc_chain.py`).
+
+Network build warnings (`Unit.network_warnings`): `p_in_min_w` below the minimum load of a
+`FuelCell` in `Vdc` on dc_in; converter power ramp at dc_out above the power ramp of that fuel
+cell (the stack-side change is larger by the converter loss; WP3 carry-over).
 
 Flags: `flag_i_limit` (LV or stack current), `flag_v_window_limit`, `flag_p_min_limit` (at or
 below the minimum draw in RUN).

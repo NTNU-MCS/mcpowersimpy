@@ -62,7 +62,9 @@ types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
 
 Bus: `name`, `kind` (`AC` or `DC`), `v_base_v` and `s_base_va` (> 0), `f_base_hz` (required on AC,
 forbidden on DC). `v_base_v` of an AC bus is the line-to-line voltage. Tie: `name`, `bus_a`,
-`bus_b` (existing, distinct, same kind), `closed` (default true).
+`bus_b` (existing, distinct, same kind), `closed` (default true), `sync_dv_pu` (0.1) and
+`sync_df_pu` (0.004): limits of the voltage and frequency setpoint difference for closing the
+tie while both sides are energised (WP4, illustrative defaults; `pms_fsm.md`).
 
 ## Units
 
@@ -71,6 +73,7 @@ forbidden on DC). `v_base_v` of an AC bus is the line-to-line voltage. Tie: `nam
 | `name`, `type` | required | unique name; registered type |
 | `bus` or `ports` | exactly one | `bus` for single-port types; `ports` maps every declared port to a bus of the same kind |
 | `mode` | type default | `P`, `I`, `Vdc`, `Vf`, `droop`, `standby`, `off`, `passive`, as supported by the type |
+| `regulated_port` | type default | port regulated in a balancing mode, among the type's `balancing_ports` (`DABMvdcLvdcConverter`: `lv` or `mv`); `Vdc` needs a DC port, `Vf` an AC port (WP4) |
 | `lifecycle` | `{initial: RUN}` | `initial` (not PRECHARGE or STOPPING), `precharge_s`, `stopping_s` |
 | `balance_priority` | none | integer >= 0; lower balances first in a set of several balancing units |
 | `droop` | none | `{k_w, p0_w}`; only in mode `droop`; required there unless the type derives its law from its parameters (`ACGeneratorSet`) |
@@ -99,12 +102,21 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 
 | `action` | Keys |
 |---|---|
-| `mode` | `unit`, `mode` (supported by the type) |
+| `mode` | `unit`, `mode` (supported by the type), `port` (optional regulated port among the type's `balancing_ports`; kept when omitted) |
 | `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port) |
 | `current_reference` | `unit` (a type with mode `I`), `i_a`: current reference of mode `I` in A, with the quantity and sign of the type's `i_set_a` (`DcDcConverter`: control-port current, positive from the bus into the unit; `FcLvdcConv`: i_lvdc, positive into LVDC). The mode is not changed (use a `mode` event) |
 | `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |
 | `tie` | `tie`, `closed` |
 | `tap` | `unit` (a type with a tap changer, `AcTransformer`), `tap_index` (clipped to the unit's tap range) |
+| `derate` | `unit`, `factor` (0 to 1): derated operation, the output window limited to `factor` times its static window until changed (WP4) |
+
+PMS (`pms`, optional; WP4, `pms_fsm.md`): `permissives` (unit to a list of guards that must hold
+before a START or RUN command), `interlocks` (rules: `name`, `when` guards, `delay_s`, `do`
+actions), `bus_loss` (`stop` default, `trip`, `off`). A guard has exactly one of `state`
+(`unit` or `units`, `in`: lifecycle states), `tie` (`name`, `closed`), `bus` (`name`,
+`energised`, optional `v_pu`, `f_pu`, `tol_pu` 0.05), `signal` (`channel`: a declared channel,
+`min`, `max`). Actions are timeline events without `at_s`. Names are checked at validation;
+signal channels against the declared channels when the engine is built.
 
 Logging: `profile` (`kpi`, `standard`, `full`), `format` (`parquet`, `csv`), `decimation` (>= 1),
 `channels` (additional channel patterns); see `docs/modules/logging.md`.

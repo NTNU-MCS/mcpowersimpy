@@ -9,7 +9,10 @@ Module: `mcpowersimpy.plant.converters.dab_mvdc_lvdc_converter`. Category: conve
 | `mv` | DC | input in forward flow |
 | `lv` | DC | output; reference and regulated port |
 
-Modes: `P` (default), `Vdc` (regulates lv), `standby`. The v0.1 LV voltage PI mode is replaced
+Modes: `P` (default), `Vdc` (regulates lv by default), `standby`. With `regulated_port: mv`
+(unit field, or `port` of a `mode` event; WP4) the DAB in `Vdc` holds the MVDC bus from the LVDC
+side, as D4.2 Table 2 (GFM start, step 4) requires; its window at lv is mapped through the loss
+model to mv (`unit_contract.md`, regulated port). The v0.1 LV voltage PI mode is replaced
 by `Vdc`; at L1 the bus is held at the setpoint, so the PI error was zero. The mode in which the
 DAB regulates the LVDC bus while the battery hub converter is stopped is `Vdc` on the DAB with
 the hub converter in `standby`.

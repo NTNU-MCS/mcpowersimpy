@@ -28,6 +28,12 @@ Limits per step (dt), with i_prev and P_prev of the last step:
               floor p_min_pu P_rated (if ``p_min_pu``); an empty intersection holds the value
               nearest to the previous one, a floor above the window holds the window top
 
+Minimum-load floors after a start (WP4): the floors ``p_min_pu`` and ``i_min_a`` apply once the
+stack has reached its minimum load in RUN ("armed"); after a start through the lifecycle the
+stack ramps up to the minimum within its ramp window instead of being forced to it in one step.
+A unit configured to start in RUN starts armed (WP3 behaviour). Leaving RUN (or mode ``off``)
+disarms the floors.
+
 P_cap = p_rated_w. ``rating_check``: ``reject`` (default) refuses p_rated_w above the maximum
 P_net of the model; ``cap`` warns and uses that maximum.
 
@@ -134,6 +140,8 @@ class FuelCell(PlantUnit):
         self.p_ref_base_w = self.fuel_power_base_w()
         self.stack.set_fuel_pu_base(self.p_ref_base_w)
         self.set_current_reference(c.i_set_a)
+        # Minimum-load floors apply once reached in RUN; armed if configured to start in RUN.
+        self.min_armed = self.lifecycle.state is S.RUN
         self.i_fc = min(c.i_init_a, self.stack.i_cap)
         self.p_prev_w = self.p_port_of_i(self.i_fc)
         self._p_fuel_prev_w = self.fuel_power_w(self.i_fc, self.p_prev_w)
@@ -244,7 +252,7 @@ class FuelCell(PlantUnit):
     def current_window(self, dt_s: float) -> tuple[float, float]:
         """Ramp window with the minimum-load current floor ``i_min_a``."""
         lo, hi = self.ramp_current_window(dt_s)
-        if self.cfg.i_min_a is not None:
+        if self.cfg.i_min_a is not None and self.min_armed:
             lo = min(max(lo, self.cfg.i_min_a), hi)
         return lo, hi
 
@@ -258,7 +266,7 @@ class FuelCell(PlantUnit):
             d = ramp_span(c.ramp_p_pu_per_s * c.p_rated_w, ctx.ramp_dt_s)
             a, b = max(lo, self.p_prev_w - d), min(hi, self.p_prev_w + d)
             lo, hi = (a, b) if a <= b else (clamp(self.p_prev_w, lo, hi),) * 2
-        if self.p_min_w > 0.0:
+        if self.p_min_w > 0.0 and self.min_armed:
             lo = min(max(lo, self.p_min_w), hi)
         return lo, hi
 
@@ -355,6 +363,10 @@ class FuelCell(PlantUnit):
         self.i_fc = i
         self.p_prev_w = p_net
         self._p_fuel_prev_w = p_ref
+        if not running or self.mode is Mode.OFF:
+            self.min_armed = False
+        elif p_net >= self.min_net_power_w() * (1.0 - 1.0e-9):
+            self.min_armed = True
         extra = {
             "I_fc_A": i,
             "I_net_A": i - i_bop,

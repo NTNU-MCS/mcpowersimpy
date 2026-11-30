@@ -2,21 +2,24 @@
 
 Per plant step k at t_k (``core.timebase``):
 
-1. Restore the configured state: modes and power and current references changed by
+1. Restore the configured state: modes, power and current references and taps changed by
    supervisor commands are reset and commanded limits cleared (commands never change unit
    parameters).
-2. Timeline events due at t_k: mode, power reference, current reference, lifecycle command,
-   tie state, tap. They change the configured state.
-3. Supervisor (every ``supervisor.every_n_steps`` steps): reads the plant through a
+2. Timeline events due at t_k: mode (and regulated port), power reference, current reference,
+   lifecycle command, tie state, tap, derating. They change the configured state through the
+   PMS plant operations (``control.pms.plant_ops``: start permissives, tie close check).
+3. Interlocks (``control.pms.interlocks``): rule interlocks and the bus-loss interlock; guards
+   read the present states and the last committed step.
+4. Supervisor (every ``supervisor.every_n_steps`` steps): reads the plant through a
    ``SupervisorView`` and issues commands; the commands of its last run are applied on top of
    the configured state until its next run.
-4. Topology check (one balancing set per energised island, no passive mesh); a problem stops
+5. Topology check (one balancing set per energised island, no passive mesh); a problem stops
    the run with ``TopologyError``.
-5. Network balance at L1 (``core.solver.BalanceSolver``): bus voltages from the balancing
+6. Network balance at L1 (``core.solver.BalanceSolver``): bus voltages from the balancing
    setpoints, port flows, unserved and curtailed power. With ``runtime.initialization:
    steady_state``, step 0 is solved and committed without ramp limits, so units start at the
    operating point of the first step (default ``none``: from the configured initial states).
-6. Commit: every unit advances its states with the solved flows and returns its metrics; then
+7. Commit: every unit advances its states with the solved flows and returns its metrics; then
    the lifecycle timers advance by dt.
 
 Channels (SI with per-unit mirrors), declared before the run: ``unit.<u>.<channel>``
@@ -44,16 +47,11 @@ from typing import Any
 import numpy as np
 
 from mcpowersimpy.config.build import build_network, solver_settings
-from mcpowersimpy.config.schema import (
-    CurrentReferenceEvent,
-    LifecycleEvent,
-    ModeEvent,
-    ReferenceEvent,
-    Scenario,
-    TapEvent,
-    TieEvent,
-)
+from mcpowersimpy.config.schema import Scenario
 from mcpowersimpy.control.interface import Commands, SupervisorView, merged_config
+from mcpowersimpy.control.pms.guards import PlantView, signal_channels
+from mcpowersimpy.control.pms.interlocks import Interlocks
+from mcpowersimpy.control.pms.plant_ops import PlantOps
 from mcpowersimpy.control.supervisor_factory import get_supervisor
 from mcpowersimpy.core.contract import Mode, PortFlow, PortKind, StepContext
 from mcpowersimpy.core.network import TopologyError
@@ -102,7 +100,28 @@ class Engine:
         self._commands = Commands()
         # Configured (mode, power reference, current reference) of units with a command.
         self._saved: dict[str, tuple[Mode, PortFlow, float]] = {}
+        self._saved_taps: dict[str, float] = {}
         self.event_log: list[dict[str, Any]] = []
+        # PMS layer (WP4): plant operations with permissives, interlocks, bus-loss reaction.
+        pms = scenario.pms
+        self.ops = PlantOps(
+            self.net,
+            pms.permissives if pms is not None else None,
+            {t.name: (t.sync_dv_pu, t.sync_df_pu) for t in scenario.ties},
+        )
+        self.interlocks = Interlocks(
+            self.net,
+            self.ops,
+            pms.interlocks if pms is not None else None,
+            pms.bus_loss if pms is not None else "stop",
+        )
+        self.view: PlantView = self.ops.view  # shared by the timeline, the PMS and the guards
+        if pms is not None:
+            guards = [g for gs in pms.permissives.values() for g in gs]
+            guards += [g for r in pms.interlocks for g in r.when]
+            unknown = sorted(signal_channels(guards) - set(self.all_channels))
+            if unknown:
+                raise ValueError(f"pms: unknown signal channels {unknown}")
 
     def declared_channels(self) -> list[str]:
         """All channels of a row except the supervisor metrics, in log order."""
@@ -145,6 +164,9 @@ class Engine:
             if Mode.I in u.modes:
                 u.set_current_reference(i_ref)
         self._saved.clear()
+        for name, tap in self._saved_taps.items():
+            self.net.units[name].set_tap(tap)  # type: ignore[attr-defined]
+        self._saved_taps.clear()
         for u in self.net.units.values():
             u.clear_limits()
 
@@ -163,31 +185,14 @@ class Engine:
             u = self.net.units[name]
             for port, lo, hi in items:
                 u.set_limit(port, lo, hi)
+        for name, tap in cmds.taps.items():
+            u = self.net.units[name]
+            self._saved_taps[name] = float(u.tap)  # type: ignore[attr-defined]
+            u.set_tap(tap)  # type: ignore[attr-defined]
 
     def _apply_event(self, ev: Any, t_s: float) -> None:
-        entry: dict[str, Any] = {"t_s": t_s, "action": ev.action}
-        if isinstance(ev, TieEvent):
-            self.net.set_tie(ev.tie, ev.closed)
-            entry.update(tie=ev.tie, closed=ev.closed)
-        else:
-            u = self.net.units[ev.unit]
-            entry["unit"] = ev.unit
-            if isinstance(ev, ModeEvent):
-                u.set_mode(ev.mode)
-                entry["mode"] = ev.mode
-            elif isinstance(ev, ReferenceEvent):
-                u.set_reference(ev.p_w, ev.q_var)
-                entry.update(p_w=ev.p_w, q_var=ev.q_var)
-            elif isinstance(ev, CurrentReferenceEvent):
-                u.set_current_reference(ev.i_a)
-                entry["i_a"] = ev.i_a
-            elif isinstance(ev, LifecycleEvent):
-                entry["accepted"] = u.lifecycle.command(ev.command, t_s, ev.code)
-                entry["command"] = ev.command.value
-            elif isinstance(ev, TapEvent):
-                u.set_tap(ev.tap_index)  # type: ignore[attr-defined]
-                entry["tap_index"] = ev.tap_index
-        self.event_log.append(entry)
+        """Timeline event through the plant operations (permissives, tie checks; WP4)."""
+        self.event_log.append(self.ops.apply(ev, t_s, "timeline"))
 
     # -- run ---------------------------------------------------------------------------------
 
@@ -204,10 +209,13 @@ class Engine:
         dec = self.decimation
         ts = TimeSeries(self.log_channels, math.ceil(self.timebase.steps / dec), late=self._late_ok)
         acc = _Accumulator(list(net.buses))
+        self._last_row: dict[str, float] = {}
         for k, t in self.timebase:
             self._restore()
+            self.view.row = self._last_row  # guards read the last committed step
             for ev in self.timeline.pop_due(t):
                 self._apply_event(ev, t)
+            self.event_log += self.interlocks.step(t, self.view)
             sup_metrics: dict[str, float] = {}
             if self.supervisor is not None and Timebase.due(k, self.sup_every):
                 net.apply_bus_voltages(net.topology())
@@ -228,6 +236,8 @@ class Engine:
             ramp_free = k == 0 and self.steady_state_init
             sol = self.solver.solve(t, dt, ramp_free)
             row = self._commit(k, t, dt, sol, ramp_free)
+            self._last_row = row
+            self.interlocks.record(topo)
             if k % dec == 0:
                 ts.append(row, {f"supervisor.{m}": float(v) for m, v in sup_metrics.items()})
             acc.add(sol, dt)
@@ -297,7 +307,7 @@ class Engine:
     def _unit_info(u: Any) -> dict[str, Any]:
         """Type, category, ports and output port of a unit (for post-processing)."""
         try:
-            out_port = u.regulated_port()
+            out_port = u.output_port()
         except ValueError:
             out_port = u.ports[-1].name
         return {
@@ -338,6 +348,11 @@ class Engine:
     def _kpis(self, acc: _Accumulator) -> dict[str, Any]:
         """Run KPIs; units with run-level KPIs add ``units.<name>`` (``Unit.summary_kpis``)."""
         out = acc.kpis()
+        out["pms"] = {
+            "rejected_commands": self.ops.n_rejected,
+            "interlocks_fired": self.interlocks.n_fired,
+            "bus_loss_commands": self.interlocks.n_bus_loss,
+        }
         units = {u.name: k for u in self.net.units.values() if (k := u.summary_kpis())}
         if units:
             out["units"] = units

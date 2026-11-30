@@ -46,6 +46,7 @@ def build_units(scenario: Scenario, registry: UnitRegistry | None = None) -> lis
                 f_ref_pu=spec.f_ref_pu,
                 reference=None if ref is None else PortFlow(ref.p_w, ref.q_var),
                 port_kinds=port_kinds or None,
+                regulated_port=spec.regulated_port,
             )
         )
     return units

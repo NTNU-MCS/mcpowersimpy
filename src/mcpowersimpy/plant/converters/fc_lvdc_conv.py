@@ -20,7 +20,14 @@ never runs below its minimum load (the ramps yield). ``p_in_min_w`` is the
 minimum load of the stack (for example P_net(i_min) of the fuel cell): a reference below it
 delivers the equivalent of the minimum (``flag_p_min_limit``) and the balancing set of the LVDC
 bus absorbs the surplus. The network build warns when a ``FuelCell`` in ``Vdc`` on dc_in has a
-larger minimum than ``p_in_min_w``. Optional interlock (``interlock_voltage_windows``): zero
+larger minimum than ``p_in_min_w``, or when the converter's power ramp at dc_out exceeds the
+power ramp of that fuel cell (the stack-side change is larger by the converter loss).
+
+Start-up (WP4, option A): the minimum draw is "armed" once the stack-side draw has reached
+``p_in_min_w`` in RUN. After a start through the lifecycle it ramps in: where the minimum and the
+ramps do not overlap, the ramps take precedence until the minimum is reached; after that the
+minimum takes precedence as above. A converter configured to start in RUN starts armed (WP3
+behaviour); leaving RUN or mode ``standby`` disarms it. Optional interlock (``interlock_voltage_windows``): zero
 window while the stack voltage is outside [v_fc_min_pu, v_fc_max_pu] or the LV voltage outside
 [v_min_pu, v_max_pu].
 
@@ -122,6 +129,8 @@ class FcLvdcConv(EtaTwoPortBase):
         self.set_current_reference(c.i_set_a)
         self.i_prev_a = 0.0
         self.p_prev_w = 0.0
+        # Minimum draw armed (reached in RUN); armed if configured to start in RUN.
+        self.min_armed = self.lifecycle.state.value == "RUN"
 
     def i_cmd_a(self, ctx: StepContext) -> float:
         c = self.cfg
@@ -157,19 +166,37 @@ class FcLvdcConv(EtaTwoPortBase):
                 p_in_max = self.bus_of(ctx, "dc_in").v_v * c.i_fc_max_a
                 m_lo, _ = self.map_window(ctx, "dc_in", 0.0, p_in_max)
                 lo = max(lo, m_lo)
-            # No overlap: hold the upper bound, the least delivery to the LVDC bus; it meets the
-            # minimum draw, which therefore takes precedence over the ramps and current limits.
+            # No overlap: once armed, hold the upper bound, the least delivery to the LVDC bus; it
+            # meets the minimum draw, which then takes precedence over the ramps and current
+            # limits. Before (start-up), hold the ramp-limited bound: the minimum ramps in.
             if lo > hi:
-                lo = hi
+                if self.min_armed:
+                    lo = hi
+                else:
+                    hi = lo
         return {"dc_in": PortCapability(-INF, INF), "dc_out": PortCapability(lo, hi)}
 
     def network_warnings(self, network: Any) -> list[str]:
-        """Minimum draw below the minimum load of a fuel cell in Vdc on the stack bus."""
+        """Minimum draw below the minimum load of a fuel cell in Vdc on the stack bus; power ramp
+        above the power ramp of that fuel cell."""
         out: list[str] = []
         for unit, _port in network.ports_at_bus[self.port_buses["dc_in"]]:
             p_min = getattr(unit, "min_net_power_w", None)
             if unit is self or not callable(p_min) or unit.mode is not Mode.VDC:
                 continue
+            fc_ramp = getattr(getattr(unit, "cfg", None), "ramp_p_pu_per_s", None)
+            if fc_ramp is not None and self.cfg.ramp_p_pu_per_s < BIG:
+                conv_w_per_s = (
+                    self.cfg.ramp_p_pu_per_s
+                    * network.buses[self.port_buses["dc_out"]].base.s_base_va
+                )
+                fc_w_per_s = fc_ramp * unit.cfg.p_rated_w
+                if conv_w_per_s > fc_w_per_s * (1.0 + 1.0e-9):
+                    out.append(
+                        f"unit '{self.name}': power ramp {conv_w_per_s:.6g} W/s at dc_out exceeds "
+                        f"the power ramp {fc_w_per_s:.6g} W/s of '{unit.name}'; the stack-side "
+                        "change is larger by the converter loss"
+                    )
             if p_min() > self.cfg.p_in_min_w * (1.0 + 1.0e-9) + 1.0e-6:
                 out.append(
                     f"unit '{self.name}': p_in_min_w = {self.cfg.p_in_min_w:.6g} W is below the "
@@ -205,4 +232,8 @@ class FcLvdcConv(EtaTwoPortBase):
         )
         self.i_prev_a = i_out
         self.p_prev_w = flows["dc_out"].p_w
+        if not self.is_running or self.mode is Mode.STANDBY:
+            self.min_armed = False
+        elif flows["dc_in"].p_w >= c.p_in_min_w * (1.0 - 1.0e-9):
+            self.min_armed = True
         return self.finish_metrics(ctx, flows, extra)

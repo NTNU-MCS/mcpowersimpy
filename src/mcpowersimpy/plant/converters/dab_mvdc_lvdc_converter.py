@@ -28,8 +28,11 @@ discretisation, ``tau_delta_s``; default 0):
     delta  = delta* + (delta_prev - delta*) exp(-dt / tau_delta)
 
 After the step delta = phi^-1(p / (k_l v_mv v_lv)).
-Modes ``P`` (reference at lv), ``Vdc`` (regulates lv; also used when the DAB holds the LVDC bus
-while the hub converter is in standby), ``standby``. The v0.1 LV voltage PI mode is
+Modes ``P`` (reference at lv), ``Vdc`` (regulates lv by default; also used when the DAB holds
+the LVDC bus while the hub converter is in standby), ``standby``. With ``regulated_port: mv``
+(scenario unit field or the ``port`` of a mode event, WP4) the DAB in ``Vdc`` holds the MVDC bus
+from the LVDC side, as in D4.2 Table 2 (GFM start, step 4); its window at lv is mapped through
+the loss model to mv (``EtaTwoPortBase.limited_capability``). The v0.1 LV voltage PI mode is
 replaced by ``Vdc``: at L1 the bus is held at the setpoint, so the PI error is zero. The LV
 capacitor is planned for v1.1.
 """
@@ -117,6 +120,7 @@ class DABMvdcLvdcConverter(EtaTwoPortBase):
     modes = frozenset({Mode.P, Mode.VDC, Mode.STANDBY})
     default_mode = Mode.P
     balancing_port = "lv"
+    balancing_ports = ("lv", "mv")  # Vdc on mv holds MVDC (D4.2 Table 2, GFM)
     reference_port = "lv"
     in_port = "mv"
     out_port = "lv"

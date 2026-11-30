@@ -22,7 +22,19 @@ I_ac,max, and |p_min| in Q3. Optional interlock: with ``interlock_vdc_window`` t
 v_dc is outside [vdc_min_pu, vdc_max_pu]. P-loop dynamics in mode ``P``: exact first-order lag
 with ``tau_p_s`` on the reference (deviation No. 2; default 0). The averaged dq model and the
 DC-link capacitor are planned for v1.1 (deviation No. 3).
-Modes ``P`` (reference at dc), ``Vdc`` (regulates dc), ``standby``.
+Modes ``P`` (reference at dc), ``Vdc`` (regulates dc; grid-following), ``Vf`` and ``droop``
+(grid-forming: regulate the AC bus, WP4), ``standby``.
+
+Grid-forming at L1 (D4.2 Sec. 4.2.1 GFM, functional level; deviation No. 15). In ``Vf`` the AFE
+forms its AC bus at (v_ref, f_ref) and delivers the island balance D_ac = -P_ac at port ac; in
+``droop`` it shares the island with other droop units (gensets, other GFM units) by the law
+D_ac = p0 + k delta. D4.2's P-omega droop omega* = omega_0 + k_omega (p* - p) gives, with
+delta = (omega_0 - omega) / omega_0 and omega_0 = 1 pu, p0 = p* S_ac and k = S_ac / k_omega
+(W per pu). The window of D at dc (static, ramp, current, overload and Q3 limits) is mapped
+through the loss model to port ac (``EtaTwoPortBase.limited_capability``); delivering power
+into the AC bus is reverse (Q3) flow and needs p_min_pu < 0. Reactive power at ac is the AFE's
+share of the island's Q (bookkeeping at L1); the current limit uses the Q of the previous step.
+Voltage synthesis, virtual impedance (r_v, x_v) and the dq loops are not modelled (L2, v1.1).
 ``docs/modules/afe_mvac_mvdc_converter.md``.
 """
 
@@ -115,9 +127,10 @@ class AFEParams(BaseModel):
 class AFEMvacMvdcConverter(EtaTwoPortBase):
     category = Category.CONVERTER
     ports = (PortSpec("ac", PortKind.AC), PortSpec("dc", PortKind.DC))
-    modes = frozenset({Mode.P, Mode.VDC, Mode.STANDBY})
+    modes = frozenset({Mode.P, Mode.VDC, Mode.VF, Mode.DROOP, Mode.STANDBY})
     default_mode = Mode.P
     balancing_port = "dc"
+    mode_ports = {Mode.VF: "ac", Mode.DROOP: "ac"}  # grid-forming: regulates the AC bus
     reference_port = "dc"
     in_port = "ac"
     out_port = "dc"
@@ -152,7 +165,16 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
         nom = self.cfg.ac_voltage_ll_v_nom
         return nom if nom is not None else self.bus_of(ctx, "ac").base.v_base_v
 
+    @property
+    def forming(self) -> bool:
+        """Grid-forming (``Vf`` or ``droop``): the AFE balances its AC bus."""
+        return self.mode in (Mode.VF, Mode.DROOP)
+
     def q_cmd_pu(self, ctx: StepContext) -> float:
+        """Reactive power drawn from the AC bus (pu): the ramped reference when following;
+        when forming, the island share of the previous step (estimate for the current limit)."""
+        if self.forming:
+            return self.q_prev_pu
         c = self.cfg
         lo, hi = ramp_window(self.q_prev_pu, c.ramp_q_pu_per_s, ctx.ramp_dt_s)
         q_req = clamp(c.q_ref_pu, c.q_min_pu, c.q_max_pu)
@@ -221,7 +243,9 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
 
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         out = super().transfer(ctx, port, flow)
-        if port == "ac":  # Q at the AC port is set by the converter, not by the caller
+        # Q at the AC port is set by the converter when it follows the grid; when it forms the
+        # AC bus, Q is its share of the island balance given by the caller.
+        if port == "ac" and not self.forming:
             out["ac"] = PortFlow(flow.p_w, self.q_ac_var(ctx))
         return out
 
@@ -263,5 +287,8 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
         if self.overload is not None:
             self.overload.update(ratio, dt_s)
         self.p_prev_pu = d_pu
-        self.q_prev_pu = extra["q_cmd_pu"]
+        if self.forming:
+            self.q_prev_pu = q_ac / self.bus_of(ctx, "ac").base.s_base_va
+        else:
+            self.q_prev_pu = extra["q_cmd_pu"]
         return self.finish_metrics(ctx, flows, extra)
