@@ -15,6 +15,10 @@ outputs/
 .DS_Store
 .vscode/settings.json
 
+# Archives (packages of the working tree; never tracked)
+*.zip
+*.7z
+
 # Project case packs (confidential partner data, never tracked)
 data/STEESMAT/
 scenarios/STEESMAT/

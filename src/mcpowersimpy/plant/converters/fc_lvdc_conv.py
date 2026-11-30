@@ -32,9 +32,10 @@ planned for L2 in v1.1, deviation No. 2), ``standby``.
 
 Option A of D4.2 (deviation No. 14): the stack is a ``FuelCell`` in ``Vdc`` on dc_in and the
 EMS request goes to this converter (CP or CC). The converter is bidirectional (``p_min_pu``
-default -1). A fuel cell cannot absorb power (``absorbs_power = False``); with only such units on
-dc_in, set ``p_min_pu: 0`` (the network build warns otherwise), so that a reverse request is
-clipped to zero instead of feeding the stack bus. Option B is ``FuelCellSystem``.
+default -1). A fuel cell cannot absorb power (``absorbs_power = False``): a reverse request that
+would feed the stack bus is reduced by the transfer clip of the network balance
+(``core.solver``), so no power flows into the stack. Scenarios of option A set ``p_min_pu: 0``,
+which closes the reverse window in the converter itself. Option B is ``FuelCellSystem``.
 ``docs/modules/fc_lvdc_conv.md``.
 """
 
@@ -165,16 +166,6 @@ class FcLvdcConv(EtaTwoPortBase):
     def network_warnings(self, network: Any) -> list[str]:
         """Minimum draw below the minimum load of a fuel cell in Vdc on the stack bus."""
         out: list[str] = []
-        others = [u for u, _ in network.ports_at_bus[self.port_buses["dc_in"]] if u is not self]
-        if (
-            self.cfg.p_min_pu < 0.0
-            and others
-            and all(getattr(u, "absorbs_power", True) is False for u in others)
-        ):
-            out.append(
-                f"unit '{self.name}': p_min_pu = {self.cfg.p_min_pu} allows reverse flow into "
-                "the stack bus, but no unit there can absorb power; set p_min_pu: 0"
-            )
         for unit, _port in network.ports_at_bus[self.port_buses["dc_in"]]:
             p_min = getattr(unit, "min_net_power_w", None)
             if unit is self or not callable(p_min) or unit.mode is not Mode.VDC:

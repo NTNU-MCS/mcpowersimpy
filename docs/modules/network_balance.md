@@ -96,6 +96,25 @@ limit) and MVDC a deficit of 50 / 0.98 - 40 = 11.0 kW. With routing, the DC link
 0.98 * 40 = 39.2 kW and the BESS converter 160.8 kW; no power is unserved. The v0.1 dispatcher
 left this deficit as an MVDC residual.
 
+Transfer clip (WP4) follows routing. A follower (`P`, `I`) with ports on two or more islands is a
+transfer follower. If island I still has a deficit, the transfer followers whose ports in I draw
+power from I are reduced together by one factor f in [0, 1] (Illinois method on the excess of I).
+A surplus is treated in the same way for transfer followers that feed power into I. The balancing
+set of their other island takes over. The reduction is booked as clipped power
+(`Solution.clipped_unit_w`, channel `unit.<u>.P_clipped_W`), not as shedding, curtailment or
+unserved power. At L1 this is the quasi-static equivalent of a converter's DC-link voltage
+limiter: a converter cannot draw from a bus that nobody supplies, or push power into a bus that
+nobody absorbs. Single-port followers (loads, sources) keep the priority rules below, so their
+curtailment and shedding remain KPIs.
+
+Example (`scenarios/generic/subsystems/circulation_loop.yaml`): a back-to-back loop LVDC,
+inverter (`Vf`), transformer, AFE (`Vdc` on MVDC, at most 0.8 MW), DAB (`P`) back to LVDC. A DAB
+reference of 1 MW into LVDC needs 1 / 0.98 MW at MVDC; the AFE delivers 0.8 MW, so the DAB is
+clipped to 0.98 * 0.8 = 0.784 MW and 216 kW are booked as clipped. Without the clip, the deficit
+was booked as unserved power at MVDC. In the reverse direction, a DAB that pushes power into an
+MVDC bus whose AFE feeds a genset-formed AC bus that cannot absorb is clipped to what the AC
+loads take (`tests/integration/test_solver_clip.py`).
+
 Shedding and curtailment:
 
 - Deficit of island I: x_I > X_max,I (sum of the set's delivery limits).
@@ -107,6 +126,11 @@ Shedding and curtailment:
   If f = 0 is not enough, the whole group is shed and the next group follows.
 - Remaining deficit is unserved power, remaining surplus is curtailed power, both booked at the
   root bus (`IslandResult.unserved_w`, `curtailed_w`).
+- Stage order per island and direction: routing, transfer clip, priority groups, slack.
+- An island without a balancing unit has the exact sum of its port powers as slack (zero for a
+  dead island, for example a stack bus after an FC trip with the converter stopped), not the
+  Newton variable, so it books no numerical residue. The run KPI `unserved_duration_s` counts a
+  step only when an island's unserved power exceeds `slack_tol_pu` times its S_base.
 
 Commanded limits of a supervisor (`Unit.set_limit`) enter through `Unit.limited_capability`
 before the solution (`docs/modules/unit_contract.md`).
@@ -116,8 +140,8 @@ before the solution (`docs/modules/unit_contract.md`).
 Port flows of every unit; per island: demand, delivered power, unserved and curtailed power,
 reactive demand and imbalance, saturation flag; tie flows (spanning tree of the closed ties of a
 node, positive from `bus_a` to `bus_b`; ties outside the tree carry zero); per-bus residuals in W
-and pu, computed independently from the flows, the tie flows and the slack; shed and curtailed
-power per unit; LIMITING flags (follower clipped or reduced, balancing unit at a limit in the
+and pu, computed independently from the flows, the tie flows and the slack; shed, curtailed and
+clipped power per unit; LIMITING flags (follower clipped or reduced, balancing unit at a limit in the
 direction of demand, any capability violation); capability violations; loss-closure problems
 from `check_port_flows`; Newton iterations and convergence.
 
@@ -128,7 +152,9 @@ transformer and rectifier, ties open, closed, switched mid-run and in a ring, pa
 circulation loop, reverse flow into storage, droop, reactive sharing, shedding including
 downstream shedding through a converter, unserved power, curtailment, units outside RUN,
 validation errors, multi-step warm start) and `tests/integration/test_engine.py` (routing of a
-deficit and of a surplus). Each case checks convergence, bus residual < 1e-6 pu,
+deficit and of a surplus), `tests/integration/test_solver_clip.py` (transfer clip in a deficit
+circulation loop and in a surplus chain, single-port follower unchanged, dead island) and
+`tests/system/test_wp4_scenarios.py` (circulation loop). Each case checks convergence, bus residual < 1e-6 pu,
 loss closure per unit and a hand calculation. `tests/unit/test_sharing.py` covers the sharing
 rules.
 

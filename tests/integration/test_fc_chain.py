@@ -273,8 +273,17 @@ def test_no_power_flows_into_the_stack(tmp_path: Path) -> None:
         assert r["unit.conv.dc_in.P_W"] == pytest.approx(200.0, rel=1e-9)  # into the converter
         assert r["unit.stack.dc.P_W"] == pytest.approx(-200.0, rel=1e-9)  # the stack delivers
         assert r["unit.conv.flag_limiting"] == 1.0
-    # A bidirectional window on a stack bus that cannot absorb is reported at build.
-    doc = option_a(stack(tmp_path), {"efficiency": QUAD}, [10.0e3])
+    # Bidirectional window (p_min_pu = -1): the transfer clip of the network balance reduces the
+    # reverse request until nothing flows into the stack (WP4). The converter then draws only
+    # its own loss from LVDC: P_out = a0 / (1 - a1) = 200 / 0.98 W, P_in = 0; the remainder of
+    # the 10 kW request is booked as clipped (not curtailed or unserved).
+    doc = option_a(stack(tmp_path), {"efficiency": QUAD}, [10.0e3, 10.0e3])
     doc["units"][1]["params"]["p_min_pu"] = -1.0
-    with pytest.warns(UserWarning, match="allows reverse flow into the stack bus"):
-        Engine(validate_scenario(doc))
+    p_out = 200.0 / 0.98
+    tol_w = 1.0e-4  # clip tolerance: 0.1 * slack_tol_pu (1e-8) * S_base (1e5 VA)
+    for r in run(doc):
+        assert r["unit.conv.dc_out.P_W"] == pytest.approx(p_out, abs=tol_w)
+        assert abs(r["unit.conv.dc_in.P_W"]) < tol_w
+        assert r["unit.stack.dc.P_W"] <= tol_w  # nothing into the stack
+        assert r["unit.conv.P_clipped_W"] == pytest.approx(10.0e3 - p_out, abs=tol_w)
+        assert r["unit.conv.flag_limiting"] == 1.0

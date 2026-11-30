@@ -21,6 +21,8 @@ Per plant step k at t_k (``core.timebase``):
 
 Channels (SI with per-unit mirrors), declared before the run: ``unit.<u>.<channel>``
 (``Unit.channels``; a unit must return exactly these metrics), ``unit.<u>.flag_limiting``,
+``unit.<u>.P_shed_W`` / ``P_curtailed_W`` (units with a priority), ``unit.<u>.P_clipped_W``
+(units with two or more ports and a mode P or I; transfer clip of ``core.solver``),
 ``bus.<b>.{v_pu, p_residual_w, p_residual_pu, unserved_w, curtailed_w}`` (and ``f_pu`` on AC
 buses; unserved and curtailed power at the island root bus), ``tie.<t>.p_w``,
 ``system.{...}``, ``solver.{iterations, converged}``, and ``supervisor.<metric>`` as returned
@@ -112,6 +114,8 @@ class Engine:
                 out.append(f"unit.{u.name}.P_shed_W")
             if u.curtail_priority > 0:
                 out.append(f"unit.{u.name}.P_curtailed_W")
+            if _transfer_capable(u):
+                out.append(f"unit.{u.name}.P_clipped_W")
         for name, bus in self.net.buses.items():
             out.append(f"bus.{name}.v_pu")
             if bus.kind is PortKind.AC:
@@ -124,6 +128,7 @@ class Engine:
         out += [
             "system.unserved_power_w",
             "system.curtailed_power_w",
+            "system.clipped_power_w",
             "system.max_abs_bus_residual_pu",
             "solver.iterations",
             "solver.converged",
@@ -263,6 +268,8 @@ class Engine:
                 row[f"unit.{u.name}.P_shed_W"] = sol.shed_w.get(u.name, 0.0)
             if u.curtail_priority > 0:
                 row[f"unit.{u.name}.P_curtailed_W"] = sol.curtailed_unit_w.get(u.name, 0.0)
+            if _transfer_capable(u):
+                row[f"unit.{u.name}.P_clipped_W"] = sol.clipped_unit_w.get(u.name, 0.0)
         unserved_at = {b: 0.0 for b in net.buses}
         curtailed_at = {b: 0.0 for b in net.buses}
         for isl in sol.islands.values():
@@ -280,6 +287,7 @@ class Engine:
             row[f"tie.{name}.p_w"] = p
         row["system.unserved_power_w"] = sol.unserved_w
         row["system.curtailed_power_w"] = sol.curtailed_w
+        row["system.clipped_power_w"] = sol.clipped_w
         row["system.max_abs_bus_residual_pu"] = sol.max_residual_pu
         row["solver.iterations"] = float(sol.iterations)
         row["solver.converged"] = float(sol.converged)
@@ -357,8 +365,10 @@ class _Accumulator:
         self.buses = buses
         self.unserved_j = 0.0
         self.curtailed_j = 0.0
+        self.clipped_j = 0.0
         self.max_unserved_w = 0.0
         self.max_curtailed_w = 0.0
+        self.max_clipped_w = 0.0
         self.max_res_pu = 0.0
         self.max_res_w = 0.0
         self.unserved_s = 0.0
@@ -375,7 +385,12 @@ class _Accumulator:
         self.curtailed_j += c * dt
         self.max_unserved_w = max(self.max_unserved_w, u)
         self.max_curtailed_w = max(self.max_curtailed_w, c)
-        if u > 0.0:
+        clip = sol.clipped_w
+        self.clipped_j += clip * dt
+        self.max_clipped_w = max(self.max_clipped_w, clip)
+        # A step counts as unserved only above the slack tolerance (``IslandResult.saturated``),
+        # not for a numerical residue.
+        if any(isl.saturated and isl.unserved_w > 0.0 for isl in sol.islands.values()):
             self.unserved_s += dt
         self.max_res_pu = max(self.max_res_pu, sol.max_residual_pu)
         self.max_res_w = max(
@@ -399,6 +414,8 @@ class _Accumulator:
             "total_curtailed_energy_kwh": self.curtailed_j / J_PER_KWH,
             "max_unserved_power_w": self.max_unserved_w,
             "max_curtailed_power_w": self.max_curtailed_w,
+            "total_clipped_energy_kwh": self.clipped_j / J_PER_KWH,
+            "max_clipped_power_w": self.max_clipped_w,
             "unserved_duration_s": self.unserved_s,
             "max_abs_bus_residual_pu": self.max_res_pu,
             "max_abs_bus_residual_w": self.max_res_w,
@@ -414,6 +431,12 @@ class _Accumulator:
                 for b in self.buses
             },
         }
+
+
+def _transfer_capable(u: Any) -> bool:
+    """Units that can be transfer followers (two or more ports and a mode P or I); they log
+    ``P_clipped_W`` (``core.solver``, transfer clip)."""
+    return len(u.ports) >= 2 and bool({Mode.P, Mode.I} & set(u.modes))
 
 
 def run_scenario_v1(scenario: Scenario, registry: UnitRegistry | None = None) -> EngineOutputs:

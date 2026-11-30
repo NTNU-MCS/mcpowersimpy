@@ -87,6 +87,11 @@ def trip_checks(out, fc_unit: str, fc_out: str, steady_i: float) -> None:
     # Numerical residuals only (solver tolerance 1e-9 pu on 100 kVA).
     assert kpis["total_unserved_energy_kwh"] < 1e-6
     assert kpis["total_curtailed_energy_kwh"] < 1e-6
+    # WP4: the dead stack bus after the trip books no residue, and residues below the slack
+    # tolerance do not count as unserved time.
+    assert kpis["unserved_duration_s"] == 0.0
+    for bus in kpis["bus"].values():
+        assert bus["unserved_energy_kwh"] == 0.0
 
 
 STEADY_I = 90.3003  # stack current for 60 kW at LVDC (63.21 kW at the stack, boost loss 3.21 kW)

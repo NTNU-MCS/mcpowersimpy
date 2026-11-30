@@ -26,6 +26,14 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Network solver: transfer clip (WP4). A follower (`P`, `I`) with ports on two or more islands
+  whose reference draws from an island that cannot deliver, or feeds an island that cannot
+  absorb, is reduced after routing and before priority shedding; the balancing set of its other
+  island takes over. The reduction is booked as clipped power: `Solution.clipped_unit_w`,
+  channels `unit.<u>.P_clipped_W` (units with two or more ports and a mode `P` or `I`) and
+  `system.clipped_power_w`, KPIs `total_clipped_energy_kwh` and `max_clipped_power_w`.
+  Generic scenario `subsystems/circulation_loop.yaml` (back-to-back loop; DAB clipped at the AFE
+  limit) and `tests/integration/test_solver_clip.py`.
 - Test hierarchy `tests/{unit,integration,system,regression}` with shared run checks: finite
   channels, bus residual <= 1e-3 pu, non-negative unit losses, no unserved energy.
 - Regression of the generic SST vessel (DeWaTra type) cases C1 to C3 against fixed KPIs
@@ -213,6 +221,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Network solver (WP4): an island without a balancing unit takes the exact sum of its port powers
+  as slack (zero for a dead island) instead of the Newton variable. The KPI
+  `unserved_duration_s` counts a step only when an island's unserved power exceeds
+  `slack_tol_pu` times its S_base. Effect on the generic scenarios: `subsystems/fc_bess_lvdc_trip`
+  unserved energy 2.1e-10 kWh to 0 and `unserved_duration_s` 60 s to 0;
+  `units/genset_droop_sharing` `unserved_duration_s` 30 s to 0 (residue of 2.3e-10 W). All other
+  KPIs of the generic scenarios, including the `sst_vessel` snapshot, are unchanged (compared to
+  1e-12).
+- `FcLvdcConv` (WP4): the build warning for a reverse window (`p_min_pu < 0`) on a stack bus that
+  cannot absorb is removed; the transfer clip keeps a reverse request out of the stack.
 - `FuelCell` `eta_net` is a fraction, 1000 / (LHV SFC) (D4.2); v0.1 logged the percent form
   3000 / SFC under this name. The v0.1 golden record keeps the percent value; the golden test
   asserts the conversion. `p_max_w` is optional (default `p_rated_w`); `di_max_a_per_s`,
@@ -300,6 +318,11 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- Network solver (WP4; found in WP3): a follower whose reference sent power into an island that
+  cannot absorb it (or drew from one that cannot deliver) was booked as curtailment (unserved
+  power) instead of being reduced; now handled by the transfer clip (see Added).
+- Run summary (WP4; found in WP3): a dead island no longer books a solver residue as unserved
+  power, and residues below the slack tolerance no longer count as unserved time.
 - `FuelCellSystem` channels `P_stack_W` (now the converter input p_in(p_out), or the gross
   power for a combined map) and `eta_sys` refer to the step's operating point; before, they used
   the stack voltage after the step's voltage-decay update (relative difference about 1e-8).
@@ -326,19 +349,6 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 Pre-existing in v0.1.
 - `systems/sst_vessel_bess_avg_fuel_duration`: the duration-based average-fuel rule never
   dispatches the BESS with the generic SFOC curve.
-
-Found in WP3.
-- Network solver: a follower (`P`, `I`) whose reference sends power into an island that cannot
-  absorb it is booked as curtailment instead of being clipped (for example a reverse request on
-  `FcLvdcConv` towards a stack bus). Workaround: `FcLvdcConv` with `p_min_pu: 0`, and a build
-  warning when the window allows reverse flow into a stack bus that cannot absorb. A fix in the
-  solver (clip follower references to the absorb capability of the receiving island; DAB
-  reverse, EH circulation, genset buses) is planned for WP4.
-- Run summary: an island without an active balancing unit (for example a stack bus after a
-  fuel-cell trip with its converter stopped) keeps a solver residual within the tolerance, which
-  is booked as unserved power of order 1e-5 W or less; `unserved_duration_s` counts every step
-  with unserved power above zero (60 s in `subsystems/fc_bess_lvdc_trip.yaml` for 2e-10 kWh).
-  Counting only above the slack tolerance is planned for WP4 or WP5.
 
 ## [0.1.0] - 2026-11-06
 

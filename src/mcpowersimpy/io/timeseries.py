@@ -14,7 +14,8 @@ shell-style patterns, for example ``unit.genset1.*``):
   channels of the unit (``Unit.kpi_channels``: fuel and CO2 flows and masses, SoC, ...);
   ``bus.<b>.{p_residual_pu, unserved_w, curtailed_w}``; ``system.*``; ``solver.converged``.
 - ``standard`` (default): + per-unit mirrors ``p_pu``, ``Q_var``, ``q_pu``; ``P_int_W``; all
-  other unit metrics, including ``flag_limiting``, ``P_shed_W``, ``P_curtailed_W``;
+  other unit metrics, including ``flag_limiting``, ``P_shed_W``, ``P_curtailed_W``,
+  ``P_clipped_W``;
   ``bus.<b>.{v_pu, f_pu}``; ``tie.*``; ``supervisor.*``.
 - ``full``: + ``bus.<b>.p_residual_w`` (the residual in W), ``solver.iterations``.
 """

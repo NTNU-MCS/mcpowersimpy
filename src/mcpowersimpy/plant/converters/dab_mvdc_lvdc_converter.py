@@ -28,8 +28,8 @@ discretisation, ``tau_delta_s``; default 0):
     delta  = delta* + (delta_prev - delta*) exp(-dt / tau_delta)
 
 After the step delta = phi^-1(p / (k_l v_mv v_lv)).
-Modes ``P`` (reference at lv), ``Vdc`` (regulates lv; also the EH mode in which the DAB holds
-the LVDC bus while the hub converter is in standby), ``standby``. The v0.1 LV voltage PI mode is
+Modes ``P`` (reference at lv), ``Vdc`` (regulates lv; also used when the DAB holds the LVDC bus
+while the hub converter is in standby), ``standby``. The v0.1 LV voltage PI mode is
 replaced by ``Vdc``: at L1 the bus is held at the setpoint, so the PI error is zero. The LV
 capacitor is planned for v1.1.
 """

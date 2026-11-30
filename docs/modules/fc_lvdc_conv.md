@@ -63,12 +63,14 @@ the first step from zero, the converter steps to the minimum and ramps from ther
 (`tests/integration/test_fc_chain.py`).
 
 Direction (C6): the converter is bidirectional (`p_min_pu` default -1). A fuel cell cannot absorb
-power, and a follower converter is not curtailed by the balance of its stack bus at L1 (the
-solver reduces followers by the sign at their reference port). With only non-absorbing units on
-dc_in, set `p_min_pu: 0`; a reverse request is then clipped to zero.
+power. Since WP4 the transfer clip of the network balance (`network_balance.md`) reduces a
+reverse request that would feed a stack bus that nobody absorbs, so no power flows into the
+stack; the converter then draws only its own loss from LVDC, and the rest of the request is
+booked as clipped power (`P_clipped_W`). Option-A scenarios keep `p_min_pu: 0`, which closes the
+reverse window in the converter itself (the WP3 build warning for `p_min_pu < 0` was removed).
 
-Network build warnings (`Unit.network_warnings`): `p_in_min_w` below the minimum load of a
-`FuelCell` in `Vdc` on dc_in; `p_min_pu < 0` with only non-absorbing units on dc_in.
+Network build warning (`Unit.network_warnings`): `p_in_min_w` below the minimum load of a
+`FuelCell` in `Vdc` on dc_in.
 
 Flags: `flag_i_limit` (LV or stack current), `flag_v_window_limit`, `flag_p_min_limit` (at or
 below the minimum draw in RUN).

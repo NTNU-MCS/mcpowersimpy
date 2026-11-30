@@ -30,17 +30,30 @@ on the excess of I. The other balancing units of their islands take over in prio
 reduced). If even f = 0 leaves an excess in I, the feeders deliver nothing and the excess of I
 is handled below.
 
+Transfer clip. A follower with two or more ports on different islands is a transfer follower.
+While I still has a deficit (surplus) after routing, the transfer followers whose ports in I
+draw power from I (feed power into I) are reduced together by one factor f in [0, 1] (Illinois
+method); the balancing set of their other island takes over. This is the quasi-static (L1)
+equivalent of a converter's DC-link voltage limiter: a converter cannot draw from a bus that
+nobody supplies, or push power into a bus that nobody absorbs. The reduction is booked as
+clipped power (``clipped_unit_w``), not as shedding, curtailment or unserved power.
+
 Saturation. While an island has a deficit (surplus), followers with ``shed_priority`` >= 1
 (``curtail_priority`` >= 1) attached to the island or downstream of it are reduced, highest
 priority first. A priority group shares one factor f in [0, 1], found by the Illinois method on
 the island's excess x_I(f) - X_max (or X_min - x_I(f)). Remaining deficit is unserved, remaining
 surplus is curtailed (D4.2 Sec. 2.2.1).
+
+Stage order per island and direction: routing, transfer clip, priority groups, slack.
+
+Islands without a balancing unit. Their slack is the exact sum of their port powers (zero when
+no port carries power), not the Newton variable, so a dead island books no numerical residue.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -93,10 +106,16 @@ class Solution:
     loss_problems: list[str]
     iterations: int
     converged: bool
+    # Reference reduction of transfer followers by the transfer clip (W, at the reference port).
+    clipped_unit_w: dict[str, float] = field(default_factory=dict)
 
     @property
     def max_residual_pu(self) -> float:
         return max((abs(v) for v in self.bus_residual_pu.values()), default=0.0)
+
+    @property
+    def clipped_w(self) -> float:
+        return math.fsum(self.clipped_unit_w.values())
 
     @property
     def unserved_w(self) -> float:
@@ -375,8 +394,10 @@ class BalanceSolver:
         z, ev, iters, conv = self._newton(prob, prob.follower_flows(scales), z0)
         total_iters = iters
         direction_of: dict[str, str] = {}
+        clip_frac: dict[str, float] = {}
         exhausted: set[tuple[str, str]] = set()
         routed: set[tuple[str, str]] = set()
+        clipped: set[tuple[str, str]] = set()
         for _ in range(s.max_shed_rounds):
             pick = self._worst_excess(prob, ev, exhausted)
             if pick is None:
@@ -391,6 +412,18 @@ class BalanceSolver:
                     )
                     total_iters += n_it
                     continue
+            if (isl.name, direction) not in clipped:
+                clipped.add((isl.name, direction))
+                transfer = self._transfer_followers(prob, ev, isl, direction, scales)
+                if transfer:
+                    before = {u.name: scales.get(u.name, 1.0) for u in transfer}
+                    scales, z, ev, n_it, conv = self._reduce_group(
+                        prob, isl, direction, transfer, scales, z
+                    )
+                    total_iters += n_it
+                    for name, s0 in before.items():
+                        clip_frac[name] = clip_frac.get(name, 0.0) + s0 - scales.get(name, 1.0)
+                    continue
             group = self._candidates(prob, isl, direction, scales)
             if not group:
                 exhausted.add((isl.name, direction))
@@ -402,7 +435,7 @@ class BalanceSolver:
 
         for v, val in zip(prob.vars, z, strict=True):
             self._z_prev[v] = float(val)
-        return self._finish(prob, ev, scales, direction_of, total_iters, conv)
+        return self._finish(prob, ev, scales, direction_of, total_iters, conv, clip_frac)
 
     # -- Newton ------------------------------------------------------------------------------
 
@@ -552,6 +585,30 @@ class BalanceSolver:
                 side = 1
         return best[0], best[1], iters, best[2]
 
+    def _transfer_followers(
+        self,
+        prob: _Problem,
+        ev: _Eval,
+        isl: Island,
+        direction: str,
+        scales: dict[str, float],
+    ) -> list[Unit]:
+        """Followers with ports in ``isl`` and on another island whose ports in ``isl`` draw
+        power from it (deficit) or feed power into it (surplus)."""
+        buses = set(isl.buses)
+        eps = 1.0e-9 * prob.base[prob.ip[isl.name]]
+        out: list[Unit] = []
+        for u in prob.followers:
+            if len(u.ports) < 2 or scales.get(u.name, 1.0) <= 0.0:
+                continue
+            inside = [p.name for p in u.ports if u.port_buses[p.name] in buses]
+            if not inside or len(inside) == len(u.ports):
+                continue
+            p_in = math.fsum(ev.flows[u.name][p].p_w for p in inside)
+            if (direction == "shed" and p_in > eps) or (direction == "curtail" and p_in < -eps):
+                out.append(u)
+        return out
+
     def _candidates(
         self, prob: _Problem, isl: Island, direction: str, scales: dict[str, float]
     ) -> list[Unit]:
@@ -627,9 +684,11 @@ class BalanceSolver:
         direction_of: dict[str, str],
         iterations: int,
         converged: bool,
+        clip_frac: dict[str, float] | None = None,
     ) -> Solution:
         net, topo = self.net, prob.topo
         flows = ev.flows
+        clip_frac = clip_frac or {}
         port_sum = {
             b: math.fsum(flows[u.name][p].p_w for u, p in net.ports_at_bus[b]) for b in net.buses
         }
@@ -646,6 +705,10 @@ class BalanceSolver:
         for isl in topo.islands:
             x, c = ev.x[isl.name], ev.c[isl.name]
             sigma = x - c
+            if not isl.balancing:
+                # No balancing unit: the slack is the exact net demand of the island's ports
+                # (zero for a dead island), not the Newton variable with its residue.
+                x = sigma = math.fsum(port_sum[b] for b in isl.buses)
             slack_at_bus[isl.root_bus] = sigma
             tol = self.settings.slack_tol_pu * prob.base[prob.ip[isl.name]]
             islands[isl.name] = IslandResult(
@@ -673,6 +736,7 @@ class BalanceSolver:
 
         shed_w: dict[str, float] = {}
         curtailed_unit_w: dict[str, float] = {}
+        clipped_unit_w: dict[str, float] = {}
         limiting: dict[str, bool] = {}
         violations: dict[str, list[str]] = {}
         loss_problems: list[str] = []
@@ -682,12 +746,17 @@ class BalanceSolver:
             r = prob.roles[u.name]
             lim = False
             if r == "follower":
-                reduced = (1.0 - scales.get(u.name, 1.0)) * abs(prob.ref[u.name].p_w)
+                ref = abs(prob.ref[u.name].p_w)
+                cf = clip_frac.get(u.name, 0.0)
+                clipped = cf * ref
+                if u.name in clip_frac:
+                    clipped_unit_w[u.name] = clipped
+                reduced = max(0.0, 1.0 - scales.get(u.name, 1.0) - cf) * ref
                 if direction_of.get(u.name) == "shed":
                     shed_w[u.name] = reduced
                 elif direction_of.get(u.name) == "curtail":
                     curtailed_unit_w[u.name] = reduced
-                lim = prob.ref_clipped[u.name] or reduced > 0.0
+                lim = prob.ref_clipped[u.name] or reduced > 0.0 or clipped > 0.0
             elif r == "balancing":
                 lo, hi = prob.lim[u.name]
                 d = ev.d[u.name]
@@ -719,4 +788,5 @@ class BalanceSolver:
             loss_problems=loss_problems,
             iterations=iterations,
             converged=converged,
+            clipped_unit_w=clipped_unit_w,
         )

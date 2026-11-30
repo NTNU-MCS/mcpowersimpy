@@ -49,7 +49,8 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | KPI | Meaning |
 |---|---|
 | `total_unserved_energy_kwh`, `total_curtailed_energy_kwh` | sum of unserved (curtailed) power times dt |
-| `max_unserved_power_w`, `max_curtailed_power_w`, `unserved_duration_s` | maxima and duration |
+| `max_unserved_power_w`, `max_curtailed_power_w`, `unserved_duration_s` | maxima and duration (a step counts when an island's unserved power exceeds `slack_tol_pu` times its S_base) |
+| `total_clipped_energy_kwh`, `max_clipped_power_w` | reference reduction of transfer followers by the transfer clip (`network_balance.md`) |
 | `max_abs_bus_residual_pu`, `max_abs_bus_residual_w` | largest bus residual of the run |
 | `nonconverged_steps`, `max_solver_iterations` | solver diagnostics |
 | `loss_problem_steps`, `loss_problems` | steps with unit flow problems (`check_port_flows`), first messages |
@@ -63,6 +64,7 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | `unit.<u>.<channel>` | unit metrics (`Unit.channels`: port powers in W and pu, `P_int_W`, `P_loss_W`, unit states) |
 | `unit.<u>.flag_limiting` | 1 if the unit is at a limit in the direction of demand |
 | `unit.<u>.P_shed_W`, `P_curtailed_W` | for units with `shed_priority` or `curtail_priority` >= 1 |
+| `unit.<u>.P_clipped_W` | for units with two or more ports and a mode `P` or `I` (transfer clip) |
 | `bus.<b>.v_pu`, `f_pu` (AC) | bus voltage and frequency held at L1 |
 | `bus.<b>.p_residual_w`, `p_residual_pu` | bus residual |
 | `bus.<b>.unserved_w`, `curtailed_w` | island slack, booked at the island root bus |
