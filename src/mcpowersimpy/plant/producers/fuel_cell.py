@@ -397,6 +397,7 @@ class FuelCell(PlantUnit):
             "rating_port": self.output_port(),
             "p_rated_w": c.p_rated_w,
             "p_max_w": float(self.p_cap),
+            "lhv_kwh_per_kg": c.lhv_kwh_per_kg,
         }
         if c.p_min_pu is not None:
             out["p_min_w"] = c.p_min_pu * c.p_rated_w

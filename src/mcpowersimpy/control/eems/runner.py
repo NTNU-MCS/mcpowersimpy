@@ -66,9 +66,7 @@ class EemsRunner:
             b for b in self.net.buses if f"bus.{b}.demand_w" in self.meas.signals
         ]
         co2 = {
-            u.name: float(u.cfg.co2_kg_per_kg_fuel)
-            for u in self.net.units.values()
-            if hasattr(getattr(u, "cfg", None), "co2_kg_per_kg_fuel")
+            u.name: float(u.co2_factor) for u in self.net.units.values() if hasattr(u, "co2_factor")
         }
         self.forecaster = Forecaster(
             spec.forecast,

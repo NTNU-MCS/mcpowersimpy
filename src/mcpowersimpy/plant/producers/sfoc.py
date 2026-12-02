@@ -194,3 +194,144 @@ def build_sfoc(spec: BaseModel | None, provenance: list[dict[str, Any]]) -> Sfoc
         spec.extrapolate_below_min,
         spec.extrapolate_above_max,
     )
+
+
+# -- convex fuel models for EEMS strategies (WP5) ------------------------------------------------
+
+
+@dataclass(frozen=True)
+class ConvexFuelModel:
+    """Convex fuel-rate model F(P) of a genset, P the electrical output (W), F in kg/s.
+
+    Convexity matters for the fuel rate F(P) = SFOC(P) P, not for SFOC(P): an EEMS that adds
+    fuel rates of several gensets and minimises their sum needs F convex (an LP needs F piecewise
+    linear and convex). The measured curve of the plant is kept; only strategies use this model.
+
+    - ``hull``: lower convex envelope of the samples (P_j, F_j) of the plant mapping on the window
+      [p_min_w, p_max_w] (monotone chain); exact at its vertices, below the plant curve
+      elsewhere. ``segments()`` gives the LP form F >= s_i P + c_i.
+    - ``quadratic``: least-squares fit F = a + b P + c P^2 with c >= 0 (smoothed, the quadratic
+      fuel-rate form of Zahedi et al. 2014); with c < 0 unconstrained, the linear fit is used.
+
+    ``max_dev_g_per_kwh``: largest |SFOC_model - SFOC_plant| over the samples with P > 0.
+    """
+
+    method: str
+    p_w: tuple[float, ...]
+    f_kg_s: tuple[float, ...]
+    coeffs: tuple[float, float, float] | None
+    p_min_w: float
+    p_max_w: float
+    max_dev_g_per_kwh: float
+
+    def fuel_rate(self, p_w: float) -> float:
+        p = min(max(p_w, self.p_min_w), self.p_max_w)
+        if self.coeffs is not None:
+            a, b, c = self.coeffs
+            return a + b * p + c * p * p
+        return _interp(p, self.p_w, self.f_kg_s, False, False)
+
+    def sfoc_g_per_kwh(self, p_w: float) -> float:
+        """Specific fuel consumption of the model (g/kWh) at p_w > 0."""
+        return self.fuel_rate(p_w) * 3.6e9 / p_w
+
+    def segments(self) -> list[tuple[float, float]]:
+        """(slope kg/J, intercept kg/s) of the hull segments; F(P) = max over them on the
+        window (``hull`` only)."""
+        if self.coeffs is not None:
+            raise ValueError("segments() is defined for the hull model")
+        out = []
+        for (p0, f0), (p1, f1) in zip(
+            zip(self.p_w[:-1], self.f_kg_s[:-1], strict=True),
+            zip(self.p_w[1:], self.f_kg_s[1:], strict=True),
+            strict=True,
+        ):
+            s = (f1 - f0) / (p1 - p0)
+            out.append((s, f0 - s * p0))
+        return out
+
+
+def lower_hull(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Lower convex envelope of points sorted by x (Andrew's monotone chain)."""
+    hull: list[tuple[float, float]] = []
+    for p in sorted(points):
+        while len(hull) >= 2:
+            (x1, y1), (x2, y2) = hull[-2], hull[-1]
+            # drop the middle point unless it lies strictly below the chord (convex turn)
+            if (x2 - x1) * (p[1] - y1) - (y2 - y1) * (p[0] - x1) <= 0.0:
+                hull.pop()
+            else:
+                break
+        hull.append(p)
+    return hull
+
+
+def fuel_rate_model(
+    genset: Any,
+    method: Literal["hull", "quadratic"] = "hull",
+    n_grid: int = 200,
+    p_min_w: float | None = None,
+    p_max_w: float | None = None,
+) -> ConvexFuelModel:
+    """Convex fuel model of an ``ACGeneratorSet`` from its own mapping ``fuel_rate_at`` on
+    ``n_grid`` + 1 equidistant outputs over the window. Default window: from the larger of
+    ``p_min_pu`` S and the first point of the SFOC data (an extrapolation below the data is not a
+    measurement) to ``p_max_pu`` S, S the generator rating."""
+    import numpy as np
+
+    from mcpowersimpy.core.contract import StepContext
+
+    if genset._buses is None:
+        raise ValueError(f"genset '{genset.name}' is not attached to a network")
+    c = genset.cfg
+    s_r = genset.s_rating(StepContext(0.0, 1.0, genset._buses))
+    curve = genset._sfoc
+    lo = c.p_min_pu * s_r
+    if len(curve.xs) > 1:
+        if curve.axis == "power_kw":
+            first = curve.xs[0] * 1000.0
+        else:
+            base = (
+                c.engine_rated_power_w
+                if c.fuel_power_basis == "mechanical" and c.engine_rated_power_w
+                else s_r
+            )
+            first = curve.xs[0] * base
+        lo = max(lo, first)
+    lo = lo if p_min_w is None else p_min_w
+    hi = c.p_max_pu * s_r if p_max_w is None else p_max_w
+    if not hi > lo >= 0.0:
+        raise ValueError(f"fuel model window [{lo}, {hi}] W is empty")
+    ps = [lo + (hi - lo) * j / n_grid for j in range(n_grid + 1)]
+    fs = [genset.fuel_rate_at(p) for p in ps]
+    if method == "hull":
+        hull = lower_hull(list(zip(ps, fs, strict=True)))
+        model = ConvexFuelModel(
+            "hull",
+            tuple(p for p, _ in hull),
+            tuple(f for _, f in hull),
+            None,
+            lo,
+            hi,
+            0.0,
+        )
+    elif method == "quadratic":
+        x = np.asarray(ps)
+        y = np.asarray(fs)
+        coef = np.polyfit(x, y, 2)  # c, b, a
+        cq, bq, aq = (float(v) for v in coef)
+        if cq < 0.0:
+            bq, aq = (float(v) for v in np.polyfit(x, y, 1))
+            cq = 0.0
+        model = ConvexFuelModel("quadratic", (), (), (aq, bq, cq), lo, hi, 0.0)
+    else:
+        raise ValueError(f"unknown fuel model method '{method}' (hull, quadratic)")
+    dev = max(
+        (
+            abs(model.sfoc_g_per_kwh(p) - f * 3.6e9 / p)
+            for p, f in zip(ps, fs, strict=True)
+            if p > 0
+        ),
+        default=0.0,
+    )
+    return ConvexFuelModel(model.method, model.p_w, model.f_kg_s, model.coeffs, lo, hi, float(dev))

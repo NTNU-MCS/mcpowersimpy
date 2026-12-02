@@ -50,7 +50,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -88,7 +88,15 @@ class ACGeneratorSetParams(BaseModel):
     sfoc: SfocSpec | None = None
     fuel_power_basis: Literal["p_out", "p_internal", "electrical", "mechanical"] = "p_out"
     engine_rated_power_w: float | None = Field(None, gt=0.0)
-    co2_kg_per_kg_fuel: float = Field(0.0, ge=0.0)
+    # CO2 per kg of fuel; None (not given): C_F of ``fuel`` (WP5, ``kpi.fuels``), else 0. A
+    # given factor that differs from the fuel's C_F overrides it with a build warning (biofuel,
+    # well-to-wake).
+    co2_kg_per_kg_fuel: float | None = Field(None, ge=0.0)
+    fuel: str | None = None
+    lhv_mj_per_kg: float | None = Field(None, gt=0.0)
+    emission_basis: Literal["tank_to_wake", "well_to_wake", "other"] = "tank_to_wake"
+    # Specific NOx emission in g/kWh on the SFOC basis (same spec kinds as sfoc); optional.
+    nox: SfocSpec | None = None
     f_ref_hz: float = Field(50.0, gt=0.0)
     f_no_load_hz: float | None = Field(None, gt=0.0)
     speed_droop_percent: float = Field(0.0, ge=0.0)
@@ -104,6 +112,14 @@ class ACGeneratorSetParams(BaseModel):
     energy_internal_init_kwh: float = 0.0
     i_limit_hit_tol_a: float = Field(0.5, ge=0.0)
     s_limit_hit_tol_va: float = Field(10.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def _fuel_known(self) -> ACGeneratorSetParams:
+        if self.fuel is not None:
+            from mcpowersimpy.kpi.fuels import get_fuel
+
+            get_fuel(self.fuel)
+        return self
 
     @model_validator(mode="after")
     def _engine_rating(self) -> ACGeneratorSetParams:
@@ -154,6 +170,14 @@ class ACGeneratorSet(PlantUnit):
         if self.droop is None:  # without a law the network check reports the droop unit
             self.droop = self.derived_droop()
         self._sfoc = build_sfoc(c.sfoc, self.provenance)
+        self._nox = build_sfoc(c.nox, self.provenance) if c.nox is not None else None
+        if self._nox is not None:  # per instance: NOx channels only with a NOx curve
+            self.extra_channels = (*type(self).extra_channels, "nox_flow_kg_s", "nox_kg")
+            self.kpi_channels = (*type(self).kpi_channels, "nox_flow_kg_s", "nox_kg")
+        self.fuel_info = self._fuel_info()
+        self.co2_factor = float(self.fuel_info["co2_kg_per_kg_fuel"])
+        self.nox_kg = 0.0
+        self._buses = None
         self.p_prev_pu = c.p_init_pu
         self.q_prev_pu = c.q_ref_pu if c.q_init_pu is None else c.q_init_pu
         self.fuel_kg = c.fuel_init_kg
@@ -162,6 +186,67 @@ class ACGeneratorSet(PlantUnit):
         self.energy_internal_kwh = c.energy_internal_init_kwh
 
     # -- helpers -------------------------------------------------------------------------------
+
+    def _fuel_info(self) -> dict[str, Any]:
+        """Fuel, LHV and the CO2 factor used, with its origin and basis (run record)."""
+        c = self.cfg
+        explicit = c.co2_kg_per_kg_fuel is not None
+        info: dict[str, Any] = {
+            "fuel": c.fuel,
+            "lhv_mj_per_kg": c.lhv_mj_per_kg,
+            "co2_kg_per_kg_fuel": c.co2_kg_per_kg_fuel if explicit else 0.0,
+            "co2_origin": "parameter" if explicit else "default (none)",
+            "emission_basis": c.emission_basis,
+            "nox": c.nox is not None,
+        }
+        if c.fuel is not None:
+            from mcpowersimpy.kpi.fuels import get_fuel
+
+            f = get_fuel(c.fuel)
+            if c.lhv_mj_per_kg is None:
+                info["lhv_mj_per_kg"] = f.lhv_mj_per_kg
+            info["cf_co2_table"] = f.cf_co2
+            if explicit and c.co2_kg_per_kg_fuel != f.cf_co2:
+                info["co2_origin"] = "override"
+            else:
+                info["co2_kg_per_kg_fuel"] = f.cf_co2
+                info["co2_origin"] = "fuel table"
+        return info
+
+    def network_warnings(self, network: Any) -> list[str]:
+        info = self.fuel_info
+        if info["co2_origin"] == "override":
+            return [
+                f"genset '{self.name}': co2_kg_per_kg_fuel {info['co2_kg_per_kg_fuel']} overrides "
+                f"C_F {info['cf_co2_table']} of fuel '{info['fuel']}' "
+                f"(basis {info['emission_basis']})"
+            ]
+        return []
+
+    def attach(self, buses: Any) -> None:
+        super().attach(buses)
+        self._buses = buses
+
+    def fuel_rate_at(self, p_out_w: float, q_out_var: float = 0.0) -> float:
+        """Fuel mass flow (kg/s) at the electrical output p_out_w, with the plant's own mapping:
+        losses (stator, fixed), fuel power basis and SFOC curve as in ``commit`` (bus voltage of
+        the present state). Used by the convex fuel models (``sfoc.fuel_rate_model``)."""
+        if self._buses is None:
+            raise ValueError(f"genset '{self.name}' is not attached to a network")
+        c = self.cfg
+        ctx = StepContext(0.0, 1.0, self._buses)
+        s_r = self.s_rating(ctx)
+        d = float(p_out_w)
+        stator, fixed = self.losses_w(ctx, d, q_out_var)
+        p_int = d + stator + fixed
+        x = p_int if c.fuel_power_basis in ("p_internal", "mechanical") else d
+        base = (
+            c.engine_rated_power_w
+            if c.fuel_power_basis == "mechanical" and c.engine_rated_power_w is not None
+            else s_r
+        )
+        sfoc = self._sfoc.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
+        return sfoc * (x / 1000.0) / 3.6e6
 
     def ratings(self, buses):  # type: ignore[override]
         """Base window and ramp (``PlantUnit.ratings``) plus the generator and engine ratings."""
@@ -174,6 +259,7 @@ class ACGeneratorSet(PlantUnit):
             out["p_rated_w"] = p_n
         if c.engine_rated_power_w is not None:
             out["engine_rated_power_w"] = c.engine_rated_power_w
+        out["fuel"] = dict(self.fuel_info)  # type: ignore[assignment]
         return out
 
     def rated_power_w(self) -> float | None:
@@ -291,7 +377,7 @@ class ACGeneratorSet(PlantUnit):
         )
         sfoc = self._sfoc.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
         fuel_flow = sfoc * (x / 1000.0) / 3.6e6
-        co2_flow = fuel_flow * c.co2_kg_per_kg_fuel
+        co2_flow = fuel_flow * self.co2_factor
         self.fuel_kg += fuel_flow * dt_s
         self.co2_kg += co2_flow * dt_s
         self.energy_out_kwh += d / 1000.0 * dt_s / 3600.0
@@ -324,6 +410,12 @@ class ACGeneratorSet(PlantUnit):
             ),
             "flag_srating_limit": float(s_va >= s_r - max(1.0, c.s_limit_hit_tol_va)),
         }
+        if self._nox is not None:
+            nox_flow = self._nox.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
+            nox_flow *= (x / 1000.0) / 3.6e6
+            self.nox_kg += nox_flow * dt_s
+            extra["nox_flow_kg_s"] = nox_flow
+            extra["nox_kg"] = self.nox_kg
         self.p_prev_pu = d / s
         self.q_prev_pu = q_out / s
         return self.finish_metrics(ctx, flows, extra)

@@ -58,13 +58,25 @@ from mcpowersimpy.control.pms.guards import PlantView, signal_channels
 from mcpowersimpy.control.pms.interlocks import Interlocks
 from mcpowersimpy.control.pms.plant_ops import PlantOps
 from mcpowersimpy.control.pms.sequencer import STATE_CODE, Sequencer, check_sequences
-from mcpowersimpy.core.contract import Mode, PortFlow, PortKind, StepContext
+from mcpowersimpy.core.contract import Category, Mode, PortFlow, PortKind, StepContext
+from mcpowersimpy.core.lifecycle import LifecycleState
 from mcpowersimpy.core.network import TopologyError
 from mcpowersimpy.core.registry import UnitRegistry
 from mcpowersimpy.core.solver import BalanceSolver, Solution
 from mcpowersimpy.core.timebase import EventQueue, Timebase
 from mcpowersimpy.io.timeseries import TimeSeries, select_channels
+from mcpowersimpy.kpi.book import KpiBook, KpiConfig
 
+# Lifecycle state codes of the channel unit.<u>.lc_state (WP5).
+LC_CODE = {
+    LifecycleState.OFF: 0.0,
+    LifecycleState.PRECHARGE: 1.0,
+    LifecycleState.READY: 2.0,
+    LifecycleState.RUN: 3.0,
+    LifecycleState.STOPPING: 4.0,
+    LifecycleState.FAULT: 5.0,
+}
+_RESERVE_CATEGORIES = (Category.PRODUCER, Category.STORAGE)
 ENGINE_NOTE = "mcpowersimpy v1 engine (unit contract, L1 network balance)"
 J_PER_KWH = 3.6e6
 
@@ -158,12 +170,22 @@ class Engine:
             return bool(selected_late) or bool(select_channels([name], "kpi", log.channels))
 
         self._late_ok = late_ok
+        # KPI book (WP5, D4.2 Ch. 8): every committed row, independent of the log selection.
+        self.book = KpiBook(
+            self.unit_info,
+            self.bus_info,
+            KpiConfig.from_scenario(scenario),
+            rt.dt_s,
+            rt.steps,
+            self.all_channels,
+        )
 
     def declared_channels(self) -> list[str]:
         """All channels of a row except the supervisor metrics, in log order."""
         out = ["k", "t_s"]
         for u in self.net.units.values():
             out += [f"unit.{u.name}.{c}" for c in u.channels()]
+            out.append(f"unit.{u.name}.lc_state")
             out.append(f"unit.{u.name}.flag_limiting")
             if u.shed_priority > 0:
                 out.append(f"unit.{u.name}.P_shed_W")
@@ -186,6 +208,7 @@ class Engine:
             "system.unserved_power_w",
             "system.curtailed_power_w",
             "system.clipped_power_w",
+            "system.reserve_w",
             "system.max_abs_bus_residual_pu",
             "solver.iterations",
             "solver.converged",
@@ -342,6 +365,7 @@ class Engine:
             row = self._commit(k, t, dt, sol, ramp_free)
             if eems is not None:
                 row.update(eems.after_commit(row, dt))
+            self.book.add(row)
             self._last_row = row
             self.interlocks.record(topo)
             if k % dec == 0:
@@ -369,8 +393,16 @@ class Engine:
         net = self.net
         ctx = StepContext(t, dt, net.buses, ramp_free)
         row: dict[str, float] = {"k": float(k), "t_s": t}
+        reserve = 0.0
         for u in net.units.values():
+            reserve_port = (
+                u.output_port() if u.category in _RESERVE_CATEGORIES and u.is_running else None
+            )
+            cap = u.capability(ctx)[reserve_port] if reserve_port is not None else None
             metrics = u.commit(ctx, sol.flows[u.name], dt)
+            if cap is not None:  # headroom of a running source within the step's window
+                reserve += max(0.0, -cap.p_min_w + metrics[f"{reserve_port}.P_W"])
+            row[f"unit.{u.name}.lc_state"] = LC_CODE[u.lifecycle.state]
             declared = u.channels()
             if len(metrics) != len(declared) or any(c not in metrics for c in declared):
                 raise ValueError(
@@ -409,6 +441,7 @@ class Engine:
             row["pms.alarm"] = float(bool(sq.alarm))
         row["system.unserved_power_w"] = sol.unserved_w
         row["system.curtailed_power_w"] = sol.curtailed_w
+        row["system.reserve_w"] = reserve
         row["system.clipped_power_w"] = sol.clipped_w
         row["system.max_abs_bus_residual_pu"] = sol.max_residual_pu
         row["solver.iterations"] = float(sol.iterations)
@@ -487,6 +520,7 @@ class Engine:
             out["units"] = units
         if self.eems is not None:
             out["eems"] = self.eems.kpis()
+        out["book"] = self.book.result(units, out["pms"], self.event_log)
         return out
 
     @staticmethod

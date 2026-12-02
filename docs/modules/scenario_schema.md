@@ -56,6 +56,7 @@ types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
 | `units` | plant units |
 | `supervisor` | optional PMS/EEMS |
 | `timeline` | time-triggered commands |
+| `kpi` | settings of the KPI book (`dc_link_tol_pu`, `soc_ref`, `reserve_target_w`, `weights`, `prices`; `docs/modules/kpi_book.md`) |
 | `logging` | output profile |
 
 ## Buses and ties

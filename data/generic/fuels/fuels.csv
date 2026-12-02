@@ -1,0 +1,11 @@
+fuel,lhv_mj_per_kg,cf_co2_t_per_t,source
+diesel,42.7,3.206,IMO MEPC.364(79) para. 2.2.1 (Diesel/Gas Oil; ISO 8217 DMX to DMB)
+lfo,41.2,3.151,IMO MEPC.364(79) para. 2.2.1 (Light Fuel Oil; ISO 8217 RMA to RMD)
+hfo,40.2,3.114,IMO MEPC.364(79) para. 2.2.1 (Heavy Fuel Oil; ISO 8217 RME to RMK)
+lpg_propane,46.3,3.000,IMO MEPC.364(79) para. 2.2.1 (LPG propane)
+lpg_butane,45.7,3.030,IMO MEPC.364(79) para. 2.2.1 (LPG butane)
+ethane,46.4,2.927,IMO MEPC.364(79) para. 2.2.1 (Ethane)
+lng,48.0,2.750,IMO MEPC.364(79) para. 2.2.1 (Liquefied Natural Gas)
+methanol,19.9,1.375,IMO MEPC.364(79) para. 2.2.1 (Methanol)
+ethanol,26.8,1.913,IMO MEPC.364(79) para. 2.2.1 (Ethanol)
+hydrogen,120.0,0.0,LHV 120 MJ/kg (33.33 kWh/kg; WP3 fuel-cell record); no carbon (tank-to-wake)

@@ -24,6 +24,7 @@ Reactive power on an AC bus is bookkeeping and not limited.
 | Name | Default | Meaning |
 |---|---|---|
 | `p_max_pu` | 1.0 | output limit in pu of the bus S_base |
+| `co2_g_per_kwh` | 0.0 | CO2 per kWh delivered (shore or grid supply; KPI book `emissions.co2.shore_kg`, WP5) |
 
 ## Tests
 

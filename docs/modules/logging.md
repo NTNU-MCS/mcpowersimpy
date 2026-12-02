@@ -9,19 +9,25 @@ The v1 engine declares every channel before the run (`docs/modules/engine.md`):
 
 - `unit.<u>.<channel>` for the channels of each unit (`Unit.channels`): port powers in W with
   per-unit mirrors (`<port>.P_W`, `<port>.p_pu`; `Q_var`, `q_pu` on AC ports), `P_int_W`,
-  `P_loss_W` and the unit metrics; `unit.<u>.flag_limiting`; `P_shed_W`, `P_curtailed_W` for
+  `P_loss_W` and the unit metrics; `unit.<u>.flag_limiting`; `unit.<u>.lc_state` (lifecycle
+  state code: OFF 0, PRECHARGE 1, READY 2, RUN 3, STOPPING 4, FAULT 5; kpi profile; WP5);
+  `P_shed_W`, `P_curtailed_W` for
   units with a shedding or curtailment priority; `P_clipped_W` for units with two or more ports
   and a mode `P` or `I` (transfer clip, `network_balance.md`). A unit must return exactly its declared
   channels at every step; otherwise the run stops.
 - `bus.<b>.{v_pu, f_pu (AC), p_residual_w, p_residual_pu, unserved_w, curtailed_w}`,
-  `tie.<t>.p_w`, `system.{unserved_power_w, curtailed_power_w, clipped_power_w,
-  max_abs_bus_residual_pu}`,
+  `tie.<t>.p_w`, `system.{unserved_power_w, curtailed_power_w, clipped_power_w, reserve_w,
+  max_abs_bus_residual_pu}` (`reserve_w`: headroom of the running producers and storage at
+  their output ports within the step's window; WP5),
   `solver.{iterations, converged}`, `k`, `t_s`.
 - `supervisor.<metric>`: the metrics returned by the supervisor. The present supervisors return
   some metrics only in some branches; such a channel is added when it first appears and is NaN
   at the rows where it was not returned. Declared supervisor channels are planned for WP5.
 
 Values are float64 in SI units (lower-case per-unit mirrors on the S_base of the port's bus).
+
+The run summary holds the KPI book under `kpis.book` (WP5, `docs/modules/kpi_book.md`), computed
+from every committed row, independent of the profile and the decimation.
 
 ## Profiles
 

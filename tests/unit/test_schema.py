@@ -332,6 +332,30 @@ def test_eems_specs() -> None:
     assert validate(d).pms.gensets[0].method == "eems"  # no table needed
 
 
+def test_kpi_spec() -> None:
+    """WP5: settings of the KPI book."""
+    doc = base_doc()
+    assert validate(doc).kpi.dc_link_tol_pu == 0.01  # chosen default
+    doc["kpi"] = {
+        "dc_link_tol_pu": 0.02,
+        "soc_ref": 0.6,
+        "reserve_target_w": 1.0e5,
+        "weights": {"alpha_cyc": 1.0, "beta_j": 2.0},
+        "prices": {"fuel_per_kg": {"diesel": 1.1}, "bess_cost": 5.0e5, "soh_eol": 0.7},
+    }
+    k = validate(doc).kpi
+    assert k.weights.alpha_rate == 0.0 and k.prices.soh_eol == 0.7
+    for bad, fragment in (
+        ({"prices": {"soh_eol": 1.0}}, "less than 1"),
+        ({"weights": {"alpha_cyc": -1.0}}, "greater than or equal to 0"),
+        ({"dc_link_tol_pu": 0.0}, "greater than 0"),
+        ({"bogus": 1}, "bogus"),
+    ):
+        d = copy.deepcopy(doc)
+        d["kpi"] = bad
+        rejects(d, fragment)
+
+
 def test_logging_spec() -> None:
     doc = base_doc()
     doc["logging"] = {"profile": "full", "format": "csv", "decimation": 10}

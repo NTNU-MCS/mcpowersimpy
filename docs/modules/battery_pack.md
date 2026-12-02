@@ -82,7 +82,8 @@ Flags: `flag_current_limit`, `flag_ramp_limit`, `flag_soc_limit` (SoC gate or en
 
 ## Parameters
 
-`soc_init`, `soh_init`, `vp_init_v`, `i_init_a`, `q_nom_ah`, `eta_c`, `soc_min`, `soc_max`,
+`soc_init`, `soh_init`, `vp_init_v`, `i_init_a`, `q_nom_ah`, `v_nom_v` (datasheet nominal
+voltage for E_nom = Q_nom V_nom; default OCV(SoC = 0.5); WP5), `eta_c`, `soc_min`, `soc_max`,
 `i_discharge_max_a`, `i_charge_max_a`, `di_max_a_per_s`, `c_discharge_max`, `c_charge_max`,
 `c_rate_envelope` (`delta_discharge`, `delta_charge`), `r0_ohm`, `rp_ohm`, `tau_p_s`, `p_max_pu`,
 `p_min_pu`, `ocv`, `v_min_v`, `v_max_v`, `v_term_min_v`, `v_term_max_v`, `thermal`

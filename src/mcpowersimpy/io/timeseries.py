@@ -34,7 +34,7 @@ PROFILES = ("kpi", "standard", "full")
 _RANK = {p: i for i, p in enumerate(PROFILES)}
 
 _UNIT_KPI_SUFFIXES = (".P_W",)
-_UNIT_KPI_NAMES = frozenset({"P_loss_W"})
+_UNIT_KPI_NAMES = frozenset({"P_loss_W", "lc_state"})
 _BUS_TIER = {
     "p_residual_pu": "kpi",
     "unserved_w": "kpi",

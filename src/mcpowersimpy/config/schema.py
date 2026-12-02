@@ -813,6 +813,37 @@ class SupervisorSpec(Strict):
     observation: ObservationSpec = Field(default_factory=ObservationSpec)
 
 
+class KpiWeights(Strict):
+    """Weights of the D4.2 Ch. 8 aging indices: Aging = alpha_cyc EFC + alpha_rate mean|C|,
+    Degrad = beta_v V_decay + beta_j Phi_J (no values given in D4.2: zero by default)."""
+
+    alpha_cyc: float = Field(0.0, ge=0.0)
+    alpha_rate: float = Field(0.0, ge=0.0)
+    beta_v: float = Field(0.0, ge=0.0)
+    beta_j: float = Field(0.0, ge=0.0)
+
+
+class KpiPrices(Strict):
+    """Prices of the cost section of the KPI book (operating cost after Reddy et al. 2024):
+    fuel per kg by fuel name (``hydrogen`` for the fuel cells), FC and battery acquisition cost
+    per unit, battery end-of-life SoH."""
+
+    fuel_per_kg: dict[Name, float] = Field(default_factory=dict)
+    fc_cost: float | None = Field(None, ge=0.0)
+    bess_cost: float | None = Field(None, ge=0.0)
+    soh_eol: float = Field(0.8, gt=0.0, lt=1.0)
+
+
+class KpiSpec(Strict):
+    """Settings of the KPI book (WP5, ``docs/modules/kpi_book.md``)."""
+
+    dc_link_tol_pu: float = Field(0.01, gt=0.0)
+    soc_ref: float = Field(0.5, ge=0.0, le=1.0)
+    reserve_target_w: float | None = Field(None, ge=0.0)
+    weights: KpiWeights | None = None
+    prices: KpiPrices | None = None
+
+
 class LoggingSpec(Strict):
     profile: Literal["kpi", "standard", "full"] = "standard"
     format: Literal["parquet", "csv"] = "parquet"
@@ -830,6 +861,7 @@ class Scenario(Strict):
     supervisor: SupervisorSpec | None = None
     timeline: list[TimelineEvent] = Field(default_factory=list)
     pms: PmsSpec | None = None
+    kpi: KpiSpec = Field(default_factory=KpiSpec)
     logging: LoggingSpec = Field(default_factory=LoggingSpec)
 
     @model_validator(mode="before")

@@ -1,0 +1,613 @@
+"""KPI book of a run (WP5; D4.2 Ch. 8; ``docs/modules/kpi_book.md``).
+
+The engine feeds every committed row (``add``); the book keeps the channels it needs in a
+preallocated matrix and evaluates the KPIs at the end (``result``), independent of the log
+profile and decimation. ``from_run`` replays a written run folder with the same code: exact for
+the ``full`` profile at decimation 1, approximate otherwise (missing channels give None, sums use
+the logged row spacing).
+
+Notation: dt row spacing, sums over all rows, P_out,u = -(sum of the port powers of u) (delivered
+power), E [kWh] = sum P dt / 3.6e6. Units are identified by category and type from the run record
+(``units``, with ``ratings``), never by name.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+BOOK_VERSION = 1
+J_PER_KWH = 3.6e6
+LC_RUN = 3.0
+PMS_STATES = {0: "IDLE", 1: "STARTING", 2: "RUN", 3: "STOPPING", 4: "FAULT"}
+FC_TYPES = ("FuelCell", "FuelCellSystem")
+GENSET_TYPES = ("ACGeneratorSet",)
+_UNIT_METRICS = (
+    "P_loss_W",
+    "P_int_W",
+    "lc_state",
+    "I_b_A",
+    "soc",
+    "soh",
+    "P_ocv_W",
+    "fuel_flow_kg_s",
+    "co2_flow_kg_s",
+    "nox_flow_kg_s",
+    "mdot_h2_kg_s",
+    "k_eol",
+    "P_unserved_W",
+    "P_clipped_W",
+)
+_SYSTEM = (
+    "system.unserved_power_w",
+    "system.curtailed_power_w",
+    "system.clipped_power_w",
+    "system.reserve_w",
+    "pms.state",
+)
+
+
+@dataclass
+class KpiConfig:
+    """Settings of the book (scenario block ``kpi``; prices fall back to the EEMS objectives)."""
+
+    dc_link_tol_pu: float = 0.01
+    soc_ref: float = 0.5
+    reserve_target_w: float | None = None
+    weights: dict[str, float] | None = None
+    prices: dict[str, Any] | None = None
+    slack_tol_pu: float = 1.0e-8
+
+    @classmethod
+    def from_scenario(cls, scenario: Any) -> KpiConfig:
+        k = scenario.kpi
+        sup = scenario.supervisor
+        prices = k.prices.model_dump() if k.prices is not None else None
+        if prices is None and sup is not None:
+            o = sup.objectives
+            if o.fuel_price_per_kg or o.fc_cost is not None or o.bess_cost is not None:
+                prices = {
+                    "fuel_per_kg": dict(o.fuel_price_per_kg),
+                    "fc_cost": o.fc_cost,
+                    "bess_cost": o.bess_cost,
+                    "soh_eol": 0.8,
+                }
+        reserve = k.reserve_target_w
+        if reserve is None and sup is not None:
+            reserve = sup.objectives.reserve_w
+        return cls(
+            dc_link_tol_pu=k.dc_link_tol_pu,
+            soc_ref=k.soc_ref,
+            reserve_target_w=reserve,
+            weights=k.weights.model_dump() if k.weights is not None else None,
+            prices=prices,
+            slack_tol_pu=scenario.runtime.solver.slack_tol_pu,
+        )
+
+
+@dataclass
+class KpiBook:
+    units: list[dict[str, Any]]
+    buses: dict[str, dict[str, Any]]
+    cfg: KpiConfig
+    dt_s: float
+    n_rows: int
+    channels: list[str]
+    cols: list[str] = field(init=False)
+    idx: dict[str, int] = field(init=False)
+    data: np.ndarray = field(init=False)
+    n: int = field(init=False, default=0)
+
+    def __post_init__(self) -> None:
+        avail = set(self.channels)
+        cols: list[str] = []
+        for u in self.units:
+            name = u["name"]
+            cols += [f"unit.{name}.{p}.P_W" for p in u["ports"]]
+            cols += [f"unit.{name}.{m}" for m in _UNIT_METRICS]
+            cols += sorted(
+                c for c in avail if c.startswith(f"unit.{name}.flag_") and c.count(".") == 2
+            )
+        for b in self.buses:
+            cols += [f"bus.{b}.v_pu", f"bus.{b}.p_residual_pu", f"bus.{b}.unserved_w"]
+        cols += list(_SYSTEM)
+        self.cols = [c for c in cols if c in avail]
+        self.idx = {c: i for i, c in enumerate(self.cols)}
+        self.data = np.full((self.n_rows, len(self.cols)), math.nan)
+
+    # -- input --------------------------------------------------------------------------------------
+
+    def add(self, row: dict[str, float]) -> None:
+        self.data[self.n, :] = [row.get(c, math.nan) for c in self.cols]
+        self.n += 1
+
+    def col(self, name: str) -> np.ndarray | None:
+        i = self.idx.get(name)
+        if i is None:
+            return None
+        x = self.data[: self.n, i]
+        return None if np.all(np.isnan(x)) else x
+
+    def _e(self, x: np.ndarray) -> float:
+        return float(np.sum(x)) * self.dt_s / J_PER_KWH
+
+    def _p_out(self, u: dict[str, Any]) -> np.ndarray | None:
+        cols = [self.col(f"unit.{u['name']}.{p}.P_W") for p in u["ports"]]
+        if any(c is None for c in cols):
+            return None
+        return -np.sum(np.vstack(cols), axis=0)  # type: ignore[arg-type]
+
+    # -- result -------------------------------------------------------------------------------------
+
+    def result(
+        self,
+        unit_kpis: dict[str, dict[str, float]] | None = None,
+        pms_kpis: dict[str, Any] | None = None,
+        events: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        unit_kpis = unit_kpis or {}
+        out: dict[str, Any] = {"book_version": BOOK_VERSION, "rows": self.n, "dt_s": self.dt_s}
+        if self.n == 0:
+            return out
+        T = self.n * self.dt_s
+        by_cat: dict[str, list[dict[str, Any]]] = {}
+        for u in self.units:
+            by_cat.setdefault(u["category"], []).append(u)
+        out["energy"], p_out = self._energy(by_cat)
+        out["fuel"], out["h2"], out["emissions"] = self._fuel(by_cat, out["energy"])
+        out["losses"] = self._losses(out["energy"]["prime_kwh"])
+        out["supply"] = self._supply(by_cat)
+        out["grid"] = self._grid()
+        out["compliance"] = self._compliance(p_out)
+        out["storage"] = self._storage(by_cat.get("storage", []), T)
+        out["fuel_cells"] = self._fuel_cells(unit_kpis)
+        out["gensets"] = self._gensets(p_out, out["fuel"])
+        out["pms"] = self._pms(pms_kpis, events)
+        costs = self._costs(out)
+        if costs is not None:
+            out["costs"] = costs
+        return out
+
+    def _energy(self, by_cat):
+        sources: dict[str, dict[str, float]] = {}
+        p_out: dict[str, np.ndarray] = {}
+        prime = 0.0
+        for cat in ("producer", "storage"):
+            for u in by_cat.get(cat, []):
+                p = self._p_out(u)
+                if p is None:
+                    continue
+                p_out[u["name"]] = p
+                e_out, e_in = self._e(np.maximum(p, 0.0)), self._e(np.maximum(-p, 0.0))
+                sources[u["name"]] = {"out_kwh": e_out, "in_kwh": e_in}
+                if cat == "producer":
+                    prime += e_out
+        for u in by_cat.get("converter", []) + by_cat.get("consumer", []):
+            p = self._p_out(u)
+            if p is not None:
+                p_out[u["name"]] = p
+        d_store = 0.0
+        for u in by_cat.get("storage", []):
+            ocv = self.col(f"unit.{u['name']}.P_ocv_W")
+            if ocv is not None:
+                d_store -= self._e(ocv)  # P_ocv = OCV i, i > 0 discharging
+        served = 0.0
+        unserved = 0.0
+        for u in by_cat.get("consumer", []):
+            if u["name"] in p_out:
+                served += self._e(-p_out[u["name"]])
+            x = self.col(f"unit.{u['name']}.P_unserved_W")
+            if x is not None:
+                unserved += self._e(x)
+        return {
+            "sources": sources,
+            "prime_kwh": prime,
+            "storage_delta_kwh": d_store,
+            "prime_soc_corrected_kwh": prime - d_store,
+            "load_served_kwh": served,
+            "load_demand_kwh": served + unserved,
+        }, p_out
+
+    def _fuel(self, by_cat, energy):
+        per: dict[str, dict[str, Any]] = {}
+        by_fuel: Counter[str] = Counter()
+        fuel_energy = 0.0
+        co2 = 0.0
+        nox = 0.0
+        has_nox = False
+        for u in by_cat.get("producer", []):
+            name = u["name"]
+            flow = self.col(f"unit.{name}.fuel_flow_kg_s")
+            if flow is None:
+                continue
+            kg = float(np.sum(flow)) * self.dt_s
+            info = u.get("ratings", {}).get("fuel", {}) or {}
+            fname = info.get("fuel") or "unspecified"
+            e_out = energy["sources"].get(name, {}).get("out_kwh", 0.0)
+            per[name] = {
+                "fuel": fname,
+                "kg": kg,
+                "sfoc_mean_g_per_kwh": 1000.0 * kg / e_out if e_out > 0.0 else None,
+            }
+            by_fuel[fname] += kg
+            lhv = info.get("lhv_mj_per_kg")
+            if lhv:
+                fuel_energy += kg * lhv / 3.6
+            c = self.col(f"unit.{name}.co2_flow_kg_s")
+            if c is not None:
+                co2 += float(np.sum(c)) * self.dt_s
+            n = self.col(f"unit.{name}.nox_flow_kg_s")
+            if n is not None:
+                has_nox = True
+                nox += float(np.sum(n)) * self.dt_s
+        h2: dict[str, Any] = {}
+        h2_total = 0.0
+        for u in by_cat.get("producer", []):
+            if u["type"] not in FC_TYPES:
+                continue
+            m = self.col(f"unit.{u['name']}.mdot_h2_kg_s")
+            if m is None:
+                continue
+            kg = float(np.sum(m)) * self.dt_s
+            h2[u["name"]] = {"kg": kg}
+            h2_total += kg
+            lhv = u.get("ratings", {}).get("lhv_kwh_per_kg")
+            if lhv:
+                fuel_energy += kg * lhv
+        shore = 0.0
+        for u in by_cat.get("producer", []):
+            g = u.get("ratings", {}).get("co2_g_per_kwh")
+            if g:
+                shore += energy["sources"].get(u["name"], {}).get("out_kwh", 0.0) * g / 1000.0
+        co2 += shore
+        served = energy["load_served_kwh"]
+        emissions: dict[str, Any] = {
+            "co2": {
+                "kg": co2,
+                "shore_kg": shore,
+                "g_per_kwh_served": 1000.0 * co2 / served if served > 0.0 else None,
+            }
+        }
+        if has_nox:
+            emissions["nox"] = {"kg": nox}
+        fuel = {
+            "units": per,
+            "by_fuel": dict(sorted(by_fuel.items())),
+            "total_kg": float(sum(by_fuel.values())),
+            "energy_kwh": fuel_energy,
+        }
+        return fuel, {"units": h2, "total_kg": h2_total}, emissions
+
+    def _losses(self, prime: float):
+        stages: dict[str, dict[str, Any]] = {}
+        by_type: Counter[str] = Counter()
+        for u in self.units:
+            name = u["name"]
+            loss = self.col(f"unit.{name}.P_loss_W")
+            if loss is None:
+                continue
+            kwh = self._e(loss)
+            entry: dict[str, Any] = {"kwh": kwh, "eta": None}
+            ports = [self.col(f"unit.{name}.{p}.P_W") for p in u["ports"]]
+            if all(c is not None for c in ports):
+                pm = np.vstack(ports)  # type: ignore[arg-type]
+                if u["category"] == "converter":
+                    e_in = self._e(np.sum(np.maximum(pm, 0.0), axis=0))
+                    e_out = self._e(np.sum(np.maximum(-pm, 0.0), axis=0))
+                    entry["eta"] = e_out / e_in if e_in > 0.0 else None
+                elif u["type"] in GENSET_TYPES:
+                    p_int = self.col(f"unit.{name}.P_int_W")
+                    if p_int is not None:
+                        e_air = self._e(p_int)
+                        e_out = self._e(-np.sum(pm, axis=0))
+                        entry["eta"] = e_out / e_air if e_air > 0.0 else None
+                elif u["category"] == "consumer":
+                    p_int = self.col(f"unit.{name}.P_int_W")
+                    e_in = self._e(np.sum(pm, axis=0))
+                    if p_int is not None and e_in > 0.0:
+                        entry["eta"] = self._e(-p_int) / e_in
+            stages[name] = entry
+            by_type[u["type"]] += kwh
+        total = float(sum(e["kwh"] for e in stages.values()))
+        for e in stages.values():
+            e["share"] = e["kwh"] / total if total > 0.0 else None
+        return {
+            "stages": stages,
+            "by_type": {k: {"kwh": v} for k, v in sorted(by_type.items())},
+            "total_kwh": total,
+            "share_of_prime": total / prime if prime > 0.0 else None,
+        }
+
+    def _runs(self, mask: np.ndarray) -> tuple[int, int]:
+        """Number of runs of True and the longest run length (rows)."""
+        if not mask.any():
+            return 0, 0
+        m = mask.astype(np.int8)
+        edges = np.diff(np.concatenate(([0], m, [0])))
+        starts, ends = np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)
+        return len(starts), int(np.max(ends - starts))
+
+    def _supply(self, by_cat):
+        out: dict[str, Any] = {}
+        uns = self.col("system.unserved_power_w")
+        if uns is not None:
+            out["unserved_kwh"] = self._e(uns)
+            out["max_unserved_w"] = float(np.max(uns))
+        any_mask = np.zeros(self.n, dtype=bool)
+        by_bus: dict[str, dict[str, float]] = {}
+        events = 0
+        longest = 0
+        for b, info in self.buses.items():
+            x = self.col(f"bus.{b}.unserved_w")
+            if x is None:
+                continue
+            mask = x > self.cfg.slack_tol_pu * info["s_base_va"]
+            any_mask |= mask
+            n_ev, run = self._runs(mask)
+            if n_ev:
+                by_bus[b] = {"kwh": self._e(x), "events": n_ev, "max_duration_s": run * self.dt_s}
+            events += n_ev
+            longest = max(longest, run)
+        n_any, run_any = self._runs(any_mask)
+        out["unserved_duration_s"] = float(np.sum(any_mask)) * self.dt_s
+        out["blackout"] = {
+            "events": n_any,
+            "max_duration_s": run_any * self.dt_s,
+            "by_bus": by_bus,
+        }
+        loads = {}
+        for u in by_cat.get("consumer", []):
+            x = self.col(f"unit.{u['name']}.P_unserved_W")
+            if x is not None:
+                loads[u["name"]] = {"unserved_kwh": self._e(x)}
+        out["loads"] = loads
+        for key, ch in (("clipped_kwh", "clipped_power_w"), ("curtailed_kwh", "curtailed_power_w")):
+            x = self.col(f"system.{ch}")
+            if x is not None:
+                out[key] = self._e(x)
+        clipped = {}
+        for u in self.units:
+            x = self.col(f"unit.{u['name']}.P_clipped_W")
+            if x is not None:
+                clipped[u["name"]] = {"kwh": self._e(x)}
+        out["clipped"] = clipped
+        return out
+
+    def _grid(self):
+        res = {}
+        dc = {}
+        tol = self.cfg.dc_link_tol_pu
+        for b, info in self.buses.items():
+            r = self.col(f"bus.{b}.p_residual_pu")
+            if r is not None:
+                res[b] = {"max_abs_residual_pu": float(np.max(np.abs(r)))}
+            v = self.col(f"bus.{b}.v_pu")
+            if v is not None and info["kind"] == "DC":
+                dev = np.abs(v - 1.0)
+                dc[b] = {
+                    "max_abs_v_dev_pu": float(np.max(dev)),
+                    "time_outside_tol_s": float(np.sum(dev > tol)) * self.dt_s,
+                }
+        overall = max((e["max_abs_residual_pu"] for e in res.values()), default=None)
+        return {"max_abs_residual_pu": overall, "by_bus": res, "dc": dc, "dc_link_tol_pu": tol}
+
+    def _compliance(self, p_out):
+        limits: dict[str, dict[str, float]] = {}
+        for u in self.units:
+            prefix = f"unit.{u['name']}.flag_"
+            flags = {}
+            for c in self.cols:
+                if c.startswith(prefix):
+                    x = self.col(c)
+                    if x is not None:
+                        flags[c.rsplit(".", 1)[1] + "_s"] = float(np.sum(x > 0.5)) * self.dt_s
+            if flags:
+                limits[u["name"]] = flags
+        ramp: dict[str, dict[str, float]] = {}
+        for u in self.units:
+            r = u.get("ratings", {})
+            rate = r.get("ramp_w_per_s")
+            port = r.get("rating_port")
+            if not rate or port is None:
+                continue
+            p = self.col(f"unit.{u['name']}.{port}.P_W")
+            if p is None or self.n < 2:
+                continue
+            ratio = np.abs(np.diff(-p)) / (rate * self.dt_s)
+            lc = self.col(f"unit.{u['name']}.lc_state")
+            running = np.ones(self.n - 1, dtype=bool)
+            if lc is not None:
+                running = (lc[1:] == LC_RUN) & (lc[:-1] == LC_RUN)
+            ratio = np.where(running, ratio, 0.0)
+            over = ratio > 1.0 + 1e-9
+            n_ev, _ = self._runs(over)
+            ramp[u["name"]] = {
+                "events": n_ev,
+                "time_s": float(np.sum(over)) * self.dt_s,
+                "max_ratio": float(np.max(ratio)) if len(ratio) else 0.0,
+            }
+        out: dict[str, Any] = {"limits": limits, "ramp": ramp}
+        res = self.col("system.reserve_w")
+        if res is not None:
+            target = self.cfg.reserve_target_w
+            out["reserve"] = {
+                "min_w": float(np.min(res)),
+                "target_w": target,
+                "below_target_s": (
+                    float(np.sum(res < target)) * self.dt_s if target is not None else None
+                ),
+            }
+        return out
+
+    def _storage(self, units, T):
+        out = {}
+        w = self.cfg.weights
+        for u in units:
+            name = u["name"]
+            r = u.get("ratings", {})
+            p = self._p_out(u)
+            entry: dict[str, Any] = {}
+            if p is not None:
+                entry["throughput_kwh"] = self._e(np.abs(p))
+            i = self.col(f"unit.{name}.I_b_A")
+            q = r.get("q_nom_ah")
+            if i is not None:
+                ah = float(np.sum(np.abs(i))) * self.dt_s / 3600.0
+                entry["throughput_ah"] = ah
+                if q:
+                    entry["efc"] = ah / (2.0 * q)
+                    c_rate = np.abs(i) / r.get("i_1c_a", q)
+                    entry["mean_abs_c_rate"] = float(np.sum(c_rate)) * self.dt_s / T
+                    entry["max_abs_c_rate"] = float(np.max(c_rate))
+            soc = self.col(f"unit.{name}.soc")
+            if soc is not None:
+                entry.update(
+                    soc_min=float(np.min(soc)),
+                    soc_max=float(np.max(soc)),
+                    soc_final=float(soc[-1]),
+                    soc_dev_h=float(np.sum(np.abs(soc - self.cfg.soc_ref))) * self.dt_s / 3600.0,
+                )
+            soh = self.col(f"unit.{name}.soh")
+            if soh is not None:
+                entry["dsoh"] = float(soh[0] - soh[-1])
+            if r.get("e_nom_wh"):
+                entry["e_nom_kwh"] = r["e_nom_wh"] / 1000.0
+                entry["e_nom_basis"] = r.get("e_nom_basis")
+            if w is not None and "efc" in entry:
+                entry["aging"] = (
+                    w["alpha_cyc"] * entry["efc"] + w["alpha_rate"] * entry["mean_abs_c_rate"]
+                )
+            out[name] = entry
+        return out
+
+    def _fuel_cells(self, unit_kpis):
+        out = {}
+        w = self.cfg.weights
+        for u in self.units:
+            if u["type"] not in FC_TYPES:
+                continue
+            k = dict(unit_kpis.get(u["name"], {}))
+            entry = {
+                key: k.get(key)
+                for key in ("h2_kg", "dv_v", "q_through_ah", "v_decay_v_per_ah", "phi_j", "k_eol")
+            }
+            entry["n_starts"] = k.get("n_starts")
+            ke = self.col(f"unit.{u['name']}.k_eol")
+            entry["dk_eol"] = float(ke[-1] - ke[0]) if ke is not None else None
+            if (
+                w is not None
+                and entry["v_decay_v_per_ah"] is not None
+                and entry["phi_j"] is not None
+            ):
+                entry["degrad"] = (
+                    w["beta_v"] * entry["v_decay_v_per_ah"] + w["beta_j"] * entry["phi_j"]
+                )
+            out[u["name"]] = entry
+        return out
+
+    def _gensets(self, p_out, fuel):
+        out = {}
+        for u in self.units:
+            if u["type"] not in GENSET_TYPES:
+                continue
+            name = u["name"]
+            lc = self.col(f"unit.{name}.lc_state")
+            p = p_out.get(name)
+            entry: dict[str, Any] = {
+                "energy_kwh": self._e(np.maximum(p, 0.0)) if p is not None else None,
+                "fuel_kg": fuel["units"].get(name, {}).get("kg"),
+            }
+            if lc is not None:
+                run = lc == LC_RUN
+                entry["starts"] = int(np.sum(run[1:] & ~run[:-1]))
+                entry["stops"] = int(np.sum(~run[1:] & run[:-1]))
+                entry["running_h"] = float(np.sum(run)) * self.dt_s / 3600.0
+                s_r = u.get("ratings", {}).get("s_rating_va")
+                if p is not None and s_r and run.any():
+                    entry["mean_load_pu"] = float(np.mean(p[run])) / s_r
+            out[name] = entry
+        return out
+
+    def _pms(self, pms_kpis, events):
+        out: dict[str, Any] = {}
+        st = self.col("pms.state")
+        if st is not None:
+            out["time_in_state_s"] = {
+                label: float(np.sum(st == code)) * self.dt_s for code, label in PMS_STATES.items()
+            }
+        if pms_kpis:
+            for key in ("alarms", "timeouts", "rejected_commands", "role_rejections"):
+                if key in pms_kpis:
+                    out[key] = pms_kpis[key]
+            if "gensets" in pms_kpis:
+                out["gensets"] = pms_kpis["gensets"]
+        if events is not None:
+            rej = Counter(
+                str(e.get("source", "timeline")) for e in events if e.get("accepted") is False
+            )
+            out["rejected_by_source"] = dict(sorted(rej.items()))
+        return out
+
+    def _costs(self, out):
+        pr = self.cfg.prices
+        if not pr:
+            return None
+        fuel_prices = pr.get("fuel_per_kg") or {}
+        c_fuel = sum(kg * fuel_prices.get(f, 0.0) for f, kg in out["fuel"]["by_fuel"].items())
+        c_h2 = out["h2"]["total_kg"] * fuel_prices.get("hydrogen", 0.0)
+        c_fc = 0.0
+        if pr.get("fc_cost"):
+            c_fc = sum(pr["fc_cost"] * (e.get("dk_eol") or 0.0) for e in out["fuel_cells"].values())
+        c_bat = 0.0
+        if pr.get("bess_cost"):
+            c_bat = sum(
+                pr["bess_cost"] * (e.get("dsoh") or 0.0) / (1.0 - pr.get("soh_eol", 0.8))
+                for e in out["storage"].values()
+            )
+        return {
+            "fuel": c_fuel,
+            "h2": c_h2,
+            "fc_degradation": c_fc,
+            "bess_degradation": c_bat,
+            "total": c_fuel + c_h2 + c_fc + c_bat,
+        }
+
+
+def from_run(run_dir: Path | str, cfg: KpiConfig | None = None) -> dict[str, Any]:
+    """KPI book recomputed from a written run folder (``run.json`` and the time series)."""
+    from mcpowersimpy.io.writers import read_timeseries
+
+    run_dir = Path(run_dir)
+    rec = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    df = read_timeseries(run_dir / (rec["logging"].get("file") or "timeseries.parquet"))
+    dt = float(rec["runtime"]["dt_s"]) * int(rec["logging"].get("decimation", 1) or 1)
+    if cfg is None:
+        cfg = KpiConfig(slack_tol_pu=float(rec["runtime"]["solver"].get("slack_tol_pu", 1e-8)))
+    buses = rec.get("buses") or {}
+    if not buses:  # record version 1: kinds from the channel names (bases unknown)
+        names = {c.split(".")[1] for c in df.columns if c.startswith("bus.")}
+        buses = {
+            b: {"kind": "AC" if f"bus.{b}.f_pu" in df.columns else "DC", "s_base_va": math.nan}
+            for b in names
+        }
+    book = KpiBook(rec.get("units", []), buses, cfg, dt, len(df), list(df.columns))
+    if book.cols:
+        book.data[:, :] = df[book.cols].to_numpy(dtype=float)
+    book.n = len(df)
+    result = book.result(
+        rec.get("kpis", {}).get("units"), rec.get("kpis", {}).get("pms"), rec.get("events")
+    )
+    result["recomputed"] = {
+        "from": "run folder",
+        "decimation": int(rec["logging"].get("decimation", 1) or 1),
+        "profile": rec["logging"].get("profile"),
+        "exact": rec["logging"].get("profile") == "full"
+        and int(rec["logging"].get("decimation", 1) or 1) == 1,
+    }
+    return result

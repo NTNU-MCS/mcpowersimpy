@@ -19,7 +19,8 @@ gensets on one AC bus), `P`, `standby`, `off`.
                                                   core, friction and windage losses)
     P_loss   = P_ac + P_int = P_stator + P_fixed
     m_fuel   = SFOC(x / P_base, x / 1000) x / 3.6e9 kg/s
-    m_CO2    = co2_kg_per_kg_fuel m_fuel
+    m_CO2    = k_CO2 m_fuel                  (k_CO2: co2_kg_per_kg_fuel, else C_F of `fuel`, else 0)
+    m_NOx    = SNOx(x / P_base, x / 1000) x / 3.6e9 kg/s   (with a `nox` curve, g/kWh)
 
 Fuel power basis x (`fuel_power_basis`): `electrical` (alias `p_out`, default) x = D;
 `mechanical` x = P_int = D / eta_gen, eta_gen = D / (D + P_stator + P_fixed), the conversion of
@@ -76,10 +77,22 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 
 `p_min_pu`, `p_max_pu`, `enforce_p_min_when_running`, `q_ref_pu`, `q_min_pu`, `q_max_pu`,
 `ramp_p_pu_per_s`, `ramp_q_pu_per_s`, `s_rating_va`, `i_ac_max_a`, `rs_pu`, `p_fixed_loss_w`,
-`sfoc`, `fuel_power_basis`, `engine_rated_power_w`, `co2_kg_per_kg_fuel`, `f_ref_hz`, `f_no_load_hz`,
+`sfoc`, `fuel_power_basis`, `engine_rated_power_w`, `co2_kg_per_kg_fuel` (None: C_F of `fuel`,
+else 0), `fuel` (name in `data/generic/fuels/fuels.csv`), `lhv_mj_per_kg` (override of the fuel's
+LHV), `emission_basis` (`tank_to_wake`, `well_to_wake`, `other`), `nox` (SFOC spec kinds, g/kWh;
+adds the channels `nox_flow_kg_s`, `nox_kg`), `f_ref_hz`, `f_no_load_hz`,
 `speed_droop_percent`, `governor` (`droop`, `isochronous`), `p_rated_for_droop_w`,
 `voltage_droop_percent`, `q_rated_for_droop_var`, initial values, limit-flag tolerances. The v0.1
 `v_ref_pu` is the unit field `v_ref_pu`.
+
+## Fuel, emissions and convex fuel models (WP5)
+
+The fuel of record (`fuel`) sets the CO2 factor and the LHV of the KPI book; a different
+`co2_kg_per_kg_fuel` overrides C_F with a build warning, and the run record keeps the factor, its
+origin and its basis (`ratings.fuel`; `docs/modules/kpi_book.md`). `fuel_rate_at(p_out_w,
+q_out_var)` returns the fuel flow of the plant mapping at a given output (the same equations as
+above, at the present bus voltage); `plant.producers.sfoc.fuel_rate_model` builds convex fuel
+models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
 
 ## Notation and equation differences
 

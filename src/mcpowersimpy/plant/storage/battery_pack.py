@@ -145,6 +145,8 @@ class BatteryPackParams(_Strict):
     vp_init_v: float = 0.0
     i_init_a: float = 0.0
     q_nom_ah: float = Field(1000.0, gt=0.0)
+    # Nominal pack voltage (datasheet) for E_nom = Q_nom V_nom; default OCV(SoC = 0.5) (WP5).
+    v_nom_v: float | None = Field(None, gt=0.0)
     eta_c: float = Field(0.98, gt=0.0, le=1.0)
     soc_min: float = Field(0.05, ge=0.0, le=1.0)
     soc_max: float = Field(0.95, ge=0.0, le=1.0)
@@ -250,17 +252,18 @@ class BatteryPack(PlantUnit):
 
     def ratings(self, buses):  # type: ignore[override]
         """Base window and ramp plus the nominal capacity: Q_nom (Ah), the 1 C current
-        I_1C = Q_nom / 1 h, V_nom = OCV(SoC = 0.5) and E_nom = Q_nom V_nom (Wh), and the current
-        limits."""
+        I_1C = Q_nom / 1 h, V_nom (parameter ``v_nom_v``, datasheet nominal; default
+        OCV(SoC = 0.5)) and E_nom = Q_nom V_nom (Wh) with its basis, and the current limits."""
         out = super().ratings(buses)
         c = self.cfg
-        v_nom = self.ocv_v(0.5)
+        v_nom = c.v_nom_v if c.v_nom_v is not None else self.ocv_v(0.5)
         out.update(
             {
                 "q_nom_ah": c.q_nom_ah,
                 "i_1c_a": c.q_nom_ah,
                 "v_nom_v": v_nom,
                 "e_nom_wh": c.q_nom_ah * v_nom,
+                "e_nom_basis": "v_nom_v" if c.v_nom_v is not None else "ocv_0.5",
                 "i_discharge_max_a": c.i_discharge_max_a,
                 "i_charge_max_a": c.i_charge_max_a,
             }

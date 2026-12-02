@@ -144,6 +144,15 @@ ceil(h / step) - 1; `step_s` defaults to the plan step, else T_eems.
 by the scenario seed. Reference events are not forecast. Prices come from the objectives, CO2
 factors from the genset parameters.
 
+## Fuel models
+
+`io.fuel_model(role, method="hull" | "quadratic", n_grid=..., p_min_w=..., p_max_w=...)`
+returns a convex fuel model of a genset built from the plant's own fuel mapping
+(`docs/modules/sfoc_convex.md`): `fuel_rate(p_w)`, `sfoc_g_per_kwh(p_w)` and, for the hull,
+`segments()` in LP form. The plant keeps its measured SFOC curve. The hull is the model of
+record; it under-predicts the fuel by up to its `max_dev_g_per_kwh` (for the Sørensen
+variable-speed curve 13.6 g/kWh at 175 kW, about 6 %).
+
 ## Objectives
 
 `supervisor.objectives` (and timeline events `{action: objectives, at_s, set: {...}}`, which

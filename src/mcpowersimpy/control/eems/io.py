@@ -232,6 +232,24 @@ class EemsIO:
             step_s = rt.rates.step_s or rt.rates.eems_period_s
         return rt.forecaster.forecast(rt.t, h_s, step_s, rt.observed_demand())
 
+    def fuel_model(self, role: str, method: str = "hull", **kwargs: Any) -> Any:
+        """Convex fuel model of the genset of ``role`` (``plant.producers.sfoc.fuel_rate_model``:
+        ``hull`` or ``quadratic``; keyword arguments ``n_grid``, ``p_min_w``, ``p_max_w``). The
+        plant keeps its measured SFOC curve; the model is for convex strategies (WP5)."""
+        from mcpowersimpy.plant.producers.sfoc import fuel_rate_model
+
+        name = self.roles.unit(role)
+        if name is None:
+            raise ValueError(f"unknown unit role '{role}'")
+        unit = self._rt.net.units[name]
+        if not callable(getattr(unit, "fuel_rate_at", None)):
+            raise ValueError(f"unit '{name}' has no fuel model (not a genset)")
+        key = (name, method, tuple(sorted(kwargs.items())))
+        cache = self.__dict__.setdefault("_fuel_models", {})
+        if key not in cache:
+            cache[key] = fuel_rate_model(unit, method, **kwargs)  # type: ignore[arg-type]
+        return cache[key]
+
     def observe(self, t_s: float | None = None) -> Observation:
         """Snapshot of the plant at the present EEMS run (``t_s`` None or the present time)."""
         rt = self._rt

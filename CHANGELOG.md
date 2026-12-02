@@ -39,6 +39,32 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- KPI book (WP5; D4.2 Ch. 8; `docs/modules/kpi_book.md`): `kpis.book` in every run summary,
+  from every committed row: energy per source, prime energy (also SoC-corrected), stored-energy
+  change, served and demanded load energy; fuel per genset and per fuel, mean SFOC, fuel energy,
+  hydrogen mass; CO2 (also per kWh served and from shore supply) and NOx; per-stage losses, shares
+  and efficiencies (genset on the air-gap power, package review S4); unserved energy and
+  duration, blackout events, per-load unserved, clipped and curtailed energy; bus residuals and
+  DC-bus voltage deviation; time per limit flag, ramp violations as events, spinning reserve;
+  battery throughput (Ah and kWh), EFC on the Ah basis, mean and maximum |C-rate|, SoC statistics,
+  SoC deviation (Reddy et al. 2024), SoH change, E_nom; fuel-cell degradation inputs (V_decay,
+  Phi_J, k_eol); genset starts, stops, running hours and mean load; time per PMS state and
+  rejected commands by source; aging indices with weights and costs with prices (scenario block
+  `kpi`). `kpi.book.from_run` recomputes the book from a run folder (exact for the `full`
+  profile at decimation 1).
+- Fuel data `data/generic/fuels/fuels.csv` (IMO MEPC.364(79) LCV and C_F; hydrogen) and genset
+  parameters `fuel`, `lhv_mj_per_kg`, `emission_basis` and `nox` (specific NOx curve, channels
+  `nox_flow_kg_s`, `nox_kg`); the CO2 factor defaults to the fuel's C_F, an explicit different
+  factor overrides it with a build warning; factor, origin and basis in the run record.
+  `kpi.emissions.imo_nox_limit_g_per_kwh` (MARPOL Annex VI reg. 13 Tier limits).
+  `PowerSource.co2_g_per_kwh` (shore or grid supply).
+- Convex fuel models for EEMS strategies (`docs/modules/sfoc_convex.md`):
+  `ACGeneratorSet.fuel_rate_at`, `plant.producers.sfoc.fuel_rate_model` (`hull`: lower convex
+  envelope with LP segments; `quadratic`: least squares with c >= 0), `EemsIO.fuel_model`; the
+  measured SFOC curves are unchanged (the Sørensen variable-speed curve keeps its two minima).
+- `BatteryPack.v_nom_v` (datasheet nominal voltage for E_nom; default OCV(SoC = 0.5)); E_nom and
+  its basis in the unit ratings.
+- Channels `unit.<u>.lc_state` (lifecycle state code, kpi profile) and `system.reserve_w`.
 - EEMS API 1.0 (WP5; D4.2 Sec. 6.4 and Ch. 7; `docs/modules/eems_api.md`): strategy classes
   (`control.eems.EemsStrategy` with `set_objectives`, `plan(t, h)`, `step`; `PlanFollower`
   applies a plan sample-and-hold) and the simulator side `EemsIO`: typed `observe()` (bus
@@ -313,6 +339,8 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- `ACGeneratorSet.co2_kg_per_kg_fuel` defaults to None (WP5): without `fuel` the factor is 0 as
+  before; with `fuel` it is the fuel's C_F.
 - Supervisors (WP5): `RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms` and `SocChargePlan`
   are `EemsStrategy` baselines around the unchanged functions (all generic KPIs bit-identical);
   `supervisor_factory.SUPERVISORS` maps the built-in names to these classes. A supervisor
@@ -458,6 +486,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 
 ### Known issues
 Pre-existing in v0.1.
+- `AverageFuelStrategicLoadingPms` evaluates the SFOC curve on the electrical output on the
+  generator rating and ignores `fuel_power_basis` and `engine_rated_power_w`; no tracked scenario
+  combines it with the mechanical basis (WP5, `docs/modules/sfoc_convex.md`).
 - `systems/sst_vessel_bess_avg_fuel_duration`: the duration-based average-fuel rule never
   dispatches the BESS with the generic SFOC curve.
 

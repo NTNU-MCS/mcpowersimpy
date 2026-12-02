@@ -33,6 +33,8 @@ from mcpowersimpy.plant.common import INF, PlantUnit
 class PowerSourceParams(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     p_max_pu: float = Field(1.0, ge=0.0)
+    # CO2 per kWh delivered (shore or grid supply; KPI book emissions, WP5); default none.
+    co2_g_per_kwh: float = Field(0.0, ge=0.0)
 
 
 @register_unit(PowerSourceParams)
@@ -46,6 +48,11 @@ class PowerSource(PlantUnit):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.cfg = PowerSourceParams.model_validate(self.params)
+
+    def ratings(self, buses):  # type: ignore[override]
+        out = super().ratings(buses)
+        out["co2_g_per_kwh"] = self.cfg.co2_g_per_kwh
+        return out
 
     def set_mode(self, mode: Mode | str, port: str | None = None) -> None:
         m = Mode(mode)
