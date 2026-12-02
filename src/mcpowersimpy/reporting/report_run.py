@@ -11,6 +11,8 @@ matplotlib.use("Agg")  # the report only writes files; no GUI backend (Tk) is ne
 import matplotlib.pyplot as plt
 import pandas as pd
 
+from mcpowersimpy.io.writers import read_timeseries
+
 # Unit types whose single port delivers the fuel-cell net power (selected by type, not name).
 FUEL_CELL_TYPES = ("FuelCell", "FuelCellSystem")
 
@@ -47,7 +49,7 @@ def _read_v1_run(output_dir: Path) -> tuple[pd.DataFrame, dict[str, Any]] | None
     record = json.loads(run_path.read_text(encoding="utf-8"))
     log = record.get("logging", {})
     ts_path = output_dir / str(log.get("file") or "timeseries.parquet")
-    df = pd.read_parquet(ts_path) if ts_path.suffix == ".parquet" else pd.read_csv(ts_path)
+    df = read_timeseries(ts_path)
     extra: dict[str, pd.Series] = {}
     for u in record.get("units", []):
         name, ports = u["name"], list(u["ports"])

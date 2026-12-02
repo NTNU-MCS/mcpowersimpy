@@ -92,6 +92,7 @@ class InverterParams(BaseModel):
 @register_unit(InverterParams)
 class LvdcLvacInverter(EtaTwoPortBase):
     category = Category.CONVERTER
+    rating_port = "ac"
     ports = (PortSpec("dc", PortKind.DC), PortSpec("ac", PortKind.AC))
     modes = frozenset({Mode.P, Mode.VF, Mode.STANDBY})
     default_mode = Mode.P

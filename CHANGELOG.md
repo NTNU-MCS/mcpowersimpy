@@ -39,6 +39,17 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- `tools/kpi_snapshot.py` (WP5): full-precision KPI snapshot of every generic scenario
+  (`capture`, process pool, flattened `summary.kpis` plus the regression KPIs of C1 to C3, git
+  commit and scenario hashes; `--include-local` only under `outputs/`) and comparison of two
+  snapshots (`compare`, relative tolerance 1e-12 by default; changed, new and removed keys and
+  scenarios). Used before every commit proposal.
+- Run record (WP5; package review S3 and WP4 W1): `buses` with the bases of every bus
+  (`v_base_v`, `s_base_va`, `f_base_hz`), `pms_events` (state-machine transitions, copied from
+  the run summary) and unit `ratings` in SI (`Unit.ratings(buses)`; plant units by their
+  `rating_port`, battery Q_nom, I_1C, V_nom = OCV(0.5) and E_nom, genset and fuel-cell ratings);
+  summary key `bus_info`. Parquet time series carry the schema metadata key `mcpowersimpy`
+  (record version, dt, decimation, bus bases, units; `io.writers.read_timeseries_metadata`).
 - Genset PMS (WP4; `docs/modules/genset_pms.md`): load-dependent start/stop of genset groups
   (`pms.gensets`) with the start/stop table of Thorat and Skjetne (2017; High, High-High and Low
   limits with delay timers per number of online gensets, standby order) or the online set of
@@ -275,6 +286,10 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Run record `record_version` 2 (WP5): new keys `buses` and `pms_events`, unit `ratings`.
+- `io.writers.read_timeseries` reads CSV with `pyarrow.csv` (correctly rounded, float64 for every
+  column) instead of pandas with `float_precision` (deprecated in pandas 3; package review S5);
+  the run report reads the time series through it.
 - Event log (WP4): every timeline entry has `source` and `accepted` (and `reason` when
   rejected); before, only lifecycle entries had `accepted`.
 - `FuelCell` and `FcLvdcConv` minimum load after a start (WP4): the floors (`p_min_pu`,

@@ -88,7 +88,18 @@ class Engine:
         self.sup_every = sup.every_n_steps if sup is not None else 1
         self.steady_state_init = rt.initialization == "steady_state"
         self.decimation = scenario.logging.decimation
-        self.unit_info = [self._unit_info(u) for u in self.net.units.values()]  # configured
+        self.unit_info = [  # configured
+            self._unit_info(u, self.net.buses) for u in self.net.units.values()
+        ]
+        self.bus_info = {
+            name: {
+                "kind": b.kind.value,
+                "v_base_v": b.base.v_base_v,
+                "s_base_va": b.base.s_base_va,
+                "f_base_hz": b.f_base_hz,
+            }
+            for name, b in self.net.buses.items()
+        }
         self._has_fsm = scenario.pms is not None and bool(scenario.pms.sequences)
         self.all_channels = self.declared_channels()
         unit_kpi = {u.name: frozenset(u.kpi_channels) for u in self.net.units.values()}
@@ -380,8 +391,8 @@ class Engine:
         return row
 
     @staticmethod
-    def _unit_info(u: Any) -> dict[str, Any]:
-        """Type, category, ports and output port of a unit (for post-processing)."""
+    def _unit_info(u: Any, buses: Any) -> dict[str, Any]:
+        """Type, category, ports, output port and ratings of a unit (for post-processing)."""
         try:
             out_port = u.output_port()
         except ValueError:
@@ -393,6 +404,7 @@ class Engine:
             "mode": u.mode.value,
             "ports": dict(u.port_buses),
             "output_port": out_port,
+            "ratings": u.ratings(buses),
         }
 
     def _summary(self, acc: _Accumulator) -> dict[str, Any]:
@@ -408,6 +420,7 @@ class Engine:
             "steps": self.timebase.steps,
             "seed": int(sc.runtime.seed),
             "buses": list(self.net.buses),
+            "bus_info": self.bus_info,
             "units": list(self.net.units),
             "unit_info": self.unit_info,
             "note": ENGINE_NOTE,

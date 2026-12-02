@@ -103,7 +103,7 @@ def test_run_record(tmp_path: Path) -> None:
     paths = write_run(tmp_path / "out", sc, out, top, "csv", wall_time_s=1.25)
     assert paths["timeseries"].name == "timeseries.csv"
     rec = json.loads(paths["run"].read_text(encoding="utf-8"))
-    assert rec["record_version"] == 1 and rec["wall_time_s"] == 1.25
+    assert rec["record_version"] == 2 and rec["wall_time_s"] == 1.25
     assert rec["scenario"]["name"] == "top"
     files = rec["scenario"]["files"]
     assert [Path(f["path"]).name for f in files] == ["top.yaml", "base.yaml"]
@@ -115,6 +115,25 @@ def test_run_record(tmp_path: Path) -> None:
     assert rec["logging"]["format"] == "csv" and rec["logging"]["rows"] == 40
     assert rec["kpis"]["total_unserved_energy_kwh"] == 0.0
     assert {u["name"] for u in rec["units"]} >= {"battery_pack", "lvdc_ess_conv"}
+    # Bus bases (D4.2 Sec. 3.4, package review S3) equal the scenario.
+    assert rec["buses"] == {
+        b.name: {
+            "kind": b.kind,
+            "v_base_v": b.v_base_v,
+            "s_base_va": b.s_base_va,
+            "f_base_hz": b.f_base_hz,
+        }
+        for b in sc.buses
+    }
+    # Ratings: battery nominal capacity and E_nom = Q_nom V_nom; converter window on dc_out.
+    units = {u["name"]: u for u in rec["units"]}
+    bat = units["battery_pack"]["ratings"]
+    params = next(u.params for u in sc.units if u.name == "battery_pack")
+    assert bat["q_nom_ah"] == params.get("q_nom_ah", 1000.0) == bat["i_1c_a"]
+    assert bat["e_nom_wh"] == bat["q_nom_ah"] * bat["v_nom_v"]
+    conv = units["lvdc_ess_conv"]["ratings"]
+    assert conv["rating_port"] == "dc_out" and conv["p_max_w"] > 0.0
+    assert rec["pms_events"] == []  # no state machine in this scenario
     assert rec["software"]["mcpowersimpy"]
     assert rec["git"] is None or len(rec["git"]["commit"]) == 40
     for entry in rec["provenance"]:  # relative when below the working directory

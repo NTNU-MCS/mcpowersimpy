@@ -104,6 +104,7 @@ class FcLvdcConvParams(BaseModel):
 @register_unit(FcLvdcConvParams)
 class FcLvdcConv(EtaTwoPortBase):
     category = Category.CONVERTER
+    rating_port = "dc_out"
     ports = (PortSpec("dc_in", PortKind.DC), PortSpec("dc_out", PortKind.DC))
     modes = frozenset({Mode.P, Mode.I, Mode.VDC, Mode.STANDBY})
     default_mode = Mode.P

@@ -119,6 +119,7 @@ class ACGeneratorSetParams(BaseModel):
 @register_unit(ACGeneratorSetParams)
 class ACGeneratorSet(PlantUnit):
     category = Category.PRODUCER
+    rating_port = "ac"
     ports = (PortSpec("ac", PortKind.AC),)
     modes = frozenset({Mode.VF, Mode.DROOP, Mode.P, Mode.STANDBY, Mode.OFF})
     default_mode = Mode.VF
@@ -161,6 +162,19 @@ class ACGeneratorSet(PlantUnit):
         self.energy_internal_kwh = c.energy_internal_init_kwh
 
     # -- helpers -------------------------------------------------------------------------------
+
+    def ratings(self, buses):  # type: ignore[override]
+        """Base window and ramp (``PlantUnit.ratings``) plus the generator and engine ratings."""
+        out = super().ratings(buses)
+        c = self.cfg
+        out["s_rating_va"] = (
+            c.s_rating_va if c.s_rating_va is not None else float(out.get("s_base_va", 0.0))
+        )
+        if (p_n := self.rated_power_w()) is not None:
+            out["p_rated_w"] = p_n
+        if c.engine_rated_power_w is not None:
+            out["engine_rated_power_w"] = c.engine_rated_power_w
+        return out
 
     def rated_power_w(self) -> float | None:
         """Rated active power P_n for load sharing and the genset PMS: ``p_rated_for_droop_w``,

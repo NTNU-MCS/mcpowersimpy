@@ -126,6 +126,7 @@ class AFEParams(BaseModel):
 @register_unit(AFEParams)
 class AFEMvacMvdcConverter(EtaTwoPortBase):
     category = Category.CONVERTER
+    rating_port = "dc"
     ports = (PortSpec("ac", PortKind.AC), PortSpec("dc", PortKind.DC))
     modes = frozenset({Mode.P, Mode.VDC, Mode.VF, Mode.DROOP, Mode.STANDBY})
     default_mode = Mode.P

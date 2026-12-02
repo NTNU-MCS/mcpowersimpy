@@ -209,6 +209,7 @@ BASE_CHANNELS = (
 @register_unit(BatteryPackParams)
 class BatteryPack(PlantUnit):
     category = Category.STORAGE
+    rating_port = "dc"
     ports = (PortSpec("dc", PortKind.DC),)
     modes = frozenset({Mode.P, Mode.VDC, Mode.OFF})
     default_mode = Mode.P
@@ -246,6 +247,25 @@ class BatteryPack(PlantUnit):
             self._ocv_y = np.asarray(ys)[order]
 
     # -- equivalent circuit --------------------------------------------------------------------
+
+    def ratings(self, buses):  # type: ignore[override]
+        """Base window and ramp plus the nominal capacity: Q_nom (Ah), the 1 C current
+        I_1C = Q_nom / 1 h, V_nom = OCV(SoC = 0.5) and E_nom = Q_nom V_nom (Wh), and the current
+        limits."""
+        out = super().ratings(buses)
+        c = self.cfg
+        v_nom = self.ocv_v(0.5)
+        out.update(
+            {
+                "q_nom_ah": c.q_nom_ah,
+                "i_1c_a": c.q_nom_ah,
+                "v_nom_v": v_nom,
+                "e_nom_wh": c.q_nom_ah * v_nom,
+                "i_discharge_max_a": c.i_discharge_max_a,
+                "i_charge_max_a": c.i_charge_max_a,
+            }
+        )
+        return out
 
     def ocv_v(self, soc: float) -> float:
         soc = clamp(soc, 0.0, 1.0)

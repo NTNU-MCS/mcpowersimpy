@@ -186,9 +186,29 @@ class PlantUnit(Unit):
     """Unit with the standard port channels plus unit-specific channels."""
 
     extra_channels: ClassVar[tuple[str, ...]] = ()
+    # Port whose bus S_base is the per-unit base of p_min_pu, p_max_pu and ramp_p_pu_per_s.
+    rating_port: ClassVar[str | None] = None
 
     def channels(self) -> list[str]:
         return port_channels(self) + list(self.extra_channels)
+
+    def ratings(self, buses: Mapping[str, Any]) -> dict[str, float | str]:
+        """Power window and ramp in W from the per-unit parameters on the S_base of the bus of
+        ``rating_port`` (limits at or above 1e11 are treated as absent)."""
+        cfg = getattr(self, "cfg", None)
+        port = self.rating_port
+        if cfg is None or port is None or port not in self.port_buses:
+            return {}
+        s = buses[self.port_buses[port]].base.s_base_va
+        out: dict[str, float | str] = {"rating_port": port, "s_base_va": s}
+        for key in ("p_min_pu", "p_max_pu"):
+            v = getattr(cfg, key, None)
+            if isinstance(v, (int, float)):
+                out[key[:-3] + "_w"] = float(v) * s
+        r = getattr(cfg, "ramp_p_pu_per_s", None)
+        if isinstance(r, (int, float)) and r < 1.0e11:
+            out["ramp_w_per_s"] = float(r) * s
+        return out
 
     def finish_metrics(
         self,

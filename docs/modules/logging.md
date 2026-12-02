@@ -54,27 +54,59 @@ ceil(steps / decimation) rows (`io.timeseries.TimeSeries`; `column(name)` return
 
 | File | Content |
 |---|---|
-| `timeseries.parquet` (default) or `timeseries.csv` | one float64 column per channel; CSV with 17 significant digits (exact round trip with `float_precision="round_trip"`), `nan` for a supervisor metric not returned |
+| `timeseries.parquet` (default) or `timeseries.csv` | one float64 column per channel; CSV with 17 significant digits, `nan` for a supervisor metric not returned; Parquet with the schema metadata key `mcpowersimpy` (below) |
 | `run.json` | run record (below) |
 
 The format follows `logging.format`; `mcpowersimpy-run --format csv` overrides it.
+
+`io.writers.read_timeseries(path)` reads both formats into a DataFrame with float64 columns. CSV
+is parsed by `pyarrow.csv`, whose float parser is correctly rounded, so every value written with
+17 significant digits (including signed zero, subnormals and infinities) is read back
+bit-identical; `nan` and empty fields become NaN. The pandas option `float_precision` is not used
+(deprecated in pandas 3).
+
+The Parquet schema metadata `mcpowersimpy` (JSON, `io.writers.read_timeseries_metadata`) holds
+the record version, scenario name, dt, decimation, the bus bases and the units (name, type,
+category), so a Parquet file can be converted between per unit and SI on its own (D4.2 Sec. 3.4).
+For CSV the same information is in `run.json`.
 
 ## Run record
 
 | Key | Content |
 |---|---|
-| `record_version` | 1 |
+| `record_version` | 2 (WP5; version 1 had no `buses`, `ratings` or `pms_events`) |
 | `created_utc`, `wall_time_s` | time of writing (ISO 8601, UTC), run time |
 | `software` | package, Python, numpy, pydantic and pyarrow versions, platform |
 | `git` | commit and `dirty` flag of the source checkout, or null |
 | `scenario` | name, schema version, the scenario file and the bases it extends with SHA-256 over the text with LF line endings |
 | `runtime` | dt, steps, seed, fidelity, initialization, solver settings |
 | `logging` | profile, format, decimation, channel and row counts, time-series file name |
-| `units` | name, type, category, configured mode, ports and output port of every unit |
+| `buses` | per bus: `kind`, `v_base_v`, `s_base_va`, `f_base_hz` (null for DC); D4.2 Sec. 3.4 |
+| `units` | name, type, category, configured mode, ports, output port and `ratings` of every unit |
 | `provenance` | data files read by the units: unit, kind, path, SHA-256 |
-| `kpis`, `events`, `lifecycle_events` | run KPIs and event logs of the engine |
+| `kpis`, `events`, `pms_events`, `lifecycle_events` | run KPIs and event logs of the engine (`pms_events`: state-machine transitions and step entries, empty without sequences) |
 
 Paths below the working directory are stored relative to it.
+
+Unit `ratings` (`Unit.ratings(buses)`, SI) make a run folder self-contained for post-processing.
+Plant units with a `rating_port` give the per-unit window and ramp in W on the S_base of that
+port's bus: `rating_port`, `s_base_va`, `p_min_w`, `p_max_w` (delivered power at the rating port
+in the unit's own sign convention of `p_min_pu`, `p_max_pu`) and `ramp_w_per_s` (when a ramp is
+set). Type additions:
+
+| Type | Rating port | Additional keys |
+|---|---|---|
+| `ACGeneratorSet` | `ac` | `s_rating_va` (bus S_base if not given), `p_rated_w` (`rated_power_w()`), `engine_rated_power_w` |
+| `BatteryPack` | `dc` | `q_nom_ah`, `i_1c_a` = Q_nom / 1 h, `v_nom_v` = OCV(SoC = 0.5), `e_nom_wh` = Q_nom V_nom, `i_discharge_max_a`, `i_charge_max_a` |
+| `FuelCell`, `FuelCellSystem` | output port | `p_rated_w`, `p_max_w` (usable maximum), `p_min_w` and `ramp_w_per_s` on `p_rated_w` |
+| `AFEMvacMvdcConverter` | `dc` | |
+| `DABMvdcLvdcConverter` | `lv` | |
+| `LvdcLvacInverter` | `ac` | |
+| `DcDcConverter`, `FcLvdcConv` | `dc_out` | |
+| `AcTransformer` | `secondary` | |
+| `PowerSource` | `terminal` | |
+
+Loads have no ratings.
 
 ## Report
 
@@ -96,4 +128,6 @@ C3 27 s (293 channels, 51 MB buffer, 199 MB process peak); Parquet files 10 to 1
 `tests/unit/test_timeseries.py` (profile tiers, patterns, buffer, late channels),
 `tests/integration/test_logging.py` (nested profiles, decimation with unchanged KPIs, declared
 channels enforced, exact Parquet and CSV round trip, run record with an overlay chain and CRLF
-input, report on a v1 run), `tests/system/test_cli_smoke.py`.
+input, bus bases and ratings, report on a v1 run), `tests/unit/test_writers.py` (bit-identical
+CSV round trip of extreme values, Parquet metadata), `tests/system/test_cli_smoke.py` (command
+line run; `pms_events` and bus bases in `run.json`).

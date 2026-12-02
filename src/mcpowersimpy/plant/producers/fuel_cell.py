@@ -389,6 +389,21 @@ class FuelCell(PlantUnit):
         extra.update(self.port_channels_extra(i, p_net, v * i))
         return self.finish_metrics(ctx, flows, extra, ports_before)
 
+    def ratings(self, buses):  # type: ignore[override]
+        """Rating, power window and ramp on ``p_rated_w`` (``FuelCellSystem``: at the LVDC
+        output)."""
+        c = self.cfg
+        out: dict[str, float | str] = {
+            "rating_port": self.output_port(),
+            "p_rated_w": c.p_rated_w,
+            "p_max_w": float(self.p_cap),
+        }
+        if c.p_min_pu is not None:
+            out["p_min_w"] = c.p_min_pu * c.p_rated_w
+        if c.ramp_p_pu_per_s is not None:
+            out["ramp_w_per_s"] = c.ramp_p_pu_per_s * c.p_rated_w
+        return out
+
     def summary_kpis(self) -> dict[str, float]:
         dv = self.stack.dv_stack_v
         q = self.q_through_ah

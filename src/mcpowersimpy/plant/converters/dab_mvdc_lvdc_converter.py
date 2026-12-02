@@ -116,6 +116,7 @@ class DABParams(BaseModel):
 @register_unit(DABParams)
 class DABMvdcLvdcConverter(EtaTwoPortBase):
     category = Category.CONVERTER
+    rating_port = "lv"
     ports = (PortSpec("mv", PortKind.DC), PortSpec("lv", PortKind.DC))
     modes = frozenset({Mode.P, Mode.VDC, Mode.STANDBY})
     default_mode = Mode.P

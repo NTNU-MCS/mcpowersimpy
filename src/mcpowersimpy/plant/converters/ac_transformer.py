@@ -95,6 +95,7 @@ class AcTransformerParams(BaseModel):
 @register_unit(AcTransformerParams)
 class AcTransformer(PlantUnit):
     category = Category.CONVERTER
+    rating_port = "secondary"
     ports = (PortSpec("primary", PortKind.AC), PortSpec("secondary", PortKind.AC))
     modes = frozenset({Mode.PASSIVE, Mode.OFF})
     default_mode = Mode.PASSIVE

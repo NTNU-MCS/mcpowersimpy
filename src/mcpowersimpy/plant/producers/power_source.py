@@ -38,6 +38,7 @@ class PowerSourceParams(BaseModel):
 @register_unit(PowerSourceParams)
 class PowerSource(PlantUnit):
     category = Category.PRODUCER
+    rating_port = "terminal"
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.VDC, Mode.VF, Mode.OFF})
     default_mode = Mode.P

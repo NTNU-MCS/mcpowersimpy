@@ -4,19 +4,20 @@ The record makes a run traceable and repeatable:
 
 | Key | Content |
 |---|---|
-| ``record_version`` | 1 |
+| ``record_version`` | 2 (WP5: ``buses``, unit ``ratings``, ``pms_events``) |
 | ``created_utc``, ``wall_time_s`` | time of writing (ISO 8601, UTC) and run time |
 | ``software`` | package, Python, numpy, pydantic and pyarrow versions, platform |
 | ``git`` | commit and ``dirty`` flag of the source tree, or null outside a git checkout |
 | ``scenario`` | name, schema version, scenario file and its bases with SHA-256 (LF text) |
 | ``runtime`` | dt, steps, seed, fidelity, initialization, solver settings |
 | ``logging`` | profile, format, decimation, channels, rows, time-series file |
-| ``units`` | name, type, category, initial mode, ports and output port of every unit |
+| ``buses`` | per bus: kind, ``v_base_v``, ``s_base_va``, ``f_base_hz`` (null for DC; D4.2 Sec. 3.4) |
+| ``units`` | name, type, category, initial mode, ports, output port and ``ratings`` (SI) of every unit |
 | ``provenance`` | data files read by the units: unit, kind, path, SHA-256 |
+| ``kpis``, ``events``, ``pms_events``, ``lifecycle_events`` | run KPIs and event logs from the engine summary |
 
 Paths are relative to the working directory when they lie below it (no user directories in the
 record of a run started in the repository).
-| ``kpis``, ``events``, ``lifecycle_events`` | run KPIs and event logs from the engine summary |
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-RECORD_VERSION = 1
+RECORD_VERSION = 2
 
 
 def text_sha256(path: Path | str) -> str:
@@ -128,6 +129,7 @@ def build_run_record(
             "solver": rt.solver.model_dump(),
         },
         "logging": log,
+        "buses": summary.get("bus_info", {}),
         "units": summary.get("unit_info", []),
         "provenance": [
             {**e, "path": _rel(Path(e["path"]))} if "path" in e else dict(e)
@@ -135,5 +137,6 @@ def build_run_record(
         ],
         "kpis": summary.get("kpis", {}),
         "events": summary.get("events", []),
+        "pms_events": summary.get("pms_events", []),
         "lifecycle_events": summary.get("lifecycle_events", []),
     }

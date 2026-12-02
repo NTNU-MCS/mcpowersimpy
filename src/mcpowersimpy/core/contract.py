@@ -588,6 +588,11 @@ class Unit(ABC):
         """Run-level unit KPIs for the run summary (``kpis.units.<name>``); default none."""
         return {}
 
+    def ratings(self, buses: Mapping[str, BusState]) -> dict[str, float | str]:
+        """Static ratings in SI for the run record and post-processing (``run.json`` unit
+        ``ratings``), for example ``p_max_w``, ``ramp_w_per_s``, ``e_nom_wh``; default none."""
+        return {}
+
     def set_current_reference(self, i_a: float) -> None:
         """Set the current reference of mode ``I`` (A).
 

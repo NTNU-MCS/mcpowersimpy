@@ -154,6 +154,7 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 | `network_warnings(network)` | configuration warnings that need the whole network, issued by `build_network` (for example an FC converter minimum below the stack minimum); default none |
 | `state_label(state)` | type-specific name of a lifecycle state (class attribute `state_labels`; default the generic name) |
 | `summary_kpis()` | run-level unit KPIs for `kpis.units.<name>` of the run summary; default none |
+| `ratings(buses)` | static ratings in SI for the run record (`run.json` unit `ratings`, `docs/modules/logging.md`); plant units derive the window and ramp from `p_min_pu`, `p_max_pu`, `ramp_p_pu_per_s` on the S_base of the bus of their class attribute `rating_port`; default none |
 
 Class attribute `kpi_channels`: unit metrics recorded in the `kpi` log profile besides the port
 powers and the loss (`docs/modules/logging.md`). `commit` must return exactly the metrics named
