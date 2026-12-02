@@ -136,8 +136,11 @@ class Sequencer:
 
     # -- commands ---------------------------------------------------------------------------------
 
-    def command(self, cmd: str, sequence: str | None, t_s: float) -> list[dict[str, Any]]:
-        entry: dict[str, Any] = {"t_s": t_s, "action": "pms", "source": "timeline", "command": cmd}
+    def command(
+        self, cmd: str, sequence: str | None, t_s: float, source: str = "timeline"
+    ) -> list[dict[str, Any]]:
+        """``start`` a sequence, ``stop`` or ``reset`` (from the timeline or the EEMS)."""
+        entry: dict[str, Any] = {"t_s": t_s, "action": "pms", "source": source, "command": cmd}
         if sequence is not None:
             entry["sequence"] = sequence
         reason = ""

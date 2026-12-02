@@ -71,6 +71,15 @@ chosen set that is not online), and one stops when a smaller subset of the onlin
 feasible with the load raised by `stop_margin` for `stop_delay_s` (the last connected genset
 outside that subset). `min_run_s` and `min_off_s` add dwell times to both methods.
 
+## Method `eems`
+
+The EEMS decides when a genset starts or stops (WP5, `docs/modules/eems_api.md`):
+`io.pms.unit(role, "start" | "stop" | "reset")` is queued and executed at the next PMS tick by
+`GensetGroup.request` with the procedures below, `n_min`, `min_run_s`, `min_off_s` and one start
+or stop at a time; a request that breaks one of them is rejected with the reason. The group makes
+no automatic decisions (no `table` needed); synchronisation and offload progress at every PMS
+tick. Requests to groups with an automatic method are rejected (`pms_managed`).
+
 ## Start and stop of a genset
 
 PowerSysSim Rev. E, Sec. 2.2.6 (generator breaker), on the generic lifecycle:

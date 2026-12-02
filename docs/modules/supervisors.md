@@ -1,13 +1,17 @@
-# Supervisors (PMS/EEMS) on the v1 engine
+# Baseline supervisors and the legacy view
 
 Modules: `mcpowersimpy.control.interface`, `mcpowersimpy.control.supervisor_factory`,
 `mcpowersimpy.control.rule_based_pms_eems`, `mcpowersimpy.control.average_fuel_strategy`,
-`mcpowersimpy.control.charging`.
+`mcpowersimpy.control.charging`, `mcpowersimpy.control.eems.strategies`.
 
-A supervisor is a function `f(view, settings) -> metrics`. It runs every `every_n_steps` plant
-steps before the network balance (`docs/modules/engine.md`), reads the plant through a
-`SupervisorView` and acts only through commands. The full EEMS interface (`observe`, `plan`) is
-planned for WP5.
+Since WP5 the EEMS is a strategy class with the API of `docs/modules/eems_api.md` (observation,
+command results, forecast, plan, PMS requests, plugins). The supervisors on this page are the
+baselines: `FunctionStrategy` classes around supervisor functions `f(view, settings) -> metrics`
+(the WP1 interface, still accepted from plugins). They run every `every_n_steps` plant steps
+before the network balance (`docs/modules/engine.md`), read the plant through the legacy
+`SupervisorView` (`EemsIO.view`) and act only through commands. Their results are bit-identical
+to the WP4 engine. With a measurement layer (`supervisor.observation`), `soc()` and `demand_w()`
+return measured values.
 
 ## Roles
 
@@ -44,6 +48,7 @@ to a unit, `supervisor.bus_roles` a role to a bus. Roles used by the supervisors
 | `follow(u, p_w)` | mode `P` with port-power reference p_w at `ref_port` |
 | `set_current(u, i_a)` | mode `I` with the current reference i_a in A (quantity and sign of the type's `i_set_a`; types with mode `I` only) |
 | `set_tap(u, tap_index)` | tap position of a unit with a tap changer (`AcTransformer`; clipped to its tap range); the configured tap returns on restore (WP4) |
+| `commands.voltage(u, v_pu, f_pu)` | balancing setpoint of a unit in a balancing mode (WP5, EEMS v*); the configured `v_ref_pu`, `f_ref_pu` return on restore |
 
 A unit holds one reference command per run; the last of `follow` and `set_current` wins. On
 restore the configured mode, power reference, current reference and tap return. The output port

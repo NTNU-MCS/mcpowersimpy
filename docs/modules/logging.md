@@ -37,6 +37,11 @@ KPI channels by unit type (`Unit.kpi_channels`): `ACGeneratorSet` `fuel_flow_kg_
 `co2_flow_kg_s`, `co2_kg`; `BatteryPack` `soc`, `soh`; `FuelCell` `sfc_g_per_kwh`, `damage`,
 `m_h2_kg`, `n_starts`, `dv_v`, `phi_j`, `k_eol`; `TimeSeriesLoad` `P_demand_W`.
 
+EEMS (WP5): `meas.<signal>` holds the measured value of every signal with a latency or noise
+rule (standard profile; `docs/modules/eems_api.md`); `kpis.eems` counts the EEMS commands and
+rejections by reason; rejected EEMS commands and executed PMS requests are in `events` with
+`source: eems`.
+
 Run-level unit KPIs (`Unit.summary_kpis`, for example the fuel-cell H2 mass, start-ups, voltage
 loss, V_decay and Phi_J) are written to `kpis.units.<name>` of the run record; the key is absent
 when no unit reports any. Lifecycle events of types with state labels (`Unit.state_labels`, for

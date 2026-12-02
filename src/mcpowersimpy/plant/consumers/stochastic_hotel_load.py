@@ -143,6 +143,15 @@ class StochasticHotelLoad(DriveConsumer):
     def reference(self, ctx: StepContext) -> PortFlow:
         return PortFlow(self.demand_w(ctx.t_s))
 
+    def forecast_p_w(self, t_s):  # type: ignore[override]
+        """Deterministic part: base and block loads within [p_min_w, p_max_w], no noise."""
+        c = self.cfg
+        out = []
+        for t in t_s:
+            p = max(c.p_min_w, self.base_w(float(t)) + self.block_w(float(t)))
+            out.append(min(p, c.p_max_w) if c.p_max_w is not None else p)
+        return np.array(out)
+
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         return {"terminal": flow}
 

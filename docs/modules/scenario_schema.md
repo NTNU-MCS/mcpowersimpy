@@ -91,10 +91,18 @@ validated value is the absolute path.
 
 ## Supervisor, timeline, logging
 
-Supervisor: `type` (`RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms`, `SocChargePlan`;
-`docs/modules/supervisors.md`), `every_n_steps` (>= 1), `units` (role to unit), `bus_roles`
-(role to bus), `config` (settings of the supervisor type). Roles must name existing units and
-buses.
+Supervisor (EEMS strategy, `docs/modules/eems_api.md`): `type` (built-in
+`RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms`, `SocChargePlan`,
+`docs/modules/supervisors.md`, or a plugin of the entry-point group `mcpowersimpy.strategies`),
+`every_n_steps` (>= 1; a multiple of `pms.every_n_steps`: the rate contract), `units` (role to
+unit), `bus_roles` (role to bus), `config` (settings, validated by the strategy's
+`config_model`), `objectives` (weights, SoC targets, reserve, prices), `plan` (`every_s` a
+multiple of the EEMS period, `horizon_s` >= `every_s`, `step_s` dividing `horizon_s`), `forecast`
+(`kind`: `perfect`, `persistence`, `none`; `sigma_pu`), `observation` (`kpi_window_s`, `latency`
+rules `{channels, kind: delay|lag, delay_s|tau_s}`, `noise` rules `{channels, sigma|sigma_pu}`).
+Roles must name existing units and buses; latency and noise patterns must match at least one
+channel, noise only numeric ones. Data paths may use a data root, `@generic/genset/...` or a
+plugin root.
 
 Timeline events (`at_s` >= 0 and not after the end of the run), selected by `action`. An event
 applies at the first step with t_k >= `at_s`; events of the same step apply in their order
@@ -103,6 +111,7 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 | `action` | Keys |
 |---|---|
 | `mode` | `unit`, `mode` (supported by the type), `port` (optional regulated port among the type's `balancing_ports`; kept when omitted) |
+| `objectives` | `set`: fields of `supervisor.objectives` that replace the present ones (needs a supervisor; WP5) |
 | `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port) |
 | `current_reference` | `unit` (a type with mode `I`), `i_a`: current reference of mode `I` in A, with the quantity and sign of the type's `i_set_a` (`DcDcConverter`: control-port current, positive from the bus into the unit; `FcLvdcConv`: i_lvdc, positive into LVDC). The mode is not changed (use a `mode` event) |
 | `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |

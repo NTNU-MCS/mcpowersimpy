@@ -15,13 +15,43 @@ def find_repo_root(start: Path) -> Path:
     return start
 
 
+BUILTIN_DATA_ROOTS = ("generic",)
+
+
+def data_root(name: str) -> Path:
+    """Directory of the named data root (``@<name>/<path>`` in scenario files).
+
+    Built-in: ``generic`` = ``data/generic`` of the repository checkout. Other roots come from
+    the entry-point group ``mcpowersimpy.data_roots`` (a callable returning a directory). All
+    roots pass through this function, so the generic data can later be served as package data
+    (``importlib.resources``) without a change in scenario syntax (package review S1, WP9).
+    """
+    if name == "generic":
+        return find_repo_root(Path(__file__).resolve().parent) / "data" / "generic"
+    from mcpowersimpy.core.plugins import GROUP_DATA_ROOTS, load_group
+
+    plugins = load_group(GROUP_DATA_ROOTS, BUILTIN_DATA_ROOTS)
+    if name not in plugins:
+        known = sorted([*BUILTIN_DATA_ROOTS, *plugins])
+        raise FileNotFoundError(f"unknown data root '@{name}' (known: {known})")
+    root = plugins[name].obj
+    return Path(root() if callable(root) else root)
+
+
 def resolve_data_path(path_str: str, base_dir: Path) -> Path:
     """
     Resolve a file path using:
+      0) ``@<root>/<path>``: relative to the named data root (``data_root``)
       1) absolute path
       2) relative to scenario base_dir
       3) relative to repo root (pyproject.toml)
     """
+    if path_str.startswith("@"):
+        name, _, rel = path_str[1:].partition("/")
+        cand = (data_root(name) / rel).resolve()
+        if not rel or not cand.exists():
+            raise FileNotFoundError(f"Could not resolve '{path_str}' (data root '@{name}')")
+        return cand
     p = Path(path_str)
 
     if p.is_absolute() and p.exists():

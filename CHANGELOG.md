@@ -39,6 +39,33 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- EEMS API 1.0 (WP5; D4.2 Sec. 6.4 and Ch. 7; `docs/modules/eems_api.md`): strategy classes
+  (`control.eems.EemsStrategy` with `set_objectives`, `plan(t, h)`, `step`; `PlanFollower`
+  applies a plan sample-and-hold) and the simulator side `EemsIO`: typed `observe()` (bus
+  V/I/P, unit states, SoC, SoH, temperature, k_eol, flags, roles and role locks, capability and
+  margins, PMS state, recent KPIs, command results), `forecast(h)` (`perfect` from the load
+  profiles and the timeline load events, `persistence`, `none`; seeded relative error),
+  references p*, v* (new: balancing setpoint held until the next run), i*, limits and taps, each
+  with a `CommandResult` (accepted, or rejected with a code and reason; `achieved` value after
+  the step), and PMS requests (`io.pms.sequence`, `io.pms.unit`) executed at the next PMS tick
+  through the state machine, the genset groups and the plant operations with permissives and the
+  role lock. Rate contract checked at load (EEMS period a multiple of the PMS period; plan rate a
+  multiple of the EEMS period). Scenario blocks `supervisor.objectives`, `plan`, `forecast`,
+  `observation`; timeline event `objectives`; run KPIs `kpis.eems`.
+- Measurement layer (WP5; D4.2 Sec. 3.2 and 3.3): pure delay or first-order lag (exact
+  discretisation) and seeded zero-mean Gaussian noise on observed signals (`sigma` or `sigma_pu`)
+  per channel pattern; applied to the EEMS observation and to the baselines' SoC and bus-demand
+  inputs; measured values logged as `meas.<signal>`. Off by default (bit-identical runs).
+- Plugins through entry points (WP5; package review S2; `core.plugins`): strategies
+  (`mcpowersimpy.strategies`, a strategy class or a supervisor function), unit types
+  (`mcpowersimpy.units`) and data roots (`mcpowersimpy.data_roots`, data paths `@<root>/...`;
+  built-in `@generic`). Name clashes, load errors and API major versions are reported at load
+  with the entry point and its distribution; `supervisor.config` is validated by the strategy's
+  `config_model`. Example package `examples/plugin_example/`.
+- Genset PMS method `eems` (WP5): the EEMS requests genset starts and stops; the group runs the
+  start and stop procedures with `n_min` and dwell times.
+- `Unit.forecast_p_w(t)` for `ConstantPowerLoad`, `TimeSeriesLoad` and `StochasticHotelLoad`
+  (deterministic part).
 - `tools/kpi_snapshot.py` (WP5): full-precision KPI snapshot of every generic scenario
   (`capture`, process pool, flattened `summary.kpis` plus the regression KPIs of C1 to C3, git
   commit and scenario hashes; `--include-local` only under `outputs/`) and comparison of two
@@ -286,6 +313,12 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Supervisors (WP5): `RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms` and `SocChargePlan`
+  are `EemsStrategy` baselines around the unchanged functions (all generic KPIs bit-identical);
+  `supervisor_factory.SUPERVISORS` maps the built-in names to these classes. A supervisor
+  reference dropped by the PMS role lock is now logged in `events` (`source: eems:view`) and
+  returned to the strategy; before, it was only counted. Timeline `pms` commands and EEMS
+  requests carry their `source` in the event log.
 - Run record `record_version` 2 (WP5): new keys `buses` and `pms_events`, unit `ratings`.
 - `io.writers.read_timeseries` reads CSV with `pyarrow.csv` (correctly rounded, float64 for every
   column) instead of pandas with `float_precision` (deprecated in pandas 3; package review S5);

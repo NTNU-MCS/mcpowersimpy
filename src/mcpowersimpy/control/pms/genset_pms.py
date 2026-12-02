@@ -139,8 +139,8 @@ class GensetGroup:
 
     def tick(self, t_s: float, row: Mapping[str, float]) -> list[dict[str, Any]]:
         log = self._progress(t_s)
-        if not row or self._busy():
-            return log
+        if self.spec.method == "eems" or not row or self._busy():
+            return log  # method eems: start/stop decisions come from the EEMS (``request``)
         t_row = float(row.get("t_s", t_s))
         if self.spec.method == "start_stop_table":
             log += self._table(t_s, t_row, row)
@@ -300,6 +300,34 @@ class GensetGroup:
             if self._can_stop(last, t_s):
                 return self._stop(last, t_s, f"P_load {load:.6g} W met by {list(subset)}")
         return []
+
+    def request(self, name: str, cmd: str, t_s: float) -> tuple[list[dict[str, Any]], str]:
+        """EEMS request (``method: eems``): start or stop ``name`` through the same procedure as
+        the automatic methods (engine start, synchronisation, breaker; offload, breaker, engine
+        stop), with ``n_min``, ``min_run_s``, ``min_off_s`` and one start or stop at a time;
+        ``reset`` a faulted genset. Returns the log entries and the rejection reason ('')."""
+        state = self._state(name)
+        if cmd == "reset":
+            entry = self._cmd(name, "RESET", t_s, "EEMS reset")
+            return [entry], entry.get("reason", "")
+        if self._busy():
+            return [], "a genset start or stop is under way"
+        if cmd == "start":
+            if state is not LS.OFF:
+                return [], f"start not allowed in {state.value}"
+            if not self._can_start(name, t_s):
+                return [], f"min_off_s ({self.spec.min_off_s} s) not elapsed"
+            entries = self._start(name, t_s, "EEMS request")
+            return entries, "" if entries[0]["accepted"] else entries[0].get("reason", "")
+        online = self.online()
+        if name not in online:
+            return [], f"genset '{name}' is not online"
+        if len(online) <= self.spec.n_min:
+            return [], f"n_min = {self.spec.n_min} gensets must stay online"
+        if not self._can_stop(name, t_s):
+            return [], f"min_run_s ({self.spec.min_run_s} s) not elapsed"
+        entries = self._stop(name, t_s, "EEMS request")
+        return entries, "" if entries[0]["accepted"] else entries[0].get("reason", "")
 
     def kpis(self) -> dict[str, Any]:
         return {"starts": self.n_starts, "stops": self.n_stops}

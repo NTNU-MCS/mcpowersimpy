@@ -124,6 +124,10 @@ class TimeSeriesLoad(DriveConsumer):
     def reference(self, ctx: StepContext) -> PortFlow:
         return PortFlow(self.demand_w(ctx.t_s))
 
+    def forecast_p_w(self, t_s):  # type: ignore[override]
+        """The profile itself (``demand_w`` at each time)."""
+        return np.array([self.demand_w(float(t)) for t in t_s])
+
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         return {"terminal": flow}
 

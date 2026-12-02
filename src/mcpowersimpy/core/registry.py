@@ -105,10 +105,27 @@ class UnitRegistry:
 REGISTRY = UnitRegistry()
 
 
+_PLUGINS_LOADED = False
+
+
 def default_registry() -> UnitRegistry:
-    """The default registry with all plant unit types loaded."""
+    """The default registry with all plant unit types loaded, then the unit-type plugins
+    (entry-point group ``mcpowersimpy.units``: callables ``register(registry)``)."""
+    global _PLUGINS_LOADED
     import mcpowersimpy.plant.catalog  # noqa: F401  (registers the unit types)
 
+    if not _PLUGINS_LOADED:
+        from mcpowersimpy.core.plugins import GROUP_UNITS, PluginError, load_group
+
+        for plugin in load_group(GROUP_UNITS).values():
+            try:
+                plugin.obj(REGISTRY)
+            except Exception as exc:  # noqa: BLE001 - reported with the plugin
+                raise PluginError(
+                    f"unit plugin '{plugin.name}' from '{plugin.dist}' failed: "
+                    f"{type(exc).__name__}: {exc}"
+                ) from exc
+        _PLUGINS_LOADED = True
     return REGISTRY
 
 

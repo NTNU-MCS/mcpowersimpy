@@ -290,6 +290,48 @@ def test_supervisor_references() -> None:
     rejects(doc, "unknown supervisor type 'X'")
 
 
+def test_eems_specs() -> None:
+    """WP5: objectives, plan, forecast and observation blocks of ``supervisor``."""
+    doc = base_doc()
+    doc["supervisor"] = {
+        "type": "RuleBasedPmsEems",
+        "objectives": {"soc_min": 0.2, "soc_ref": 0.5, "soc_max": 0.8, "fuel_price_per_kg": {}},
+        "plan": {"every_s": 2.0, "horizon_s": 10.0, "step_s": 2.5},
+        "forecast": {"kind": "persistence", "sigma_pu": 0.1},
+        "observation": {
+            "kpi_window_s": 30.0,
+            "latency": [{"channels": ["unit.*.soc"], "kind": "delay", "delay_s": 2.0}],
+            "noise": [{"channels": ["bus.*.demand_w"], "sigma_pu": 0.02}],
+        },
+    }
+    sup = validate(doc).supervisor
+    assert sup.plan.step_s == 2.5 and sup.forecast.kind == "persistence"
+    bad = [
+        ({"objectives": {"soc_min": 0.6, "soc_ref": 0.5}}, "soc_min <= soc_ref"),
+        ({"objectives": {"fuel_price_per_kg": {"diesel": -1.0}}}, "fuel prices"),
+        ({"plan": {"every_s": 5.0, "horizon_s": 4.0, "step_s": 1.0}}, "horizon_s must be"),
+        ({"plan": {"every_s": 1.0, "horizon_s": 10.0, "step_s": 3.0}}, "step_s must divide"),
+        ({"forecast": {"kind": "oracle"}}, "kind"),
+        (
+            {"observation": {"latency": [{"channels": ["x"], "kind": "delay", "tau_s": 1.0}]}},
+            "delay needs delay_s",
+        ),
+        ({"observation": {"latency": [{"channels": ["x"], "kind": "lag"}]}}, "lag needs tau_s"),
+        ({"observation": {"noise": [{"channels": ["x"]}]}}, "exactly one of sigma"),
+        ({"observation": {"noise": [{"channels": [], "sigma": 1.0}]}}, "at least 1"),
+    ]
+    for extra, fragment in bad:
+        d = copy.deepcopy(doc)
+        d["supervisor"].update(extra)
+        rejects(d, fragment)
+    d = copy.deepcopy(doc)
+    d["timeline"] = [{"at_s": 1.0, "action": "objectives", "set": {"nope": 1.0}}]
+    rejects(d, "unknown fields ['nope']")
+    d["pms"] = {"gensets": [{"name": "g", "units": ["src"], "method": "eems"}]}
+    d["timeline"] = []
+    assert validate(d).pms.gensets[0].method == "eems"  # no table needed
+
+
 def test_logging_spec() -> None:
     doc = base_doc()
     doc["logging"] = {"profile": "full", "format": "csv", "decimation": 10}

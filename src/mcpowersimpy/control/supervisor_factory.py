@@ -1,41 +1,37 @@
-"""Supervisor types of the v1 engine.
+"""Built-in EEMS strategies by name (``supervisor.type``).
 
-The scenario selects a supervisor by ``supervisor.type``:
+Since WP5 the strategies are ``EemsStrategy`` classes (``control.eems``); external packages add
+strategies through the entry-point group ``mcpowersimpy.strategies`` (``control.eems.plugins``).
+``SUPERVISORS`` maps the built-in names to their classes; an entry may also be a supervisor
+function ``f(view, settings) -> metrics`` (the WP1 interface; wrapped by ``FunctionStrategy``).
 
-- ``RuleBasedPmsEems``: genset-cap peak shaving and low-load recharge
-  (``control.rule_based_pms_eems``);
-- ``AverageFuelStrategicLoadingPms``: strategic loading after Miyazaki et al. (2016)
-  (``control.average_fuel_strategy``);
-- ``SocChargePlan``: charging towards a SoC reference through a converter
-  (``control.charging``).
-
-A supervisor is a function ``f(view, settings) -> metrics``; it acts only through the commands
-of the ``SupervisorView`` and returns float metrics logged as ``supervisor.<name>``.
+- ``RuleBasedPmsEems``: genset-cap peak shaving and low-load recharge;
+- ``AverageFuelStrategicLoadingPms``: strategic loading after Miyazaki et al. (2016);
+- ``SocChargePlan``: charging towards a SoC reference through a converter.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
-from mcpowersimpy.control.average_fuel_strategy import apply_average_fuel_strategic_loading_pms
-from mcpowersimpy.control.charging import apply_soc_charge_plan
-from mcpowersimpy.control.interface import SupervisorView
-from mcpowersimpy.control.rule_based_pms_eems import apply_rule_based_pms_eems
+from mcpowersimpy.control.eems.strategies.baselines import (
+    AverageFuelStrategicLoadingPms,
+    RuleBasedPmsEems,
+    SocChargePlan,
+    SupervisorFn,
+)
 
-SupervisorFn = Callable[[SupervisorView, dict[str, Any]], dict[str, float]]
+__all__ = ["SUPERVISORS", "SupervisorFn", "get_supervisor"]
 
-SUPERVISORS: dict[str, SupervisorFn] = {
-    "RuleBasedPmsEems": apply_rule_based_pms_eems,
-    "AverageFuelStrategicLoadingPms": apply_average_fuel_strategic_loading_pms,
-    "SocChargePlan": apply_soc_charge_plan,
+SUPERVISORS: dict[str, Any] = {
+    "RuleBasedPmsEems": RuleBasedPmsEems,
+    "AverageFuelStrategicLoadingPms": AverageFuelStrategicLoadingPms,
+    "SocChargePlan": SocChargePlan,
 }
 
 
-def get_supervisor(type_name: str) -> SupervisorFn:
-    try:
-        return SUPERVISORS[type_name]
-    except KeyError:
-        raise ValueError(
-            f"unknown supervisor type '{type_name}' (known: {sorted(SUPERVISORS)})"
-        ) from None
+def get_supervisor(type_name: str) -> Any:
+    """Strategy class of a built-in or plugin type (``control.eems.plugins.resolve_strategy``)."""
+    from mcpowersimpy.control.eems.plugins import resolve_strategy
+
+    return resolve_strategy(type_name)

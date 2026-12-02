@@ -588,6 +588,12 @@ class Unit(ABC):
         """Run-level unit KPIs for the run summary (``kpis.units.<name>``); default none."""
         return {}
 
+    def forecast_p_w(self, t_s: Any) -> Any:
+        """Forecast of the reference power at the times ``t_s`` (numpy array, W) for the EEMS
+        ``perfect`` forecast (consumers; deterministic part only); None: not forecastable (the
+        forecaster holds the present reference)."""
+        return None
+
     def ratings(self, buses: Mapping[str, BusState]) -> dict[str, float | str]:
         """Static ratings in SI for the run record and post-processing (``run.json`` unit
         ``ratings``), for example ``p_max_w``, ``ramp_w_per_s``, ``e_nom_wh``; default none."""

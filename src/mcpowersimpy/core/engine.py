@@ -2,24 +2,27 @@
 
 Per plant step k at t_k (``core.timebase``):
 
-1. Restore the configured state: modes, power and current references and taps changed by
-   supervisor commands are reset and commanded limits cleared (commands never change unit
-   parameters).
+1. Restore the configured state: modes, power and current references, voltage setpoints and
+   taps changed by EEMS commands are reset and commanded limits cleared (commands never change
+   unit parameters).
 2. Timeline events due at t_k: mode (and regulated port), power reference, current reference,
-   lifecycle command, tie state, tap, derating. They change the configured state through the
-   PMS plant operations (``control.pms.plant_ops``: start permissives, tie close check).
-3. Interlocks (``control.pms.interlocks``): rule interlocks and the bus-loss interlock; guards
+   lifecycle command, tie state, tap, derating, PMS command, EEMS objectives. They change the
+   configured state through the PMS plant operations (``control.pms.plant_ops``: start
+   permissives, tie close check).
+3. PMS (every ``pms.every_n_steps`` steps): EEMS requests queued at the previous EEMS run, the
+   state machine (``control.pms.sequencer``) and the genset PMS (``control.pms.genset_pms``).
+4. Interlocks (``control.pms.interlocks``): rule interlocks and the bus-loss interlock; guards
    read the present states and the last committed step.
-4. Supervisor (every ``supervisor.every_n_steps`` steps): reads the plant through a
-   ``SupervisorView`` and issues commands; the commands of its last run are applied on top of
-   the configured state until its next run.
-5. Topology check (one balancing set per energised island, no passive mesh); a problem stops
+5. EEMS (every ``supervisor.every_n_steps`` steps; ``control.eems``): plan (when due), then the
+   strategy's step; the commands of its last run are applied on top of the configured state
+   until its next run (role-locked references are rejected).
+6. Topology check (one balancing set per energised island, no passive mesh); a problem stops
    the run with ``TopologyError``.
-6. Network balance at L1 (``core.solver.BalanceSolver``): bus voltages from the balancing
+7. Network balance at L1 (``core.solver.BalanceSolver``): bus voltages from the balancing
    setpoints, port flows, unserved and curtailed power. With ``runtime.initialization:
    steady_state``, step 0 is solved and committed without ramp limits, so units start at the
    operating point of the first step (default ``none``: from the configured initial states).
-7. Commit: every unit advances its states with the solved flows and returns its metrics; then
+8. Commit: every unit advances its states with the solved flows and returns its metrics; then
    the lifecycle timers advance by dt.
 
 Channels (SI with per-unit mirrors), declared before the run: ``unit.<u>.<channel>``
@@ -47,14 +50,14 @@ from typing import Any
 import numpy as np
 
 from mcpowersimpy.config.build import build_network, solver_settings
-from mcpowersimpy.config.schema import PmsEvent, Scenario
-from mcpowersimpy.control.interface import Commands, SupervisorView, merged_config
+from mcpowersimpy.config.schema import ObjectivesEvent, PmsEvent, Scenario
+from mcpowersimpy.control.eems.runner import EemsRunner
+from mcpowersimpy.control.interface import Commands
 from mcpowersimpy.control.pms.genset_pms import GensetGroup
 from mcpowersimpy.control.pms.guards import PlantView, signal_channels
 from mcpowersimpy.control.pms.interlocks import Interlocks
 from mcpowersimpy.control.pms.plant_ops import PlantOps
 from mcpowersimpy.control.pms.sequencer import STATE_CODE, Sequencer, check_sequences
-from mcpowersimpy.control.supervisor_factory import get_supervisor
 from mcpowersimpy.core.contract import Mode, PortFlow, PortKind, StepContext
 from mcpowersimpy.core.network import TopologyError
 from mcpowersimpy.core.registry import UnitRegistry
@@ -83,8 +86,6 @@ class Engine:
         self.timebase = Timebase(rt.dt_s, rt.steps)
         self.timeline: EventQueue = EventQueue(list(scenario.timeline), rt.dt_s)
         sup = scenario.supervisor
-        self.supervisor = get_supervisor(sup.type) if sup is not None else None
-        self.sup_cfg = merged_config(sup) if sup is not None else {}
         self.sup_every = sup.every_n_steps if sup is not None else 1
         self.steady_state_init = rt.initialization == "steady_state"
         self.decimation = scenario.logging.decimation
@@ -102,19 +103,11 @@ class Engine:
         }
         self._has_fsm = scenario.pms is not None and bool(scenario.pms.sequences)
         self.all_channels = self.declared_channels()
-        unit_kpi = {u.name: frozenset(u.kpi_channels) for u in self.net.units.values()}
-        log = scenario.logging
-        self.log_channels = select_channels(self.all_channels, log.profile, log.channels, unit_kpi)
-        selected_late = set(select_channels(["supervisor.x"], log.profile, log.channels))
-
-        def late_ok(name: str) -> bool:
-            return bool(selected_late) or bool(select_channels([name], "kpi", log.channels))
-
-        self._late_ok = late_ok
         self._commands = Commands()
         # Configured (mode, power reference, current reference) of units with a command.
         self._saved: dict[str, tuple[Mode, PortFlow, float]] = {}
         self._saved_taps: dict[str, float] = {}
+        self._saved_v: dict[str, tuple[float, float]] = {}
         self.event_log: list[dict[str, Any]] = []
         # PMS layer (WP4): plant operations with permissives, interlocks, bus-loss reaction.
         pms = scenario.pms
@@ -152,6 +145,19 @@ class Engine:
             self.ops.role_lock = self.sequencer.locked_family
         # Genset PMS groups (WP4): active without sequences or while the state machine runs.
         self.gensets = [GensetGroup(self.net, self.ops, g) for g in (pms.gensets if pms else [])]
+        # EEMS (WP5): strategy, measurement layer, forecaster, results and PMS requests.
+        self.eems = EemsRunner(self) if sup is not None else None
+        if self.eems is not None:
+            self.all_channels += [f"meas.{n}" for n in self.eems.meas.channels()]
+        unit_kpi = {u.name: frozenset(u.kpi_channels) for u in self.net.units.values()}
+        log = scenario.logging
+        self.log_channels = select_channels(self.all_channels, log.profile, log.channels, unit_kpi)
+        selected_late = set(select_channels(["supervisor.x"], log.profile, log.channels))
+
+        def late_ok(name: str) -> bool:
+            return bool(selected_late) or bool(select_channels([name], "kpi", log.channels))
+
+        self._late_ok = late_ok
 
     def declared_channels(self) -> list[str]:
         """All channels of a row except the supervisor metrics, in log order."""
@@ -199,6 +205,10 @@ class Engine:
         for name, tap in self._saved_taps.items():
             self.net.units[name].set_tap(tap)  # type: ignore[attr-defined]
         self._saved_taps.clear()
+        for name, (v, f) in self._saved_v.items():
+            u = self.net.units[name]
+            u.v_ref_pu, u.f_ref_pu = v, f
+        self._saved_v.clear()
         for u in self.net.units.values():
             u.clear_limits()
 
@@ -222,20 +232,25 @@ class Engine:
             )
         ]
 
-    def _role_locked(self, name: str) -> bool:
-        """A supervisor reference command would move a unit out of its locked balancing role."""
+    def _role_locked(self, name: str, t_s: float, kind: str = "p") -> bool:
+        """A supervisor reference command would move a unit out of its locked balancing role
+        (counted, logged and returned to the strategy as a rejected result)."""
         lock = self.ops.role_lock(name) if self.ops.role_lock is not None else None
         if lock == "balancing":
             self.ops.n_rejected += 1
             if self.sequencer is not None:
                 self.sequencer.n_role_rejections += 1
+            if self.eems is not None:
+                self.eems.reject_engine(name, t_s, kind)
             return True
         return False
 
-    def _apply_commands(self, cmds: Commands) -> None:
-        cmds.references = {n: f for n, f in cmds.references.items() if not self._role_locked(n)}
+    def _apply_commands(self, cmds: Commands, t_s: float = math.nan) -> None:
+        cmds.references = {
+            n: f for n, f in cmds.references.items() if not self._role_locked(n, t_s)
+        }
         cmds.current_references = {
-            n: i for n, i in cmds.current_references.items() if not self._role_locked(n)
+            n: i for n, i in cmds.current_references.items() if not self._role_locked(n, t_s, "i")
         }
         for name, flow in cmds.references.items():
             u = self.net.units[name]
@@ -255,6 +270,12 @@ class Engine:
             u = self.net.units[name]
             self._saved_taps[name] = float(u.tap)  # type: ignore[attr-defined]
             u.set_tap(tap)  # type: ignore[attr-defined]
+        for name, (v, f) in cmds.voltages.items():
+            u = self.net.units[name]
+            self._saved_v[name] = (u.v_ref_pu, u.f_ref_pu)
+            u.v_ref_pu = v
+            if f is not None:
+                u.f_ref_pu = f
 
     def _apply_event(self, ev: Any, t_s: float) -> None:
         """Timeline event through the plant operations (permissives, tie checks; WP4) or, for a
@@ -263,6 +284,10 @@ class Engine:
             if self.sequencer is None:
                 raise ValueError("pms event without sequences")
             self.event_log += self.sequencer.command(ev.command, ev.sequence, t_s)
+            return
+        if isinstance(ev, ObjectivesEvent):
+            assert self.eems is not None  # checked by the schema
+            self.event_log.append(self.eems.set_objectives(ev.set, t_s))
             return
         self.event_log.append(self.ops.apply(ev, t_s, "timeline"))
 
@@ -288,6 +313,9 @@ class Engine:
             for ev in self.timeline.pop_due(t):
                 self._apply_event(ev, t)
             pms_due = Timebase.due(k, self.pms_every)
+            eems = self.eems
+            if eems is not None and pms_due and eems.queue_pms:
+                self.event_log += eems.run_pms_requests(t)
             if self.sequencer is not None:
                 self.sequencer.advance_ramps(dt)
                 if pms_due:
@@ -297,19 +325,14 @@ class Engine:
                     self.event_log += g.tick(t, self._last_row)
             self.event_log += self.interlocks.step(t, self.view)
             sup_metrics: dict[str, float] = {}
-            if self.supervisor is not None and Timebase.due(k, self.sup_every):
-                net.apply_bus_voltages(net.topology())
-                cmds = Commands()
-                view = SupervisorView(
-                    net,
-                    StepContext(t, dt, net.buses),
-                    self.scenario.supervisor.units,  # type: ignore[union-attr]
-                    self.scenario.supervisor.bus_roles,  # type: ignore[union-attr]
-                    cmds,
-                )
-                sup_metrics = self.supervisor(view, self.sup_cfg)
-                self._commands = cmds
-            self._apply_commands(self._commands)
+            if eems is not None:
+                eems.sample(t)
+                if Timebase.due(k, self.sup_every):
+                    sup_metrics = eems.tick(k, t, self._last_row)
+                    self._commands = eems.commands
+            self._apply_commands(self._commands, t)
+            if eems is not None and eems.events:
+                self.event_log += eems.drain_events()
             topo = net.topology()
             problems = self._topology_problems(topo)
             if problems:
@@ -317,6 +340,8 @@ class Engine:
             ramp_free = k == 0 and self.steady_state_init
             sol = self.solver.solve(t, dt, ramp_free)
             row = self._commit(k, t, dt, sol, ramp_free)
+            if eems is not None:
+                row.update(eems.after_commit(row, dt))
             self._last_row = row
             self.interlocks.record(topo)
             if k % dec == 0:
@@ -460,6 +485,8 @@ class Engine:
         units = {u.name: k for u in self.net.units.values() if (k := u.summary_kpis())}
         if units:
             out["units"] = units
+        if self.eems is not None:
+            out["eems"] = self.eems.kpis()
         return out
 
     @staticmethod

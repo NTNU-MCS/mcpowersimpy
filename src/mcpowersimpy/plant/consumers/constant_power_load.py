@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+import numpy as np
 from pydantic import BaseModel, ConfigDict, Field
 
 from mcpowersimpy.core.contract import (
@@ -54,6 +55,9 @@ class ConstantPowerLoad(DriveConsumer):
 
     def reference(self, ctx: StepContext) -> PortFlow:
         return PortFlow(self.cfg.p_w)
+
+    def forecast_p_w(self, t_s):  # type: ignore[override]
+        return np.full(len(t_s), float(self.cfg.p_w))
 
     def transfer(self, ctx: StepContext, port: str, flow: PortFlow) -> dict[str, PortFlow]:
         return {"terminal": flow}

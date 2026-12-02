@@ -13,7 +13,13 @@ reads the plant through a ``SupervisorView`` and acts only through commands:
   quantity and sign of the type's ``i_set_a`` (for example the control-port current of
   ``DcDcConverter``, i_lvdc of ``FcLvdcConv``);
 - ``set_tap(unit, tap_index)``: tap position of a unit with a tap changer (``AcTransformer``,
-  WP4), clipped by the unit to its tap range.
+  WP4), clipped by the unit to its tap range;
+- ``Commands.voltage(unit, v_pu, f_pu)``: voltage (and frequency) setpoint of a unit in a
+  balancing mode (WP5, the EEMS v* reference).
+
+Since WP5 the strategies are ``EemsStrategy`` classes (``control.eems``); this view is the
+legacy interface used by the baseline functions (``EemsIO.view``). With a measurement layer
+(``supervisor.observation``), ``soc()`` and ``demand_w()`` return measured values.
 
 Commands hold until the next supervisor run; the engine then restores the configured modes,
 references, taps and limits before the supervisor acts again. Unit parameters are never changed.
@@ -33,11 +39,19 @@ Supervisory estimates (read-only):
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections import Counter
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
-from mcpowersimpy.core.contract import Category, Mode, PortFlow, StepContext, Unit
+from mcpowersimpy.core.contract import (
+    BALANCING_MODES,
+    Category,
+    Mode,
+    PortFlow,
+    StepContext,
+    Unit,
+)
 from mcpowersimpy.core.network import Network
 
 
@@ -53,6 +67,10 @@ class Commands:
     current_references: dict[str, float] = field(default_factory=dict)
     limits: dict[str, list[tuple[str, float, float]]] = field(default_factory=dict)
     taps: dict[str, float] = field(default_factory=dict)
+    voltages: dict[str, tuple[float, float | None]] = field(default_factory=dict)
+    # Commands issued in this run by kind (p, i, limit, tap, v), also when a later command of
+    # the same unit replaces one (WP5: kpis.eems).
+    issued: Counter[str] = field(default_factory=Counter)
 
     def follow(self, unit: Unit, p_w: float, q_var: float = 0.0) -> None:
         if not (math.isfinite(p_w) and math.isfinite(q_var)):
@@ -61,6 +79,7 @@ class Commands:
             raise ValueError(f"unit '{unit.name}' has no mode P for a reference command")
         self.current_references.pop(unit.name, None)
         self.references[unit.name] = PortFlow(float(p_w), float(q_var))
+        self.issued["p"] += 1
 
     def follow_current(self, unit: Unit, i_a: float) -> None:
         """Mode ``I`` with the current reference i_a (quantity and sign of the type's
@@ -71,6 +90,7 @@ class Commands:
             raise ValueError(f"unit '{unit.name}' has no mode I for a current reference")
         self.references.pop(unit.name, None)
         self.current_references[unit.name] = float(i_a)
+        self.issued["i"] += 1
 
     def tap(self, unit: Unit, tap_index: float) -> None:
         """Tap position (units with ``set_tap`` and a ``tap`` state, e.g. ``AcTransformer``)."""
@@ -79,15 +99,44 @@ class Commands:
         if not callable(getattr(unit, "set_tap", None)) or not hasattr(unit, "tap"):
             raise ValueError(f"unit '{unit.name}' has no tap changer")
         self.taps[unit.name] = float(tap_index)
+        self.issued["tap"] += 1
 
     def limit(
         self, unit: Unit, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf
     ) -> None:
         unit.port_spec(port)
         self.limits.setdefault(unit.name, []).append((port, float(p_min_w), float(p_max_w)))
+        self.issued["limit"] += 1
+
+    def voltage(self, unit: Unit, v_pu: float, f_pu: float | None = None) -> None:
+        """Balancing setpoint v_ref_pu (and f_ref_pu on AC) until the next supervisor run."""
+        if not math.isfinite(v_pu) or v_pu <= 0.0 or (f_pu is not None and not f_pu > 0.0):
+            raise ValueError(f"unit '{unit.name}': setpoint must be finite and positive")
+        if f_pu is not None and not math.isfinite(f_pu):
+            raise ValueError(f"unit '{unit.name}': setpoint must be finite and positive")
+        if unit.mode not in BALANCING_MODES:
+            raise ValueError(f"unit '{unit.name}' is not in a balancing mode ({unit.mode.value})")
+        self.voltages[unit.name] = (float(v_pu), None if f_pu is None else float(f_pu))
+        self.issued["v"] += 1
 
     def __bool__(self) -> bool:
-        return bool(self.references or self.current_references or self.limits or self.taps)
+        return bool(
+            self.references or self.current_references or self.limits or self.taps or self.voltages
+        )
+
+
+def bus_demand_w(network: Network, ctx: StepContext) -> dict[str, float]:
+    """Base demand per bus: the sum of the references of the running consumers that are not
+    OFF or STANDBY, at their reference ports, clipped at 0 (v0.1 base demand)."""
+    demand: dict[str, float] = {b: 0.0 for b in network.buses}
+    for u in network.units.values():
+        if u.category is not Category.CONSUMER or not u.is_running:
+            continue
+        if u.mode in (Mode.OFF, Mode.STANDBY):
+            continue
+        port = u.ref_port()
+        demand[u.port_buses[port]] += u.reference(ctx).p_w
+    return {b: max(0.0, p) for b, p in demand.items()}
 
 
 class SupervisorView:
@@ -100,6 +149,8 @@ class SupervisorView:
         unit_roles: Mapping[str, str],
         bus_roles: Mapping[str, str],
         commands: Commands,
+        measure: Callable[[str, float], float] | None = None,
+        demand_w_by_bus: Mapping[str, float] | None = None,
     ) -> None:
         self.net = network
         self.ctx = ctx
@@ -108,15 +159,11 @@ class SupervisorView:
         self.unit_roles = dict(unit_roles)
         self.bus_roles = dict(bus_roles)
         self.commands = commands
-        demand: dict[str, float] = {b: 0.0 for b in network.buses}
-        for u in network.units.values():
-            if u.category is not Category.CONSUMER or not u.is_running:
-                continue
-            if u.mode in (Mode.OFF, Mode.STANDBY):
-                continue
-            port = u.ref_port()
-            demand[u.port_buses[port]] += u.reference(ctx).p_w
-        self.demand_w_by_bus = {b: max(0.0, p) for b, p in demand.items()}
+        # Measurement layer (WP5): measured value of a signal from its raw value.
+        self.measure = measure
+        self.demand_w_by_bus = (
+            dict(demand_w_by_bus) if demand_w_by_bus is not None else bus_demand_w(network, ctx)
+        )
 
     # -- lookup ------------------------------------------------------------------------------
 
@@ -129,7 +176,10 @@ class SupervisorView:
         return self.bus_roles.get(role)
 
     def demand_w(self, bus: str | None) -> float:
-        return self.demand_w_by_bus.get(bus, 0.0) if bus is not None else 0.0
+        if bus is None:
+            return 0.0
+        raw = self.demand_w_by_bus.get(bus, 0.0)
+        return raw if self.measure is None else self.measure(f"bus.{bus}.demand_w", raw)
 
     def s_base(self, bus: str) -> float:
         return self.net.buses[bus].base.s_base_va
@@ -185,9 +235,13 @@ class SupervisorView:
     def battery_charge_w(self, battery: Unit) -> float:
         return max(0.0, -self.battery_range_w(battery)[0])
 
-    @staticmethod
-    def soc(battery: Unit | None, default: float = 1.0) -> float:
-        return float(getattr(battery, "soc", default)) if battery is not None else default
+    def soc(self, battery: Unit | None, default: float = 1.0) -> float:
+        if battery is None:
+            return default
+        raw = float(getattr(battery, "soc", default))
+        if self.measure is None:
+            return raw
+        return self.measure(f"unit.{battery.name}.soc", raw)
 
     def reverse_cap_pu(self, unit: Unit) -> float:
         """Reverse-flow output magnitude limit of a converter (per unit on its output bus)."""

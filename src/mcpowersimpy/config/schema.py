@@ -348,6 +348,125 @@ class PmsEvent(_Event):
         return self
 
 
+# -- EEMS (WP5; D4.2 Sec. 3.2, 3.3, 6.4 and Ch. 7) -------------------------------------------------
+
+
+class ObjectivesSpec(Strict):
+    """EEMS objectives (D4.2 Sec. 6.4 ``set_objectives``): weights of the cost terms, targets
+    and prices (operating-cost terms after Reddy et al. 2024: fuel, FC and battery degradation).
+    The core passes them to the strategy; it does not optimise."""
+
+    fuel_kg: float = Field(1.0, ge=0.0)
+    h2_kg: float = Field(0.0, ge=0.0)
+    co2_kg: float = Field(0.0, ge=0.0)
+    energy_kwh: float = Field(0.0, ge=0.0)
+    fc_degradation: float = Field(0.0, ge=0.0)
+    bess_degradation: float = Field(0.0, ge=0.0)
+    unserved_kwh: float = Field(0.0, ge=0.0)
+    soc_ref: float | None = Field(None, ge=0.0, le=1.0)
+    soc_min: float | None = Field(None, ge=0.0, le=1.0)
+    soc_max: float | None = Field(None, ge=0.0, le=1.0)
+    reserve_w: float | None = Field(None, ge=0.0)
+    fuel_price_per_kg: dict[Name, float] = Field(default_factory=dict)
+    fc_cost: float | None = Field(None, ge=0.0)
+    bess_cost: float | None = Field(None, ge=0.0)
+
+    @model_validator(mode="after")
+    def _soc_window(self) -> ObjectivesSpec:
+        lo = 0.0 if self.soc_min is None else self.soc_min
+        hi = 1.0 if self.soc_max is None else self.soc_max
+        if lo > hi or (self.soc_ref is not None and not lo <= self.soc_ref <= hi):
+            raise ValueError("objectives: need soc_min <= soc_ref <= soc_max")
+        if any(v < 0.0 for v in self.fuel_price_per_kg.values()):
+            raise ValueError("objectives: fuel prices must be >= 0")
+        return self
+
+
+class PlanSpec(Strict):
+    """Planning rate of the EEMS (D4.2 Sec. 6.4 ``plan(t, h)``): ``plan`` is called every
+    ``every_s`` with the horizon ``horizon_s``; forecasts use the grid ``step_s``."""
+
+    every_s: float = Field(gt=0.0)
+    horizon_s: float = Field(gt=0.0)
+    step_s: float = Field(gt=0.0)
+
+    @model_validator(mode="after")
+    def _grid(self) -> PlanSpec:
+        if self.horizon_s < self.every_s:
+            raise ValueError("plan: horizon_s must be >= every_s")
+        n = self.horizon_s / self.step_s
+        if abs(n - round(n)) > 1e-9 * max(1.0, n):
+            raise ValueError("plan: step_s must divide horizon_s")
+        return self
+
+
+class ForecastSpec(Strict):
+    """Demand forecast for ``forecast(h)``: ``perfect`` (load profiles and timeline load
+    events), ``persistence`` (last observed demand held) or ``none``; optional seeded relative
+    error ``sigma_pu`` (zero-mean Gaussian, per forecast point)."""
+
+    kind: Literal["perfect", "persistence", "none"] = "perfect"
+    sigma_pu: float = Field(0.0, ge=0.0)
+
+
+class LatencyRule(Strict):
+    """Measurement latency (D4.2 Sec. 3.2): pure ``delay`` of ``delay_s`` or first-order
+    ``lag`` with time constant ``tau_s`` on the channels matching ``channels`` (fnmatch)."""
+
+    channels: list[str] = Field(min_length=1)
+    kind: Literal["delay", "lag"]
+    delay_s: float | None = Field(None, ge=0.0)
+    tau_s: float | None = Field(None, gt=0.0)
+
+    @model_validator(mode="after")
+    def _param(self) -> LatencyRule:
+        if self.kind == "delay" and (self.delay_s is None or self.tau_s is not None):
+            raise ValueError("latency kind delay needs delay_s (and no tau_s)")
+        if self.kind == "lag" and (self.tau_s is None or self.delay_s is not None):
+            raise ValueError("latency kind lag needs tau_s (and no delay_s)")
+        return self
+
+
+class NoiseRule(Strict):
+    """Measurement noise (D4.2 Sec. 3.3): zero-mean Gaussian with standard deviation ``sigma``
+    (channel unit) or ``sigma_pu`` (on the S_base of the channel's bus, power channels only), on
+    the channels matching ``channels``; seeded from the scenario seed."""
+
+    channels: list[str] = Field(min_length=1)
+    sigma: float | None = Field(None, ge=0.0)
+    sigma_pu: float | None = Field(None, ge=0.0)
+
+    @model_validator(mode="after")
+    def _one(self) -> NoiseRule:
+        if (self.sigma is None) == (self.sigma_pu is None):
+            raise ValueError("noise: give exactly one of sigma and sigma_pu")
+        return self
+
+
+class ObservationSpec(Strict):
+    """Observed signals of the EEMS: latency, then noise; ``kpi_window_s``: window of the recent
+    KPIs in the observation."""
+
+    kpi_window_s: float = Field(60.0, gt=0.0)
+    latency: list[LatencyRule] = Field(default_factory=list)
+    noise: list[NoiseRule] = Field(default_factory=list)
+
+
+class ObjectivesEvent(_Event):
+    """New EEMS objectives from ``at_s`` (mission layer, D4.2 Sec. 6.4): the given fields
+    replace those of the current objectives."""
+
+    action: Literal["objectives"]
+    set: dict[str, Any] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _fields(self) -> ObjectivesEvent:
+        unknown = sorted(set(self.set) - set(ObjectivesSpec.model_fields))
+        if unknown:
+            raise ValueError(f"objectives event: unknown fields {unknown}")
+        return self
+
+
 TimelineEvent = Annotated[
     ModeEvent
     | ReferenceEvent
@@ -356,7 +475,8 @@ TimelineEvent = Annotated[
     | TieEvent
     | TapEvent
     | DerateEvent
-    | PmsEvent,
+    | PmsEvent
+    | ObjectivesEvent,
     Field(discriminator="action"),
 ]
 
@@ -620,7 +740,7 @@ class GensetGroupSpec(Strict):
 
     name: Name
     units: list[Name] = Field(min_length=1, max_length=12)
-    method: Literal["start_stop_table", "online_set"] = "start_stop_table"
+    method: Literal["start_stop_table", "online_set", "eems"] = "start_stop_table"
     table: list[StartStopRow] = Field(default_factory=list)
     online_set: OnlineSetSpec = Field(default_factory=OnlineSetSpec)
     n_min: PosInt = 1
@@ -673,12 +793,24 @@ class PmsSpec(Strict):
 
 
 class SupervisorSpec(Strict):
+    """EEMS strategy (supervisor) of the scenario (WP5, ``docs/modules/eems_api.md``).
+
+    ``type``: built-in strategy or plugin (entry-point group ``mcpowersimpy.strategies``).
+    ``every_n_steps``: EEMS rate; T_eems = every_n_steps dt must be a multiple of the PMS period
+    (D4.2 Sec. 6.4 rate contract). ``config``: strategy settings, validated by the strategy's
+    ``config_model`` when it declares one. ``objectives``, ``plan``, ``forecast``,
+    ``observation``: inputs of the EEMS API.
+    """
+
     type: Name
     every_n_steps: PosInt = 1
     units: dict[str, Name] = Field(default_factory=dict)
     bus_roles: dict[str, Name] = Field(default_factory=dict)
-    # Supervisor-specific settings; validated by the supervisor (WP1 step 5).
     config: dict[str, Any] = Field(default_factory=dict)
+    objectives: ObjectivesSpec = Field(default_factory=ObjectivesSpec)
+    plan: PlanSpec | None = None
+    forecast: ForecastSpec = Field(default_factory=ForecastSpec)
+    observation: ObservationSpec = Field(default_factory=ObservationSpec)
 
 
 class LoggingSpec(Strict):
@@ -806,6 +938,17 @@ class Scenario(Strict):
                 elif ev.sequence is not None and ev.sequence not in seqs:
                     errors.append(f"{where}: unknown sequence '{ev.sequence}'")
                 continue
+            if isinstance(ev, ObjectivesEvent):
+                if self.supervisor is None:
+                    errors.append(f"{where}: no supervisor (EEMS) defined")
+                else:
+                    try:
+                        ObjectivesSpec.model_validate(
+                            {**self.supervisor.objectives.model_dump(), **ev.set}
+                        )
+                    except ValueError as exc:
+                        errors.append(f"{where}: {exc}")
+                continue
             errors += action_errors(ev, where)
 
         if self.pms is not None:
@@ -863,13 +1006,25 @@ class Scenario(Strict):
                     grouped.add(n)
 
         if self.supervisor is not None:
-            from mcpowersimpy.control.supervisor_factory import SUPERVISORS
+            from mcpowersimpy.control.eems.plugins import check_strategy_config
 
-            if self.supervisor.type not in SUPERVISORS:
+            sup = self.supervisor
+            errors += check_strategy_config(sup.type, sup.config)
+            dt = self.runtime.dt_s
+            n_pms = self.pms.every_n_steps if self.pms is not None else 1
+            if sup.every_n_steps % n_pms:
                 errors.append(
-                    f"unknown supervisor type '{self.supervisor.type}' "
-                    f"(known: {sorted(SUPERVISORS)})"
+                    f"supervisor.every_n_steps ({sup.every_n_steps}) must be a multiple of "
+                    f"pms.every_n_steps ({n_pms}): the EEMS runs at the PMS rate or slower, on "
+                    "PMS ticks (D4.2 Sec. 6.4 rate contract)"
                 )
+            if sup.plan is not None:
+                ratio = sup.plan.every_s / (sup.every_n_steps * dt)
+                if ratio < 1.0 - 1e-9 or abs(ratio - round(ratio)) > 1e-9 * max(1.0, ratio):
+                    errors.append(
+                        f"supervisor.plan.every_s ({sup.plan.every_s}) must be a multiple of the "
+                        f"EEMS period ({sup.every_n_steps * dt} s)"
+                    )
             for role, name in self.supervisor.units.items():
                 if name not in units:
                     errors.append(f"supervisor unit role '{role}': unknown unit '{name}'")
