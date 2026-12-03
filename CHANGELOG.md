@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP5 (EEMS API, KPI book, report per D4.2 Ch. 6 to 8 and Sec. 3.2 to 3.4) is complete: a typed,
+versioned EEMS API (observation, forecast, plan, references with command results, PMS requests
+subject to permissives and the role lock, rate contract), measurement noise and latency, plugins
+through entry points (strategies, unit types, data roots), the baselines as strategies with
+bit-identical results; the KPI book in every run summary with fuel and emission data (IMO
+MEPC.364(79)) and convex fuel models; the run record with bus bases, unit ratings and the
+state-machine log; the `mcpowersimpy` command with `run`, `report`, `compare` and `sweep`, and the
+report rebuilt on the KPI book. Acceptance: the paired-run KPI table of C2 vs C3 regenerated from
+the command line equals the in-memory gains bit for bit (`docs/verification/wp5_paired_runs.md`);
+all earlier KPIs of the generic scenarios are unchanged (compared at relative tolerance 0 with
+`tools/kpi_snapshot.py`). Deviations Nos. 19 to 23 added (`docs/d42_deviations.md`).
+
 WP4 (PMS and FSM per D4.2 Sec. 5.2 and 5.2.1) is complete: transfer clip of follower references
 in the network balance and dead islands without residue; AFE grid-forming (`Vf`, `droop`) and
 the regulated-port choice (DAB holding MVDC); PMS plant operations with start permissives, tie
@@ -39,6 +51,17 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Command line `mcpowersimpy run | report | compare | sweep` (WP5; `docs/modules/cli.md`):
+  `compare` forms the D4.2 Ch. 8 paired-run gains (energy, also SoC-corrected, fuel, H2, CO2,
+  BESS and FC life with weights) from two run folders with fairness checks (time base, load
+  demand, load data files, end SoC; `--strict`) and writes `compare.{json,md,csv}`; `sweep` runs
+  grid or zip parameter sweeps over dotted scenario paths (named list items) in a process pool and
+  writes `sweep.{json,csv}`; `report` regenerates the report of any v1 run folder, recomputing the
+  KPI book from the logged channels when the folder has none. `mcpowersimpy-run` and
+  `mcpowersimpy-report` remain as aliases; `python -m mcpowersimpy SCENARIO` runs as before.
+- `docs/verification/wp5_paired_runs.md` (C2 vs C3 through the command line).
+- KPI book: `energy.storage_delta_ocv_kwh`, `fuel_cells.<u>.k_eol_used`; battery ratings
+  `soc_init`, `soh_init` and `ocv_points`.
 - KPI book (WP5; D4.2 Ch. 8; `docs/modules/kpi_book.md`): `kpis.book` in every run summary,
   from every committed row: energy per source, prime energy (also SoC-corrected), stored-energy
   change, served and demanded load energy; fuel per genset and per fuel, mean SFOC, fuel energy,
@@ -339,6 +362,24 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Run report (WP5, package review S4) rebuilt on the KPI book: units by category and type from the
+  run record (no name matching), power flow per unit with the genset efficiency on the air-gap
+  power, sections for fuel and emissions, storage, fuel cells, gensets, supply and compliance,
+  PMS (time per state, the state-machine log) and EEMS; event log merged from the timeline,
+  EEMS, PMS, state-machine and lifecycle entries; new plots of the PMS and lifecycle states,
+  EEMS signals, clipped power and losses per stage.
+- KPI book (WP5 (e), corrections of the WP5 (c) definitions): `energy.storage_delta_kwh` and the
+  SoC-corrected prime energy use the stored energy on the SoC basis, Q_nom mean(SoH) times the
+  integral of the OCV curve from soc_init to the end SoC (the OCV basis, the energy at the OCV
+  terminals, is kept as `storage_delta_ocv_kwh`; the two agree to 1e-5 without charging); the FC health used is k_eol(first) -
+  k_eol(last) (`k_eol_used`, replacing `dk_eol`, which had the sign of k_eol, 1 at BoL); the
+  DC-link deviation covers DC links only (DC buses with a converter port and no producer or
+  storage port); the served load energy excludes the unserved power of the balance (loads on a
+  dead bus keep their flow, which was counted as served); the fuel energy is n/a without a fuel of
+  known LHV (was 0).
+- Data paths: a relative path is also resolved against the checkout that holds the package, so
+  an overlay outside the repository keeps the `data/generic/...` paths of the scenario it
+  extends.
 - `ACGeneratorSet.co2_kg_per_kg_fuel` defaults to None (WP5): without `fuel` the factor is 0 as
   before; with `fuel` it is the fuel's C_F.
 - Supervisors (WP5): `RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms` and `SocChargePlan`
@@ -438,6 +479,8 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Licence changed from GPL-2.0 to GPL-3.0-or-later.
 
 ### Removed
+- Reading run folders of the v0.1 engine (`summary.json`) in the report (WP5); tag `v0.1-dewatra`
+  keeps them.
 - The v0.1 engine: load-driven dispatch (`core/dispatch.py`), voltage ownership
   (`core/voltage_ownership.py`), runtime, bus and context classes (`core/runtime.py`,
   `core/buses.py`, `core/context.py`, `core/units.py`), the v0.1 scenario loader and models
@@ -457,6 +500,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- Loads (WP5): `P_unserved_W` is 0 for a load switched off (mode `off`, `standby`) or not running;
+  before, a switched-off load reported its full demand as unserved (the engine's unserved KPIs,
+  from the network balance, were not affected). A load on a dead bus keeps its demand.
 - Network solver (WP4; found in WP3): a follower whose reference sent power into an island that
   cannot absorb it (or drew from one that cannot deliver) was booked as curtailment (unserved
   power) instead of being reduced; now handled by the transfer clip (see Added).
@@ -485,6 +531,11 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   75 °C) instead of being fixed in the code (WP2).
 
 ### Known issues
+- `BatteryPack` (found in WP5): the charge efficiency eta_c reduces the SoC gain on charge, but
+  the corresponding energy (1 - eta_c) OCV |i| is not booked as a battery loss (P_int = OCV i -
+  P_C), so the unit loss closure and the energy at the OCV terminals exceed the stored energy by
+  it (C2: 0.96 kWh over 6 h). The KPI book counts stored energy on the SoC basis.
+
 Pre-existing in v0.1.
 - `AverageFuelStrategicLoadingPms` evaluates the SFOC curve on the electrical output on the
   generator rating and ignores `fuel_power_basis` and `engine_rated_power_w`; no tracked scenario

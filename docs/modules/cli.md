@@ -1,0 +1,91 @@
+# Command line
+
+Module: `mcpowersimpy.cli` (with `reporting.report_run`, `reporting.compare`, `config.sweep`).
+WP5.
+
+```
+mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
+mcpowersimpy report RUN_DIR [--recompute-book]
+mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
+mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
+                   [--jobs N] [--format parquet|csv]
+```
+
+`python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]` (no subcommand) runs a scenario as
+before; `mcpowersimpy-run` and `mcpowersimpy-report` remain as aliases of `run` and `report`.
+
+## run
+
+Validates and runs a schema v1 scenario and writes the run folder: `run.json` (run record with
+the KPI book, bus bases, unit ratings and the event logs; `docs/modules/logging.md`) and the time
+series (`timeseries.parquet` or `.csv`).
+
+## report
+
+Regenerates the report of any v1 run folder in `RUN_DIR/report/`:
+
+| File | Content |
+|---|---|
+| `kpi_report.md` | run information; D4.2 verification checks (bus residual <= 1e-3 pu, unserved energy, solver convergence, unit flow problems); energy, fuel and emissions; power flow per stage; storage; fuel cells; gensets; supply, grid and compliance (blackout, clipped and curtailed energy, DC-link deviation, ramp violations, reserve, limit flags); PMS (time per state, alarms, timeouts, rejections by source, genset groups); EEMS commands and rejections; costs |
+| `power_flow_report.{csv,md}` | one row per unit: energy in and out at its ports, loss, efficiency (genset on the air-gap power), loss share |
+| `event_log.{csv,md}` | timeline, EEMS and PMS events, the state-machine log (`pms_events`, source `pms_fsm`) and the lifecycle transitions, merged by time |
+| `plots/*.png` | load and supply, storage power and SoC, unit losses, bus residuals, unserved/curtailed/clipped power, bus voltages, active limit flags, cumulative fuel, CO2 and H2, PMS and lifecycle states, EEMS metrics and measured signals, energy summary, loss per stage |
+
+Units are selected by category and type from the run record, never by name (package review
+S4). The figures come from the KPI book in `run.json`; a folder without a book (written before
+WP5), or `--recompute-book`, recomputes it from the logged channels (`kpi.book.from_run`): exact
+for the `full` profile at decimation 1, otherwise marked approximate. Plots use the logged
+channels and are skipped when a channel was not logged. Run folders of the v0.1 engine
+(`summary.json`) are no longer read (tag `v0.1-dewatra`).
+
+## compare
+
+Paired runs after D4.2 Ch. 8: a baseline and an optimised run under identical loads and limits.
+Writes `compare.json`, `compare.md` and `compare.csv` (default folder `OPT_RUN/../compare`):
+
+- gains from the two KPI books (`docs/modules/kpi_book.md`): Gain_energy = 1 - E_opt / E_base on
+  the prime energy and on the SoC-corrected prime energy, Gain_fuel, Gain_H2, Gain_CO2,
+  Gain_BESS_life = 1 - Aging_opt / Aging_base with Aging = sum of alpha_cyc EFC + alpha_rate
+  mean|C| over the batteries, Gain_FC_life = 1 - Degrad_opt / Degrad_base with Degrad = sum of
+  beta_v V_decay + beta_j Phi_J over the fuel cells; a gain is n/a when the baseline is 0 or the
+  weights are not given (`--weights FILE`, YAML or JSON with `alpha_cyc`, `alpha_rate`,
+  `beta_v`, `beta_j`; D4.2 gives no values);
+- the health inputs side by side (EFC, mean |C|, throughput, end SoC, SoH change; V_decay,
+  Phi_J, voltage drop, k_eol used, H2);
+- every numeric KPI of the two books with difference and relative difference (`compare.csv`);
+- fairness checks: same dt and steps, load demand equal to 1e-9 relative, same load data files
+  (SHA-256 of the consumers' provenance), end SoC per battery (information; the SoC-corrected
+  energy gain accounts for it). A failed check is a warning in `compare.md`; `--strict` turns it
+  into exit code 2.
+
+The gains depend only on the books, so the table regenerated from the run folders equals the
+gains formed from the in-memory run summaries bit for bit (`tests/system/test_paired_runs.py`).
+
+## sweep
+
+Varies dotted paths of the merged scenario document; list items with a `name` (buses, ties,
+units, genset groups) are addressed by name, as in overlays:
+
+```
+mcpowersimpy sweep scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml \
+    --set supervisor.config.peak_shaving.genset_cap_pu=0.7,0.8 --set runtime.dt_s=1,2 --jobs 4
+```
+
+Values are YAML scalars. `grid` runs every combination, `zip` pairs the i-th values. Each case is
+validated, run and written to `OUT/case_<i>/` with `case.json` (its settings); `sweep.json` and
+`sweep.csv` collect the settings and the flattened run KPIs (including the book) of every case.
+A failing case is reported with its error and the sweep continues (exit code 1).
+
+## Data paths
+
+A data path is resolved as `@<root>/...` (data roots), absolute, relative to the scenario file,
+relative to the repository above it, and finally relative to the checkout that holds the package,
+so an overlay outside the repository that extends a repository scenario keeps its
+`data/generic/...` paths.
+
+## Verification
+
+`tests/system/test_cli_smoke.py` (run, CSV and Parquet, `pms_events` and bus bases),
+`tests/system/test_paired_runs.py` (C2 and C3 through `run` and `compare`, gains equal to the
+in-memory gains bit for bit, fair pair; short and full missions), `tests/system/test_cli_tools.py`
+(sweep grid and zip, failing case, an unfair pair with `--strict`, report with a recomputed book).

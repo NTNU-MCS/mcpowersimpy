@@ -31,7 +31,7 @@ D4.2 Sec. 4.7.3:
   [on_s, off_s) intervals), for example cranes and winches.
 
 The load is ideal: P_terminal = P_demand unless shed, P_useful = P_terminal, P_loss = 0,
-P_unserved = max(0, P_demand - P_terminal). Per-unit representation p = P / S_base of the bus.
+P_unserved = max(0, P_demand - P_terminal) (0 when the load is switched off or not running; WP5). Per-unit representation p = P / S_base of the bus.
 
 Random numbers: a NumPy generator seeded from the scenario seed (`runtime.seed`) and the unit
 name; the engine calls `seed_rng` at the start of a run, so two runs with the same seed give the

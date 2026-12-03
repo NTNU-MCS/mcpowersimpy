@@ -1,22 +1,26 @@
-"""Command line: ``mcpowersimpy-run SCENARIO.yaml [--out DIR] [--format parquet|csv]``."""
+"""Command line (WP5; ``docs/modules/cli.md``).
+
+    mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
+    mcpowersimpy report RUN_DIR [--recompute-book]
+    mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
+    mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
+                       [--jobs N] [--format parquet|csv]
+
+``python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]`` (no subcommand) and
+``mcpowersimpy-run`` keep the WP1 form of ``run``; ``mcpowersimpy-report`` is ``report``.
+"""
+
+from __future__ import annotations
 
 import argparse
+import sys
 import time
 from pathlib import Path
 
+COMMANDS = ("run", "report", "compare", "sweep")
 
-def main() -> int:
-    parser = argparse.ArgumentParser(prog="mcpowersimpy-run")
-    parser.add_argument("scenario", type=str, help="Path to a schema v1 YAML scenario file")
-    parser.add_argument("--out", type=str, default="outputs/run", help="Output folder")
-    parser.add_argument(
-        "--format",
-        choices=("parquet", "csv"),
-        default=None,
-        help="time-series format (default: logging.format of the scenario, parquet)",
-    )
-    args = parser.parse_args()
 
+def _run(args: argparse.Namespace) -> int:
     from mcpowersimpy.config.overlay import load_scenario_v1
     from mcpowersimpy.core.engine import run_scenario_v1
     from mcpowersimpy.io.writers import write_run
@@ -30,3 +34,101 @@ def main() -> int:
     write_run(out_dir, scenario, outputs, scenario_path, args.format, wall)
     print(f"[mcpowersimpy] Wrote outputs to: {out_dir.resolve()}")
     return 0
+
+
+def _report(args: argparse.Namespace) -> int:
+    from mcpowersimpy.reporting.report_run import generate_report
+
+    report = generate_report(Path(args.run_dir), args.recompute_book)
+    print(f"[mcpowersimpy] Report written to: {report}")
+    return 0
+
+
+def _compare(args: argparse.Namespace) -> int:
+    import yaml
+
+    from mcpowersimpy.reporting.compare import compare_runs, write_compare
+
+    weights = None
+    if args.weights:
+        weights = yaml.safe_load(Path(args.weights).read_text(encoding="utf-8")) or {}
+        unknown = sorted(set(weights) - {"alpha_cyc", "alpha_rate", "beta_v", "beta_j"})
+        if unknown:
+            raise SystemExit(f"--weights: unknown keys {unknown}")
+    res = compare_runs(args.base, args.opt, weights)
+    out = Path(args.out) if args.out else Path(args.opt).parent / "compare"
+    paths = write_compare(res, out)
+    for name, g in res["gains"].items():
+        print(f"  gain {name}: {g['gain']}")
+    print(f"[mcpowersimpy] Comparison written to: {paths['md'].parent.resolve()}")
+    if not res["fair"]:
+        print("[mcpowersimpy] warning: the pair is not fair (compare.md)", file=sys.stderr)
+        if args.strict:
+            return 2
+    return 0
+
+
+def _sweep(args: argparse.Namespace) -> int:
+    from mcpowersimpy.config.sweep import parse_set, run_sweep
+
+    sets = [parse_set(s) for s in args.set]
+    summary = run_sweep(args.scenario, sets, args.out, args.mode, args.jobs, args.format)
+    errors = [c for c in summary["cases"] if "error" in c]
+    print(f"[mcpowersimpy] {len(summary['cases'])} cases, {len(errors)} failed -> {args.out}")
+    for c in errors:
+        print(f"  {c['case']}: {c['error']}", file=sys.stderr)
+    return 1 if errors else 0
+
+
+def _parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="mcpowersimpy", description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="command", required=True)
+    r = sub.add_parser("run", help="run a scenario and write the run folder")
+    r.add_argument("scenario", help="schema v1 YAML scenario file")
+    r.add_argument("--out", default="outputs/run", help="output folder")
+    r.add_argument("--format", choices=("parquet", "csv"), default=None)
+    r.set_defaults(fn=_run)
+    rp = sub.add_parser("report", help="report of a run folder")
+    rp.add_argument("run_dir")
+    rp.add_argument("--recompute-book", action="store_true")
+    rp.set_defaults(fn=_report)
+    c = sub.add_parser("compare", help="paired-run comparison (D4.2 Ch. 8 gains)")
+    c.add_argument("base", help="baseline run folder")
+    c.add_argument("opt", help="optimised run folder")
+    c.add_argument("--out", default=None, help="output folder (default: <opt>/../compare)")
+    c.add_argument(
+        "--weights", default=None, help="YAML/JSON: alpha_cyc, alpha_rate, beta_v, beta_j"
+    )
+    c.add_argument("--strict", action="store_true", help="exit code 2 if the pair is not fair")
+    c.set_defaults(fn=_compare)
+    s = sub.add_parser("sweep", help="parameter sweep over a scenario")
+    s.add_argument("scenario")
+    s.add_argument("--set", action="append", required=True, help="PATH=v1,v2,... (repeatable)")
+    s.add_argument("--mode", choices=("grid", "zip"), default="grid")
+    s.add_argument("--out", default="outputs/sweep")
+    s.add_argument("--jobs", type=int, default=1)
+    s.add_argument("--format", choices=("parquet", "csv"), default=None)
+    s.set_defaults(fn=_sweep)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
+        argv = ["run", *argv]  # WP1 form: SCENARIO [--out] [--format]
+    args = _parser().parse_args(argv)
+    return int(args.fn(args))
+
+
+def run_main() -> int:
+    """``mcpowersimpy-run`` (the WP1 command)."""
+    return main(["run", *sys.argv[1:]])
+
+
+def report_main() -> int:
+    """``mcpowersimpy-report``."""
+    return main(["report", *sys.argv[1:]])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

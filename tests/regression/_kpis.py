@@ -14,8 +14,8 @@ Units are identified by type, category and logged channels, never by name:
 - batteries: units of type ``BatteryPack``; SoC from ``soc``, throughput from the terminal power
   (discharge + charge at the battery terminals, as in the DeWaTra 2026 paper, Table 3).
 
-Fuel follows paper Eq. (5): m_fuel = sum_k max(mdot_k, 0) * dt, matching
-``reporting.report_run._integrate_flow_kg``.
+Fuel follows paper Eq. (5): m_fuel = sum_k max(mdot_k, 0) * dt (the v0.1 report integration;
+the KPI book of WP5 gives the same value for these cases).
 """
 
 from __future__ import annotations

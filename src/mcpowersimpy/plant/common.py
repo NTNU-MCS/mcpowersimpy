@@ -37,6 +37,7 @@ from typing import Any, ClassVar
 
 from mcpowersimpy.core.contract import (
     BALANCING_MODES,
+    Mode,
     PortCapability,
     PortFlow,
     PortKind,
@@ -290,9 +291,14 @@ class DriveConsumer(IdealConsumer):
     def drive_metrics(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], demand_w: float
     ) -> dict[str, float]:
-        """``P_unserved_W`` and, with a drive, ``eta_drive``, ``P_shaft_W``, ``P_loss_drive_W``."""
+        """``P_unserved_W`` and, with a drive, ``eta_drive``, ``P_shaft_W``, ``P_loss_drive_W``.
+
+        A load in RUN in an active mode keeps its demand (also on a dead bus: the blackout of
+        WP4); a load switched off (mode ``off`` or ``standby``) or not running has no demand, so
+        its unserved power is 0 (WP5; before, a switched-off load reported its full demand)."""
         p = math.fsum(f.p_w for f in flows.values())
-        out = {"P_unserved_W": max(0.0, demand_w - p)}
+        on = self.is_running and self.mode not in (Mode.OFF, Mode.STANDBY)
+        out = {"P_unserved_W": max(0.0, demand_w - p) if on else 0.0}
         if self.has_drive:
             eta = self.drive_eta(p, ctx)
             out.update({"eta_drive": eta, "P_shaft_W": eta * p, "P_loss_drive_W": (1.0 - eta) * p})

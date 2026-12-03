@@ -14,7 +14,8 @@ Modes: `P` (default), `off`.
 
     P_terminal = p_w (reference, >= 0; shedding and commanded limits reduce it)
     P_useful = eta_drv P_terminal,  P_int = -P_useful,  P_loss = (1 - eta_drv) P_terminal
-    P_unserved = max(0, p_w - P_terminal)
+    P_unserved = max(0, p_w - P_terminal)       (0 when the load is switched off, mode `off` or
+                                              `standby`, or not running; WP5)
 
 Drive efficiency (D4.2 Sec. 4.7.1, `drive_efficiency`): constant, piecewise-linear vs load in pu
 of `drive_rating_w` (default the bus S_base) or a CSV vs power; eta_drv = 1 without it (ideal

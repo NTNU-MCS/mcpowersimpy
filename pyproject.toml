@@ -40,8 +40,9 @@ dev = [
 ]
 
 [project.scripts]
-mcpowersimpy-run = "mcpowersimpy.cli:main"
-mcpowersimpy-report = "mcpowersimpy.reporting.report_run:main"
+mcpowersimpy = "mcpowersimpy.cli:main"
+mcpowersimpy-run = "mcpowersimpy.cli:run_main"
+mcpowersimpy-report = "mcpowersimpy.cli:report_main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}

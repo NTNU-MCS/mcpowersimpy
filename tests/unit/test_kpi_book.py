@@ -61,7 +61,8 @@ SERIES = {
     "unit.c.P_loss_W": [2.0] * 6,
     "unit.l.t.P_W": [98.0] * 6,
     "unit.l.P_loss_W": [0.0] * 6,
-    "bus.DC.v_pu": [1.0, 1.02, 1.0, 1.0, 1.0, 0.995],
+    "bus.DC2.v_pu": [1.0, 1.02, 1.0, 1.0, 1.0, 0.995],
+    "bus.DC.v_pu": [1.1] * 6,  # battery bus: follows the battery, not a DC link
     "bus.DC.unserved_w": [0.0, 5.0, 5.0, 0.0, 5.0, 0.0],
     "bus.DC.p_residual_pu": [0.0, 1e-9, -2e-9, 0.0, 0.0, 0.0],
     "system.unserved_power_w": [0.0, 5.0, 5.0, 0.0, 5.0, 0.0],
@@ -83,7 +84,9 @@ def test_energy_fuel_losses() -> None:
     e = b["energy"]
     assert e["sources"]["g"] == {"out_kwh": 1100.0 / KWH, "in_kwh": 0.0}
     assert e["prime_kwh"] == 1100.0 / KWH
-    assert e["load_served_kwh"] == pytest.approx(6 * 98.0 / KWH, rel=1e-15)
+    # served = consumer flows (6 x 98 W s) - unserved power of the balance (15 W s)
+    assert e["load_served_kwh"] == pytest.approx((6 * 98.0 - 15.0) / KWH, rel=1e-15)
+    assert e["load_demand_kwh"] == pytest.approx(6 * 98.0 / KWH, rel=1e-15)
     f = b["fuel"]
     assert f["units"]["g"]["kg"] == pytest.approx(0.006, rel=1e-15)
     assert f["units"]["g"]["sfoc_mean_g_per_kwh"] == pytest.approx(1000 * 0.006 / (1100 / KWH))
@@ -120,7 +123,8 @@ def test_supply_grid_compliance_gensets_pms_costs() -> None:
     assert sup["unserved_kwh"] == pytest.approx(15.0 / KWH)
     assert sup["unserved_duration_s"] == 3.0
     assert sup["blackout"]["events"] == 2 and sup["blackout"]["max_duration_s"] == 2.0
-    dc = b["grid"]["dc"]["DC"]
+    assert list(b["grid"]["dc"]) == ["DC2"]  # DC links only (no source or storage port)
+    dc = b["grid"]["dc"]["DC2"]
     assert dc["max_abs_v_dev_pu"] == pytest.approx(0.02) and dc["time_outside_tol_s"] == 1.0
     assert b["grid"]["max_abs_residual_pu"] == 2e-9
     comp = b["compliance"]

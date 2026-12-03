@@ -260,6 +260,9 @@ class BatteryPack(PlantUnit):
         out.update(
             {
                 "q_nom_ah": c.q_nom_ah,
+                "soc_init": c.soc_init,
+                "soh_init": c.soh_init,
+                "ocv_points": self.ocv_points(),
                 "i_1c_a": c.q_nom_ah,
                 "v_nom_v": v_nom,
                 "e_nom_wh": c.q_nom_ah * v_nom,
@@ -269,6 +272,13 @@ class BatteryPack(PlantUnit):
             }
         )
         return out
+
+    def ocv_points(self) -> list[list[float]]:
+        """OCV curve as (SoC, V) breakpoints of the piecewise-linear interpolation (run record;
+        the KPI book integrates it for the stored energy)."""
+        if self._ocv_x is not None:
+            return [[float(x), float(y)] for x, y in zip(self._ocv_x, self._ocv_y, strict=True)]
+        return [[0.0, float(self.cfg.v_min_v)], [1.0, float(self.cfg.v_max_v)]]
 
     def ocv_v(self, soc: float) -> float:
         soc = clamp(soc, 0.0, 1.0)

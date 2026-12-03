@@ -108,7 +108,7 @@ set). Type additions:
 | Type | Rating port | Additional keys |
 |---|---|---|
 | `ACGeneratorSet` | `ac` | `s_rating_va` (bus S_base if not given), `p_rated_w` (`rated_power_w()`), `engine_rated_power_w` |
-| `BatteryPack` | `dc` | `q_nom_ah`, `i_1c_a` = Q_nom / 1 h, `v_nom_v` = OCV(SoC = 0.5), `e_nom_wh` = Q_nom V_nom, `i_discharge_max_a`, `i_charge_max_a` |
+| `BatteryPack` | `dc` | `q_nom_ah`, `soc_init`, `soh_init`, `ocv_points` (the OCV curve as (SoC, V) breakpoints), `i_1c_a` = Q_nom / 1 h, `v_nom_v` (parameter, else OCV(SoC = 0.5)), `e_nom_wh` = Q_nom V_nom, `e_nom_basis`, `i_discharge_max_a`, `i_charge_max_a` |
 | `FuelCell`, `FuelCellSystem` | output port | `p_rated_w`, `p_max_w` (usable maximum), `p_min_w` and `ramp_w_per_s` on `p_rated_w` |
 | `AFEMvacMvdcConverter` | `dc` | |
 | `DABMvdcLvdcConverter` | `lv` | |
@@ -121,11 +121,9 @@ Loads have no ratings.
 
 ## Report
 
-`mcpowersimpy-report RUN_DIR` reads either a v1 folder (`run.json` with the Parquet or CSV time
-series) or a v0.1 folder (`summary.json`, `timeseries.csv`). The report still uses the v0.1
-channel names; for v1 runs it derives them from the port channels (consumer `p_w`, producer and
-storage `p_out_w`, storage `p_bus_w`, two-port `p_in_w` and `p_out_w`, `p_loss_w` of every
-unit). Its rework is planned for WP5.
+`mcpowersimpy report RUN_DIR` (alias `mcpowersimpy-report`) regenerates the report of any v1
+run folder from its KPI book and logged channels (WP5, `docs/modules/cli.md`); v0.1 run folders
+are no longer read.
 
 ## Performance
 

@@ -24,12 +24,21 @@ pip install -e ".[dev]"
 # Run the fast test tiers (plain `pytest -q` also runs the slow regression missions)
 pytest -q -m "not slow"
 
-# Run a 6 h generic SST vessel mission and write run.json and timeseries.parquet
-# (--format csv for CSV; v0.1 scenario files are converted with tools/migrate_v01.py)
-mcpowersimpy-run scenarios/generic/systems/sst_vessel_c1_no_bess.yaml --out outputs/c1
+# Run a 6 h generic SST vessel mission and write run.json (with the KPI book) and
+# timeseries.parquet (--format csv for CSV; v0.1 scenario files: tools/migrate_v01.py)
+mcpowersimpy run scenarios/generic/systems/sst_vessel_c1_no_bess.yaml --out outputs/c1
 
-# Generate plots and a KPI report for that run
-mcpowersimpy-report outputs/c1
+# Report (KPI book, power flow, event log, plots) of that run folder
+mcpowersimpy report outputs/c1
+
+# Paired runs (D4.2 Ch. 8): baseline vs compared strategy, gains and fairness checks
+mcpowersimpy run scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/c2
+mcpowersimpy run scenarios/generic/systems/sst_vessel_c3_bess_strategic_loading.yaml --out outputs/c3
+mcpowersimpy compare outputs/c2 outputs/c3 --out outputs/c2_vs_c3
+
+# Parameter sweep
+mcpowersimpy sweep scenarios/generic/units/dc_link_converter.yaml \
+    --set units.hotel_load.params.p_w=5000,20000 --out outputs/sweep
 ```
 
 ## Repository layout

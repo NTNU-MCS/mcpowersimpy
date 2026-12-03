@@ -98,7 +98,7 @@ def test_energy_closure() -> None:
         if u["category"] == "storage"
     )
     e = b["energy"]
-    lhs = e["prime_kwh"] - e["load_served_kwh"] - e["storage_delta_kwh"]
+    lhs = e["prime_kwh"] - e["load_served_kwh"] - e["storage_delta_ocv_kwh"]
     assert e["prime_kwh"] > 0.0 and b["storage"]["battery"]["throughput_kwh"] > 0.0
     assert lhs == pytest.approx(inner + p_cap, rel=1e-9, abs=1e-9)
 
@@ -173,3 +173,69 @@ def test_co2_override_warns_and_shore_supply_counts() -> None:
     assert shore["energy"]["prime_kwh"] == pytest.approx(0.1)  # 36 kW for 10 s
     assert shore["emissions"]["co2"]["shore_kg"] == pytest.approx(0.01)
     assert shore["emissions"]["co2"]["g_per_kwh_served"] == pytest.approx(100.0)
+
+
+def test_switched_off_load_has_no_unserved_demand_and_fc_health_cost() -> None:
+    """``load_step`` is off until 60 s: no unserved demand while off, so demand equals served
+    energy without a shortfall. FC health used k_eol(first) - k_eol(last) > 0 (k_eol 1 at BoL)
+    gives a positive degradation cost."""
+
+    def prices(doc: dict) -> None:
+        doc["kpi"] = {"prices": {"fc_cost": 1000.0, "fuel_per_kg": {"hydrogen": 6.0}}}
+
+    _, out = _run_doc(FC_TRIP, prices)
+    ts, b = out.timeseries, out.summary["kpis"]["book"]
+    t = ts.column("t_s")
+    assert (ts.column("unit.load_step.P_unserved_W")[t < 60.0] == 0.0).all()
+    assert b["energy"]["load_demand_kwh"] == b["energy"]["load_served_kwh"]
+    fc = b["fuel_cells"]["stack"]
+    k = ts.column("unit.stack.k_eol")
+    assert fc["k_eol_used"] == k[0] - k[-1] > 0.0
+    assert b["costs"]["fc_degradation"] == pytest.approx(1000.0 * fc["k_eol_used"])
+    assert b["costs"]["h2"] == pytest.approx(6.0 * b["h2"]["total_kg"])
+
+
+def test_stored_energy_on_the_soc_basis() -> None:
+    """dE_store = Q_nom mean(SoH) int_{soc_init}^{SoC_end} OCV(s) ds. Without charging it equals
+    the energy at the OCV terminals (sum OCV i dt) to the time discretisation; with charging
+    the OCV basis exceeds it by the charge-efficiency loss (1 - eta_c) of the battery model."""
+    import numpy as np
+
+    _, out = run_in_memory(FC_TRIP)
+    b = out.summary["kpis"]["book"]
+    bat = {u["name"]: u for u in out.summary["unit_info"]}["battery"]["ratings"]
+    pts = np.array(bat["ocv_points"])
+    s0, s1 = bat["soc_init"], b["storage"]["battery"]["soc_final"]
+    grid = np.linspace(s0, s1, 20001)
+    ocv = np.interp(grid, pts[:, 0], pts[:, 1])
+    integral = float(np.sum(0.5 * (ocv[1:] + ocv[:-1]) * np.diff(grid)))
+    soh = float(np.mean(out.timeseries.column("unit.battery.soh")))
+    expected = bat["q_nom_ah"] * soh * integral / 1000.0
+    e = b["energy"]
+    assert e["storage_delta_kwh"] == pytest.approx(expected, rel=1e-9)
+    assert e["prime_soc_corrected_kwh"] == e["prime_kwh"] - e["storage_delta_kwh"]
+    assert (out.timeseries.column("unit.battery.I_b_A") >= 0.0).all()  # discharge only
+    assert e["storage_delta_kwh"] == pytest.approx(e["storage_delta_ocv_kwh"], rel=1e-4)
+
+
+def test_dead_bus_demand_is_not_served() -> None:
+    """``sst_gfm_timeout``: the 20 kW hotel load keeps its flow on the dead LVDC bus from 61 s to
+    120 s; the balance books it as unserved (WP4 hand value 0.32778 kWh), so it is not served."""
+    _, out = run_in_memory(GENERIC_SCENARIOS / "systems" / "sst_gfm_timeout.yaml")
+    b, ts = out.summary["kpis"]["book"], out.timeseries
+    flows = (
+        sum(
+            float(ts.column(f"unit.{u['name']}.{p}.P_W").sum())
+            for u in out.summary["unit_info"]
+            if u["category"] == "consumer"
+            for p in u["ports"]
+        )
+        / 3600.0
+        / 1000.0
+    )
+    unserved = out.summary["kpis"]["total_unserved_energy_kwh"]
+    assert unserved == pytest.approx(0.32778, abs=1e-5)
+    assert b["supply"]["unserved_kwh"] == pytest.approx(unserved, rel=1e-12)
+    assert b["energy"]["load_served_kwh"] == pytest.approx(flows - unserved, rel=1e-12)
+    assert b["energy"]["load_demand_kwh"] == pytest.approx(flows, rel=1e-12)
+    assert b["supply"]["blackout"]["events"] >= 1

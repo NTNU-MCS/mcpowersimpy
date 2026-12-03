@@ -53,6 +53,35 @@ _SYSTEM = (
 )
 
 
+def _ocv_integral(points: list[list[float]], s: float) -> float:
+    """Integral of the piecewise-linear OCV curve from SoC 0 to s (V), flat outside the points."""
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    s = min(max(s, 0.0), 1.0)
+    total = 0.0
+    lo = 0.0
+    knots = [x for x in xs if 0.0 < x < 1.0]
+    for hi in [*knots, 1.0]:
+        a, b = lo, min(hi, s)
+        if b > a:
+            ya, yb = np.interp([a, b], xs, ys)
+            total += 0.5 * (ya + yb) * (b - a)
+        if hi >= s:
+            break
+        lo = hi
+    return float(total)
+
+
+def _stored_kwh(r: dict[str, Any], s0: float, s1: float, soh: np.ndarray | None) -> float:
+    """Stored-energy change between SoC s0 and s1: Q_nom SoH int_{s0}^{s1} OCV(s) ds with the
+    mean SoH of the run (the SoC refers to SoH Q_nom); E_nom (s1 - s0) without an OCV curve."""
+    pts = r.get("ocv_points")
+    if not pts or not r.get("q_nom_ah"):
+        return (s1 - s0) * r["e_nom_wh"] / 1000.0
+    h = float(np.mean(soh)) if soh is not None else float(r.get("soh_init", 1.0))
+    return r["q_nom_ah"] * h * (_ocv_integral(pts, s1) - _ocv_integral(pts, s0)) / 1000.0
+
+
 @dataclass
 class KpiConfig:
     """Settings of the book (scenario block ``kpi``; prices fall back to the EEMS objectives)."""
@@ -192,32 +221,53 @@ class KpiBook:
             p = self._p_out(u)
             if p is not None:
                 p_out[u["name"]] = p
-        d_store = 0.0
+        d_ocv = 0.0
+        d_soc = 0.0
+        soc_known = False
         for u in by_cat.get("storage", []):
             ocv = self.col(f"unit.{u['name']}.P_ocv_W")
             if ocv is not None:
-                d_store -= self._e(ocv)  # P_ocv = OCV i, i > 0 discharging
-        served = 0.0
-        unserved = 0.0
+                d_ocv -= self._e(ocv)  # P_ocv = OCV i, i > 0 discharging
+            r = u.get("ratings", {})
+            soc = self.col(f"unit.{u['name']}.soc")
+            if soc is not None and (r.get("ocv_points") or r.get("e_nom_wh")):
+                d_soc += _stored_kwh(
+                    r,
+                    float(r.get("soc_init", soc[0])),
+                    float(soc[-1]),
+                    self.col(f"unit.{u['name']}.soh"),
+                )
+                soc_known = True
+        d_store = d_soc if soc_known else d_ocv
+        # Consumer flows include the demand of loads on an island without a source (dead bus,
+        # saturated balancing set), which the balance books as unserved power at the island;
+        # shedding and limits reduce a load's own flow (P_unserved_W).
+        flows = 0.0
+        shortfall = 0.0
         for u in by_cat.get("consumer", []):
             if u["name"] in p_out:
-                served += self._e(-p_out[u["name"]])
+                flows += self._e(-p_out[u["name"]])
             x = self.col(f"unit.{u['name']}.P_unserved_W")
             if x is not None:
-                unserved += self._e(x)
+                shortfall += self._e(x)
+        island = self.col("system.unserved_power_w")
+        island_kwh = self._e(island) if island is not None else 0.0
+        served = flows - island_kwh
         return {
             "sources": sources,
             "prime_kwh": prime,
             "storage_delta_kwh": d_store,
+            "storage_delta_ocv_kwh": d_ocv,
             "prime_soc_corrected_kwh": prime - d_store,
             "load_served_kwh": served,
-            "load_demand_kwh": served + unserved,
+            "load_demand_kwh": flows + shortfall,
         }, p_out
 
     def _fuel(self, by_cat, energy):
         per: dict[str, dict[str, Any]] = {}
         by_fuel: Counter[str] = Counter()
         fuel_energy = 0.0
+        lhv_known = False
         co2 = 0.0
         nox = 0.0
         has_nox = False
@@ -239,6 +289,7 @@ class KpiBook:
             lhv = info.get("lhv_mj_per_kg")
             if lhv:
                 fuel_energy += kg * lhv / 3.6
+                lhv_known = True
             c = self.col(f"unit.{name}.co2_flow_kg_s")
             if c is not None:
                 co2 += float(np.sum(c)) * self.dt_s
@@ -260,6 +311,7 @@ class KpiBook:
             lhv = u.get("ratings", {}).get("lhv_kwh_per_kg")
             if lhv:
                 fuel_energy += kg * lhv
+                lhv_known = True
         shore = 0.0
         for u in by_cat.get("producer", []):
             g = u.get("ratings", {}).get("co2_g_per_kwh")
@@ -280,7 +332,7 @@ class KpiBook:
             "units": per,
             "by_fuel": dict(sorted(by_fuel.items())),
             "total_kg": float(sum(by_fuel.values())),
-            "energy_kwh": fuel_energy,
+            "energy_kwh": fuel_energy if lhv_known else None,  # needs a fuel with its LHV
         }
         return fuel, {"units": h2, "total_kg": h2_total}, emissions
 
@@ -383,12 +435,13 @@ class KpiBook:
         res = {}
         dc = {}
         tol = self.cfg.dc_link_tol_pu
-        for b, info in self.buses.items():
+        links = self.dc_links()
+        for b in self.buses:
             r = self.col(f"bus.{b}.p_residual_pu")
             if r is not None:
                 res[b] = {"max_abs_residual_pu": float(np.max(np.abs(r)))}
             v = self.col(f"bus.{b}.v_pu")
-            if v is not None and info["kind"] == "DC":
+            if v is not None and b in links:
                 dev = np.abs(v - 1.0)
                 dc[b] = {
                     "max_abs_v_dev_pu": float(np.max(dev)),
@@ -396,6 +449,19 @@ class KpiBook:
                 }
         overall = max((e["max_abs_residual_pu"] for e in res.values()), default=None)
         return {"max_abs_residual_pu": overall, "by_bus": res, "dc": dc, "dc_link_tol_pu": tol}
+
+    def dc_links(self) -> list[str]:
+        """DC links: DC buses with a converter port and no producer or storage port (the bus of a
+        fuel cell or a battery follows its source voltage and is not a DC link)."""
+        conv: set[str] = set()
+        src: set[str] = set()
+        for u in self.units:
+            buses = set(u["ports"].values())
+            if u["category"] == "converter":
+                conv |= buses
+            elif u["category"] in ("producer", "storage"):
+                src |= buses
+        return [b for b, info in self.buses.items() if info["kind"] == "DC" and b in conv - src]
 
     def _compliance(self, p_out):
         limits: dict[str, dict[str, float]] = {}
@@ -498,8 +564,8 @@ class KpiBook:
                 for key in ("h2_kg", "dv_v", "q_through_ah", "v_decay_v_per_ah", "phi_j", "k_eol")
             }
             entry["n_starts"] = k.get("n_starts")
-            ke = self.col(f"unit.{u['name']}.k_eol")
-            entry["dk_eol"] = float(ke[-1] - ke[0]) if ke is not None else None
+            ke = self.col(f"unit.{u['name']}.k_eol")  # 1 at BoL, 0 at EoL
+            entry["k_eol_used"] = float(ke[0] - ke[-1]) if ke is not None else None
             if (
                 w is not None
                 and entry["v_decay_v_per_ah"] is not None
@@ -563,7 +629,9 @@ class KpiBook:
         c_h2 = out["h2"]["total_kg"] * fuel_prices.get("hydrogen", 0.0)
         c_fc = 0.0
         if pr.get("fc_cost"):
-            c_fc = sum(pr["fc_cost"] * (e.get("dk_eol") or 0.0) for e in out["fuel_cells"].values())
+            c_fc = sum(
+                pr["fc_cost"] * (e.get("k_eol_used") or 0.0) for e in out["fuel_cells"].values()
+            )
         c_bat = 0.0
         if pr.get("bess_cost"):
             c_bat = sum(

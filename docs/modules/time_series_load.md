@@ -25,7 +25,8 @@ Propulsion electric load (D4.2 Sec. 4.7.1), with P_demand the demanded electrica
 p_prop,dem:
 
     P_terminal = sat(P_demand, p_min(t), p_max(t))        (shedding and commanded limits)
-    P_unserved = max(0, P_demand - P_terminal)
+    P_unserved = max(0, P_demand - P_terminal)       (0 when the load is switched off, mode `off` or
+                                              `standby`, or not running; WP5)
     P_useful = eta_drv P_terminal,  P_loss,drv = (1 - eta_drv) P_terminal,  P_int = -P_useful
 
 so the unit loss is the drive loss. eta_drv (`drive_efficiency`) is constant, piecewise-linear

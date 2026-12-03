@@ -44,7 +44,9 @@ def resolve_data_path(path_str: str, base_dir: Path) -> Path:
       0) ``@<root>/<path>``: relative to the named data root (``data_root``)
       1) absolute path
       2) relative to scenario base_dir
-      3) relative to repo root (pyproject.toml)
+      3) relative to repo root (pyproject.toml) above base_dir
+      4) relative to the checkout holding the package (WP5: an overlay outside the repository
+         that extends a repository scenario keeps its ``data/generic/...`` paths)
     """
     if path_str.startswith("@"):
         name, _, rel = path_str[1:].partition("/")
@@ -63,6 +65,11 @@ def resolve_data_path(path_str: str, base_dir: Path) -> Path:
 
     root = find_repo_root(base_dir)
     cand = (root / p).resolve()
+    if cand.exists():
+        return cand
+
+    own = find_repo_root(Path(__file__).resolve().parent)
+    cand = (own / p).resolve()
     if cand.exists():
         return cand
 
