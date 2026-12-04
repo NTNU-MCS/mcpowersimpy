@@ -10,7 +10,8 @@ Usage (from the repository root)::
                                          [--include-local]
     python tools/kpi_snapshot.py compare OLD NEW [--rel 1e-12] [--abs 0]
 
-``capture`` runs every scenario (default ``scenarios/generic/**/*.yaml``) in a process pool and
+``capture`` runs every scenario (default ``scenarios/generic/{units,subsystems,systems}/*.yaml``;
+other folders such as ``missions/`` hold inputs that are not scenarios) in a process pool and
 stores the flattened run KPIs (``summary["kpis"]``: dotted keys, list items as ``[i]``). For the
 regression scenarios of ``tests/regression/_kpis.CASE_SETS`` it adds their regression KPIs under
 ``regression.``. Each snapshot records the git commit, the dirty flag of ``src``, ``scenarios``
@@ -41,7 +42,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_GLOBS = ("scenarios/generic/**/*.yaml",)
+DEFAULT_GLOBS = tuple(f"scenarios/generic/{d}/*.yaml" for d in ("units", "subsystems", "systems"))
 LOCAL_DIR = "scenarios/STEESMAT"
 SNAPSHOT_VERSION = 1
 

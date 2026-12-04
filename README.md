@@ -39,6 +39,10 @@ mcpowersimpy compare outputs/c2 outputs/c3 --out outputs/c2_vs_c3
 # Parameter sweep
 mcpowersimpy sweep scenarios/generic/units/dc_link_converter.yaml \
     --set units.hotel_load.params.p_w=5000,20000 --out outputs/sweep
+
+# Shaft power trace of a segmented mission (imported by TimeSeriesLoad, quantity: shaft_power)
+mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.yaml \
+    --out outputs/traces/transit.csv
 ```
 
 ## Repository layout
@@ -49,12 +53,14 @@ src/mcpowersimpy/
   plant/       producers/, converters/, consumers/, storage/
   control/     supervisory (PMS/EEMS) strategies and their command interface
   config/      scenario schema v1, overlays, network build, v0.1 migration
-  io/          columnar time series, Parquet and CSV writers, run record
+  io/          columnar time series, Parquet and CSV writers, run record, load trace reader
+  loads/       load trace writer and generators (segmented mission)
   reporting/   plots and KPI report
 scenarios/generic/   schema v1 scenarios
   units/       one unit between ideal source and load
   subsystems/  two to four units
   systems/     complete systems, including the generic SST vessel cases C1 to C3
+  missions/    mission specs for `mcpowersimpy trace mission` (not scenarios)
 data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
 tests/         unit/, integration/, system/, regression/
 ```

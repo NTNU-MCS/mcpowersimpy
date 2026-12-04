@@ -1,7 +1,7 @@
 # Command line
 
-Module: `mcpowersimpy.cli` (with `reporting.report_run`, `reporting.compare`, `config.sweep`).
-WP5.
+Module: `mcpowersimpy.cli` (with `reporting.report_run`, `reporting.compare`, `config.sweep`,
+`loads.mission`). WP5; `trace` WP6.
 
 ```
 mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
@@ -9,6 +9,7 @@ mcpowersimpy report RUN_DIR [--recompute-book]
 mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
 mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
                    [--jobs N] [--format parquet|csv]
+mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
 ```
 
 `python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]` (no subcommand) runs a scenario as
@@ -76,6 +77,17 @@ validated, run and written to `OUT/case_<i>/` with `case.json` (its settings); `
 `sweep.csv` collect the settings and the flattened run KPIs (including the book) of every case.
 A failing case is reported with its error and the sweep continues (exit code 1).
 
+## trace
+
+Generates a load trace in the trace format (`docs/modules/load_traces.md`): the data file and
+its sidecar `<stem>.meta.json`, which holds the generator's full input. `trace mission` reads a
+mission spec (`docs/modules/mission_generator.md`) and writes the shaft power trace (default
+`outputs/traces/<name>.csv`; `.parquet` by extension):
+
+```
+mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.yaml     --out outputs/traces/transit.csv
+```
+
 ## Data paths
 
 A data path is resolved as `@<root>/...` (data roots), absolute, relative to the scenario file,
@@ -88,4 +100,5 @@ so an overlay outside the repository that extends a repository scenario keeps it
 `tests/system/test_cli_smoke.py` (run, CSV and Parquet, `pms_events` and bus bases),
 `tests/system/test_paired_runs.py` (C2 and C3 through `run` and `compare`, gains equal to the
 in-memory gains bit for bit, fair pair; short and full missions), `tests/system/test_cli_tools.py`
-(sweep grid and zip, failing case, an unfair pair with `--strict`, report with a recomputed book).
+(sweep grid and zip, failing case, an unfair pair with `--strict`, report with a recomputed book),
+`tests/unit/test_trace_format.py` (`trace mission`).

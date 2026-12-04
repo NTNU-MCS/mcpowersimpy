@@ -5,6 +5,7 @@
     mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
     mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
                        [--jobs N] [--format parquet|csv]
+    mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
 
 ``python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]`` (no subcommand) and
 ``mcpowersimpy-run`` keep the WP1 form of ``run``; ``mcpowersimpy-report`` is ``report``.
@@ -17,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-COMMANDS = ("run", "report", "compare", "sweep")
+COMMANDS = ("run", "report", "compare", "sweep", "trace")
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -80,6 +81,17 @@ def _sweep(args: argparse.Namespace) -> int:
     return 1 if errors else 0
 
 
+def _trace_mission(args: argparse.Namespace) -> int:
+    from mcpowersimpy.loads.mission import load_mission_spec, write_mission
+
+    spec = load_mission_spec(args.spec)
+    out = Path(args.out) if args.out else Path("outputs/traces") / f"{spec.name}.csv"
+    meta = write_mission(spec, out)
+    energy = ", ".join(f"{k} {v:.6g} kWh" for k, v in meta["energy_kwh"].items())
+    print(f"[mcpowersimpy] Trace {out.resolve()} ({meta['rows']} rows; {energy})")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mcpowersimpy", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -109,6 +121,12 @@ def _parser() -> argparse.ArgumentParser:
     s.add_argument("--jobs", type=int, default=1)
     s.add_argument("--format", choices=("parquet", "csv"), default=None)
     s.set_defaults(fn=_sweep)
+    t = sub.add_parser("trace", help="generate a load trace (trace format v1 with sidecar)")
+    tsub = t.add_subparsers(dest="generator", required=True)
+    tm = tsub.add_parser("mission", help="segmented mission (Najjaran et al.)")
+    tm.add_argument("spec", help="mission spec YAML")
+    tm.add_argument("--out", default=None, help="trace file (default: outputs/traces/<name>.csv)")
+    tm.set_defaults(fn=_trace_mission)
     return p
 
 

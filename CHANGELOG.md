@@ -70,6 +70,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - KPI book `energy.loads.<u>.{terminal_kwh, shaft_kwh, drive_loss_kwh, shaft_demand_kwh}` for
   loads with a drive (WP6).
 - `Unit.bind_run(dt_s, steps, buses)`: called once by the engine before the first step.
+- Segmented mission generator (WP6; `mcpowersimpy.loads.mission`,
+  `docs/modules/mission_generator.md`): shaft power P = f P_e,max (U/U_s)^3 (Najjaran and
+  Skjetne 2025; f vessel-specific, default 0.83) over constant-speed and linear-ramp segments
+  given by duration or distance; exact zero-order-hold sample means that keep the segment
+  energies (2025, eq. 2), optional segment means, propulsor shares. Command
+  `mcpowersimpy trace mission SPEC --out FILE`; example spec
+  `scenarios/generic/missions/najjaran_transit_example.yaml`.
+- Trace writer `mcpowersimpy.loads.trace_format.write_trace` (WP6): CSV (shortest round-trip
+  floats) or Parquet, with the sidecar (data SHA-256, column semantics, span, zero-order-hold
+  energies, generator input).
 - Command line `mcpowersimpy run | report | compare | sweep` (WP5; `docs/modules/cli.md`):
   `compare` forms the D4.2 Ch. 8 paired-run gains (energy, also SoC-corrected, fuel, H2, CO2,
   BESS and FC life with weights) from two run folders with fairness checks (time base, load
@@ -383,6 +393,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 ### Changed
 - `TimeSeriesLoad` reads its trace with `pyarrow` (WP6). The default import is bit-identical to
   v1.0 on the generic profiles (`tests/unit/test_loads.py`).
+- `tools/kpi_snapshot.py` captures `scenarios/generic/{units,subsystems,systems}/*.yaml` by
+  default (was `scenarios/generic/**/*.yaml`; same 37 files), so inputs that are not scenarios
+  (`missions/`) stay out (WP6).
 - Run report (WP5, package review S4) rebuilt on the KPI book: units by category and type from the
   run record (no name matching), power flow per unit with the genset efficiency on the air-gap
   power, sections for fuel and emissions, storage, fuel cells, gensets, supply and compliance,
@@ -523,6 +536,8 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 ### Fixed
 - `TimeSeriesLoad` (WP6): non-finite trace values (`nan`, `inf`) were passed silently into the
   demand before WP6; they are now rejected with the file and the row.
+- `data/generic/SOURCES.md` (WP6): the third author of OMAE2023-104731 is J. M. K. Godø (title
+  page of the paper; was "T. Godø").
 - Loads (WP5): `P_unserved_W` is 0 for a load switched off (mode `off`, `standby`) or not running;
   before, a switched-off load reported its full demand as unserved (the engine's unserved KPIs,
   from the network balance, were not affected). A load on a dead bus keeps its demand.

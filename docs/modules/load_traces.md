@@ -37,10 +37,17 @@ Optional sidecar `<stem>.meta.json` next to the data file:
 | `trace_version` | 1 |
 | `created_utc` | creation time (ISO-8601) |
 | `generator` | `{name, version, commit}` of the writing tool |
+| `data_file`, `data_sha256` | name and SHA-256 of the data file |
+| `time` | `{column, unit}` of the time column |
 | `columns` | per column `{quantity, unit, sample}`; `sample` is `zoh` (value held until the next sample, as a step mean) or `point` (instantaneous value) |
-| `t_span_s`, `dt_s` | time span; sample spacing of a regular trace |
-| `energy_kwh` | per power column, the zero-order-hold integral |
+| `t_span_s`, `dt_s`, `rows` | time span [t_0, t_end] (the last sample is held to t_end); sample spacing of a regular trace, else null; number of rows |
+| `energy_kwh` | per power column (unit `W`), the zero-order-hold integral over `t_span_s` |
 | `licence`, `source` | licence and the generating model with all its parameters |
+
+Writers: `mcpowersimpy.loads.trace_format.write_trace` (CSV with the shortest round-trip decimal
+of every float, or Parquet with the sidecar also in the schema metadata under
+`mcpowersimpy.trace`). Generators built on it: the segmented mission
+(`mission_generator.md`, `mcpowersimpy trace mission`).
 
 The importer records the sidecar's SHA-256 with the data file in the run provenance and warns
 when a `zoh` column is interpolated linearly or a `point` column is held and averaged.
@@ -125,7 +132,8 @@ Ghimire inverter and motor round trip to 1e-12, monotonicity), `tests/unit/test_
 (v1.0 reader bit for bit on the four generic profiles, shaft and torque/speed quantities,
 unserved shaft power when capped, coverage, parameter errors),
 `tests/integration/test_trace_import.py` (two propulsors through the chain in a run: energies,
-loss closure, bus balance).
+loss closure, bus balance), `tests/unit/test_trace_format.py` (writer: CSV and Parquet read back
+bit for bit, sidecar keys, energy, rejected input).
 
 ## References
 
