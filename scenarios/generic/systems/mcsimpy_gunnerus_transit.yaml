@@ -1,0 +1,53 @@
+# WP6: offline mcsimpy coupling (D4.2 Sec. 4.7.2, 6.5). Shaft power trace of R/V Gunnerus from
+# the mcsimpy bridge (data/generic/load_profiles/mcsimpy_gunnerus_transit.csv, sidecar and
+# SOURCES.md entry), one load per propulsor (D4.2 Sec. 4.7.1). Drive chain: Ghimire et al. 2022
+# inverter then induction motor, curves referred to output power, 500 kW each (assumed rating).
+# Ideal DC supply; no hotel load. docs/modules/mcsimpy_bridge.md.
+schema_version: 1
+meta:
+  name: mcsimpy_gunnerus_transit
+  description: Gunnerus transit shaft power trace (mcsimpy) through inverter and motor per propulsor
+runtime:
+  dt_s: 1.0
+  duration_s: 2100.0
+  seed: 1
+buses:
+- name: LVDC
+  kind: DC
+  v_base_v: 800.0
+  s_base_va: 1000000.0
+units:
+- name: lvdc_source
+  type: PowerSource
+  ports:
+    terminal: LVDC
+  mode: Vdc
+  params:
+    p_max_pu: 1.2
+- name: prop_ps
+  type: TimeSeriesLoad
+  ports:
+    terminal: LVDC
+  params: &prop
+    file: data/generic/load_profiles/mcsimpy_gunnerus_transit.csv
+    quantity: shaft_power
+    p_col: p_shaft_w_ps
+    interpolation: previous
+    resample: step_mean
+    coverage: error
+    drive_chain:
+    - label: inverter
+      efficiency: {type: pwl_csv_1d, file: data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv}
+      basis: output
+      rating_w: 500000.0
+    - label: motor
+      efficiency: {type: pwl_csv_1d, file: data/generic/drive/ghimire2022_motor_eta_vs_load.csv}
+      basis: output
+      rating_w: 500000.0
+- name: prop_sb
+  type: TimeSeriesLoad
+  ports:
+    terminal: LVDC
+  params:
+    <<: *prop
+    p_col: p_shaft_w_sb

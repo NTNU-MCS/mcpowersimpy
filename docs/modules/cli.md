@@ -1,7 +1,7 @@
 # Command line
 
 Module: `mcpowersimpy.cli` (with `reporting.report_run`, `reporting.compare`, `config.sweep`,
-`loads.mission`). WP5; `trace` WP6.
+`loads.mission`, `loads.mcsimpy_bridge`). WP5; `trace` WP6.
 
 ```
 mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
@@ -10,6 +10,7 @@ mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
 mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
                    [--jobs N] [--format parquet|csv]
 mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
+mcpowersimpy trace mcsimpy SPEC [--out FILE.csv|FILE.parquet]
 ```
 
 `python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]` (no subcommand) runs a scenario as
@@ -88,6 +89,14 @@ mission spec (`docs/modules/mission_generator.md`) and writes the shaft power tr
 mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.yaml     --out outputs/traces/transit.csv
 ```
 
+`trace mcsimpy` runs the offline mcsimpy bridge (`docs/modules/mcsimpy_bridge.md`; needs
+`pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3`) and writes the shaft power
+trace of an R/V Gunnerus speed mission:
+
+```
+mcpowersimpy trace mcsimpy scenarios/generic/missions/mcsimpy_gunnerus_transit.yaml     --out outputs/traces/gunnerus.csv
+```
+
 ## Data paths
 
 A data path is resolved as `@<root>/...` (data roots), absolute, relative to the scenario file,
@@ -101,4 +110,5 @@ so an overlay outside the repository that extends a repository scenario keeps it
 `tests/system/test_paired_runs.py` (C2 and C3 through `run` and `compare`, gains equal to the
 in-memory gains bit for bit, fair pair; short and full missions), `tests/system/test_cli_tools.py`
 (sweep grid and zip, failing case, an unfair pair with `--strict`, report with a recomputed book),
-`tests/unit/test_trace_format.py` (`trace mission`).
+`tests/unit/test_trace_format.py` (`trace mission`), `tests/system/test_mcsimpy_regen.py`
+(`trace mcsimpy`, skipped without mcsimpy).

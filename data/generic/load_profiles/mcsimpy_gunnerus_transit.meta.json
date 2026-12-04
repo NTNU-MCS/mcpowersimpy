@@ -1,0 +1,170 @@
+{
+  "trace_version": 1,
+  "created_utc": "2026-12-04T15:18:32Z",
+  "generator": {
+    "name": "mcpowersimpy",
+    "version": "0.9.0.dev0",
+    "commit": null
+  },
+  "data_file": "mcsimpy_gunnerus_transit.csv",
+  "data_sha256": "ff98368685741e616bb6e50f27ebc0f3219be69c10ee1c133ad54edb90fc3995",
+  "time": {
+    "column": "t_s",
+    "unit": "s"
+  },
+  "columns": {
+    "p_shaft_w": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "p_shaft_w_ps": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "p_shaft_w_sb": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "u_m_s": {
+      "quantity": "surge_speed",
+      "unit": "m/s",
+      "sample": "zoh"
+    },
+    "u_ref_m_s": {
+      "quantity": "surge_speed_reference",
+      "unit": "m/s",
+      "sample": "zoh"
+    },
+    "u_r_m_s": {
+      "quantity": "surge_speed_relative_to_water",
+      "unit": "m/s",
+      "sample": "zoh"
+    },
+    "psi_rad": {
+      "quantity": "heading",
+      "unit": "rad",
+      "sample": "zoh"
+    },
+    "x_n": {
+      "quantity": "surge_force",
+      "unit": "N",
+      "sample": "zoh"
+    },
+    "n_nm": {
+      "quantity": "yaw_moment",
+      "unit": "N m",
+      "sample": "zoh"
+    }
+  },
+  "t_span_s": [
+    0.0,
+    2100.0
+  ],
+  "dt_s": 1.0,
+  "rows": 2101,
+  "energy_kwh": {
+    "p_shaft_w": 139.00491572838436,
+    "p_shaft_w_ps": 69.50245786419218,
+    "p_shaft_w_sb": 69.50245786419218
+  },
+  "licence": "GPL-3.0-or-later",
+  "source": {
+    "model": "mcsimpy GunnerusManeuvering3DoF (3-DOF manoeuvring, zero frequency) with the mcpowersimpy bridge controller; P_shaft = X max(u_r, 0) / eta_D",
+    "references": [
+      "mcsimpy, NTNU Marine Cybernetics, GPL-3.0-or-later; Gezer et al. 2025, doi:10.5281/zenodo.17274093",
+      "T. I. Fossen, Handbook of Marine Craft Hydrodynamics and Motion Control, 2nd ed., Wiley 2021 (relative velocity, propulsive efficiency)"
+    ],
+    "mcsimpy": {
+      "url": "https://github.com/NTNU-MCS/mcsimpy.git",
+      "version": "1.0.0",
+      "commit": "55af1b363c33abe1bcbb6c35bcea39f108d3ce17",
+      "config_file": "vessel_data/gunnerus/parV_RVG3DOF.pkl",
+      "config_sha256": "d1ccc0e44e8a3953f7ea26d265da0e7b071d61b67c0d8c032e9b208b9f9a9181",
+      "reference_velocity_m_s": 5.144444
+    },
+    "spec": {
+      "name": "mcsimpy_gunnerus_transit",
+      "description": "R/V Gunnerus 3-DOF, harbour 6 kn, transit 10 kn, 0.5 m/s head current",
+      "model": "GunnerusManeuvering3DoF",
+      "config_file": "parV_RVG3DOF.pkl",
+      "method": "RK4",
+      "dt_s": 0.5,
+      "output_dt_s": 1.0,
+      "speed_unit": "kn",
+      "initial_speed": 0.0,
+      "segments": [
+        {
+          "speed": 0.0,
+          "ramp_to": null,
+          "duration_s": 120.0,
+          "distance_m": null,
+          "label": "port"
+        },
+        {
+          "speed": 6.0,
+          "ramp_to": null,
+          "duration_s": 780.0,
+          "distance_m": null,
+          "label": "harbour_out"
+        },
+        {
+          "speed": 10.0,
+          "ramp_to": null,
+          "duration_s": 600.0,
+          "distance_m": null,
+          "label": "transit"
+        },
+        {
+          "speed": 6.0,
+          "ramp_to": null,
+          "duration_s": 300.0,
+          "distance_m": null,
+          "label": "harbour_in"
+        },
+        {
+          "speed": 0.0,
+          "ramp_to": null,
+          "duration_s": 300.0,
+          "distance_m": null,
+          "label": "stop"
+        }
+      ],
+      "current": {
+        "speed_m_s": 0.5,
+        "direction_rad": 3.141592653589793
+      },
+      "psi_ref_rad": 0.0,
+      "speed_pi": {
+        "kp": 60000.0,
+        "ki": 2000.0,
+        "x_min_n": 0.0,
+        "x_max_n": 80000.0
+      },
+      "heading_pd": {
+        "kp": 4000000.0,
+        "kd": 40000000.0
+      },
+      "eta_d": 0.6,
+      "propulsors": [
+        {
+          "name": "ps",
+          "share": 0.5
+        },
+        {
+          "name": "sb",
+          "share": 0.5
+        }
+      ]
+    },
+    "integration_steps": 4200,
+    "bridge_energy_j": 500417696.62218374,
+    "environment": {
+      "python": "3.12.3",
+      "numpy": "2.4.0",
+      "platform": "Windows-11-10.0.26300-SP0"
+    }
+  }
+}

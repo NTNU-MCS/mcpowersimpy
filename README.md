@@ -43,6 +43,10 @@ mcpowersimpy sweep scenarios/generic/units/dc_link_converter.yaml \
 # Shaft power trace of a segmented mission (imported by TimeSeriesLoad, quantity: shaft_power)
 mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.yaml \
     --out outputs/traces/transit.csv
+
+# Shaft power trace of an R/V Gunnerus mission with mcsimpy (optional; install with
+# pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3)
+mcpowersimpy trace mcsimpy scenarios/generic/missions/mcsimpy_gunnerus_transit.yaml     --out outputs/traces/gunnerus.csv
 ```
 
 ## Repository layout
@@ -54,13 +58,13 @@ src/mcpowersimpy/
   control/     supervisory (PMS/EEMS) strategies and their command interface
   config/      scenario schema v1, overlays, network build, v0.1 migration
   io/          columnar time series, Parquet and CSV writers, run record, load trace reader
-  loads/       load trace writer and generators (segmented mission)
+  loads/       load trace writer and generators (segmented mission, offline mcsimpy bridge)
   reporting/   plots and KPI report
 scenarios/generic/   schema v1 scenarios
   units/       one unit between ideal source and load
   subsystems/  two to four units
   systems/     complete systems, including the generic SST vessel cases C1 to C3
-  missions/    mission specs for `mcpowersimpy trace mission` (not scenarios)
+  missions/    mission and bridge specs for `mcpowersimpy trace` (not scenarios)
 data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
 tests/         unit/, integration/, system/, regression/
 ```

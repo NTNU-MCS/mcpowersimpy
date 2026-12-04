@@ -146,18 +146,31 @@ def _p_mean(k: float, ua: float, ub: float) -> float:
     return k * (ua + ub) * (ua * ua + ub * ub) / 4.0
 
 
-def resolve_segments(spec: MissionSpec) -> list[SegmentResult]:
-    """Durations, speeds and energies of the segments."""
-    u_s = spec.to_m_s(spec.service_speed)
-    k = spec.f * spec.p_e_max_w / u_s**3
-    out: list[SegmentResult] = []
-    u_prev = spec.to_m_s(spec.initial_speed)
+@dataclass(frozen=True)
+class SpeedLeg:
+    """Resolved segment of a speed profile: start, duration, speeds (m/s), distance."""
+
+    index: int
+    label: str | None
+    t_start_s: float
+    duration_s: float
+    u0_m_s: float
+    u1_m_s: float
+    distance_m: float
+
+
+def speed_timeline(
+    segments: list[MissionSegment], to_m_s: Any, initial_speed: float
+) -> list[SpeedLeg]:
+    """Start times, durations and speeds of the segments (``to_m_s`` converts spec speeds)."""
+    out: list[SpeedLeg] = []
+    u_prev = to_m_s(initial_speed)
     durations: list[float] = []
-    for j, seg in enumerate(spec.segments):
+    for j, seg in enumerate(segments):
         if seg.speed is not None:
-            u0 = u1 = spec.to_m_s(seg.speed)
+            u0 = u1 = to_m_s(seg.speed)
         else:
-            u0, u1 = u_prev, spec.to_m_s(seg.ramp_to)  # type: ignore[arg-type]
+            u0, u1 = u_prev, to_m_s(seg.ramp_to)
         if seg.duration_s is not None:
             dur = float(seg.duration_s)
             dist = dur * (u0 + u1) / 2.0
@@ -166,12 +179,41 @@ def resolve_segments(spec: MissionSpec) -> list[SegmentResult]:
                 raise ValueError(f"segment {j}: a distance needs a non-zero speed")
             dist = float(seg.distance_m)  # type: ignore[arg-type]
             dur = 2.0 * dist / (u0 + u1)
-        p_bar = _p_mean(k, u0, u1)
-        out.append(
-            SegmentResult(j, seg.label, math.fsum(durations), dur, u0, u1, dist, p_bar * dur, p_bar)
-        )
+        out.append(SpeedLeg(j, seg.label, math.fsum(durations), dur, u0, u1, dist))
         durations.append(dur)
         u_prev = u1
+    return out
+
+
+def speed_at(legs: list[SpeedLeg], t: float) -> float:
+    """Speed (m/s) of the profile at time t: linear within a leg, the end speed after the last."""
+    for leg in legs:
+        if t < leg.t_start_s + leg.duration_s:
+            tau = max(0.0, t - leg.t_start_s)
+            return leg.u0_m_s + (leg.u1_m_s - leg.u0_m_s) * (tau / leg.duration_s)
+    return legs[-1].u1_m_s
+
+
+def resolve_segments(spec: MissionSpec) -> list[SegmentResult]:
+    """Durations, speeds and energies of the segments."""
+    u_s = spec.to_m_s(spec.service_speed)
+    k = spec.f * spec.p_e_max_w / u_s**3
+    out: list[SegmentResult] = []
+    for leg in speed_timeline(spec.segments, spec.to_m_s, spec.initial_speed):
+        p_bar = _p_mean(k, leg.u0_m_s, leg.u1_m_s)
+        out.append(
+            SegmentResult(
+                leg.index,
+                leg.label,
+                leg.t_start_s,
+                leg.duration_s,
+                leg.u0_m_s,
+                leg.u1_m_s,
+                leg.distance_m,
+                p_bar * leg.duration_s,
+                p_bar,
+            )
+        )
     return out
 
 

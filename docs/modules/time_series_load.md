@@ -33,7 +33,9 @@ p_prop,dem:
                                               `standby`, or not running; WP5)
     P_useful = P_shaft(P_terminal),  P_loss,drv = P_terminal - P_shaft,  P_int = -P_useful
 
-so the unit loss is the drive loss. With `drive_efficiency` (one stage on the input basis)
+so the unit loss is the drive loss. The per-load P_unserved applies to sheddable loads
+(`shed_priority` >= 1) and commanded limits; otherwise a supply shortfall is booked at the bus
+(WP4 convention) and the load keeps its demand (`load_traces.md`). With `drive_efficiency` (one stage on the input basis)
 P_shaft = eta_drv P_terminal, eta_drv constant, piecewise-linear vs load in pu of
 `drive_rating_w` (default the bus S_base) or a CSV vs power; `drive_chain` gives several stages
 and the output basis (`load_traces.md`). Without a drive eta_drv = 1 (ideal load, the v0.1

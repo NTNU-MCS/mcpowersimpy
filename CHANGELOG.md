@@ -6,6 +6,18 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP6 (load interface, offline coupling per D4.2 Sec. 4.7 and 6.5) is complete: trace import of
+electrical power, shaft power or shaft torque and speed (CSV or Parquet, ISO-8601 times, exact
+step means) through an invertible multi-stage drive chain, one load per propulsor; the trace
+format with its sidecar and writer; a segmented mission generator after Najjaran and Skjetne
+(2025); an offline mcsimpy bridge (R/V Gunnerus 3-DOF with speed and heading control) with one
+committed trace and its scenario; `runtime.duration_s`. Acceptance: the committed mcsimpy trace
+imported and run, shaft and terminal energies through the inverter and motor equal to the trace
+and to an independent calculation to 1e-12 (`tests/system/test_mcsimpy_trace.py`), and the trace
+regenerated from its sidecar to 1e-9 where mcsimpy is installed. All KPIs of the earlier generic
+scenarios are unchanged (relative tolerance 0). Online co-simulation is planned for v1.1.
+Deviations Nos. 24 to 26 added (`docs/d42_deviations.md`).
+
 WP5 (EEMS API, KPI book, report per D4.2 Ch. 6 to 8 and Sec. 3.2 to 3.4) is complete: a typed,
 versioned EEMS API (observation, forecast, plan, references with command results, PMS requests
 subject to permissives and the role lock, rate contract), measurement noise and latency, plugins
@@ -77,6 +89,15 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   energies (2025, eq. 2), optional segment means, propulsor shares. Command
   `mcpowersimpy trace mission SPEC --out FILE`; example spec
   `scenarios/generic/missions/najjaran_transit_example.yaml`.
+- Offline mcsimpy bridge (WP6; `mcpowersimpy.loads.mcsimpy_bridge`,
+  `docs/modules/mcsimpy_bridge.md`): R/V Gunnerus 3-DOF manoeuvring model of mcsimpy (optional,
+  `pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3`) with a speed PI (conditional
+  integration) and a heading PD; shaft power P = X max(u_r, 0) / eta_D, zero-order-hold output
+  means, provenance (mcsimpy commit, parameter file hash, full spec) in the sidecar. Command
+  `mcpowersimpy trace mcsimpy SPEC --out FILE`. Committed trace
+  `data/generic/load_profiles/mcsimpy_gunnerus_transit.csv` (2100 s, 139.0 kWh) and scenario
+  `scenarios/generic/systems/mcsimpy_gunnerus_transit.yaml` (two propulsors through the Ghimire
+  et al. 2022 inverter and motor).
 - Trace writer `mcpowersimpy.loads.trace_format.write_trace` (WP6): CSV (shortest round-trip
   floats) or Parquet, with the sidecar (data SHA-256, column semantics, span, zero-order-hold
   energies, generator input).

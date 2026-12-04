@@ -6,6 +6,7 @@
     mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
                        [--jobs N] [--format parquet|csv]
     mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
+    mcpowersimpy trace mcsimpy SPEC [--out FILE.csv|FILE.parquet]   (needs mcsimpy)
 
 ``python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]`` (no subcommand) and
 ``mcpowersimpy-run`` keep the WP1 form of ``run``; ``mcpowersimpy-report`` is ``report``.
@@ -92,6 +93,17 @@ def _trace_mission(args: argparse.Namespace) -> int:
     return 0
 
 
+def _trace_mcsimpy(args: argparse.Namespace) -> int:
+    from mcpowersimpy.loads.mcsimpy_bridge import load_bridge_spec, write_gunnerus_trace
+
+    spec = load_bridge_spec(args.spec)
+    out = Path(args.out) if args.out else Path("outputs/traces") / f"{spec.name}.csv"
+    meta = write_gunnerus_trace(spec, out)
+    energy = ", ".join(f"{k} {v:.6g} kWh" for k, v in meta["energy_kwh"].items())
+    print(f"[mcpowersimpy] Trace {out.resolve()} ({meta['rows']} rows; {energy})")
+    return 0
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mcpowersimpy", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -127,6 +139,10 @@ def _parser() -> argparse.ArgumentParser:
     tm.add_argument("spec", help="mission spec YAML")
     tm.add_argument("--out", default=None, help="trace file (default: outputs/traces/<name>.csv)")
     tm.set_defaults(fn=_trace_mission)
+    tc = tsub.add_parser("mcsimpy", help="mcsimpy Gunnerus speed mission (needs mcsimpy)")
+    tc.add_argument("spec", help="bridge spec YAML")
+    tc.add_argument("--out", default=None, help="trace file (default: outputs/traces/<name>.csv)")
+    tc.set_defaults(fn=_trace_mcsimpy)
     return p
 
 

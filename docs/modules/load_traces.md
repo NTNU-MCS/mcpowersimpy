@@ -47,7 +47,8 @@ Optional sidecar `<stem>.meta.json` next to the data file:
 Writers: `mcpowersimpy.loads.trace_format.write_trace` (CSV with the shortest round-trip decimal
 of every float, or Parquet with the sidecar also in the schema metadata under
 `mcpowersimpy.trace`). Generators built on it: the segmented mission
-(`mission_generator.md`, `mcpowersimpy trace mission`).
+(`mission_generator.md`, `mcpowersimpy trace mission`) and the offline mcsimpy bridge
+(`mcsimpy_bridge.md`, `mcpowersimpy trace mcsimpy`).
 
 The importer records the sidecar's SHA-256 with the data file in the run provenance and warns
 when a `zoh` column is interpolated linearly or a `point` column is held and averaged.
@@ -77,6 +78,10 @@ when a `zoh` column is interpolated linearly or a `point` column is held and ave
 7. The network balance saturates P_dem (shedding, commanded limits): P_cons.
    P_unserved = max(0, P_dem - P_cons), and for shaft quantities
    P_shaft,unserved = max(0, q_k - P_shaft) (both 0 when the load is off or not running).
+   This per-propulsor unserved power (D4.2 Sec. 4.7.1) applies to sheddable loads
+   (`shed_priority` >= 1) and to commanded limits. Otherwise a supply shortfall is booked at the
+   bus (`bus.<b>.unserved_w`, WP4 convention; `network_balance.md`) and the load keeps its
+   demand: P_cons = P_dem, P_unserved = 0.
 
 `coverage` (`warn`, `error`, `ignore`) compares the run horizon with the trace span when the run
 starts (held samples cover one more sample spacing).

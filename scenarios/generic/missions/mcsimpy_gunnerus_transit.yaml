@@ -1,0 +1,29 @@
+# Bridge spec (not a scenario): input of `mcpowersimpy trace mcsimpy` (needs mcsimpy installed:
+# pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3). All values are the bridge
+# defaults, stated explicitly. Assumed bridge parameters (not vessel data): eta_d, the equal split
+# over two propulsors, the current and the controller gains. docs/modules/mcsimpy_bridge.md.
+name: mcsimpy_gunnerus_transit
+description: R/V Gunnerus 3-DOF, harbour 6 kn, transit 10 kn, 0.5 m/s head current
+model: GunnerusManeuvering3DoF
+config_file: parV_RVG3DOF.pkl
+method: RK4
+dt_s: 0.5
+output_dt_s: 1.0
+speed_unit: kn
+initial_speed: 0.0
+segments:                 # speed reference (steps)
+  - {label: port, speed: 0.0, duration_s: 120}
+  - {label: harbour_out, speed: 6.0, duration_s: 780}
+  - {label: transit, speed: 10.0, duration_s: 600}
+  - {label: harbour_in, speed: 6.0, duration_s: 300}
+  - {label: stop, speed: 0.0, duration_s: 300}
+current:
+  speed_m_s: 0.5
+  direction_rad: 3.141592653589793   # flows toward south: head current at psi_ref = 0
+psi_ref_rad: 0.0
+speed_pi: {kp: 60000.0, ki: 2000.0, x_min_n: 0.0, x_max_n: 80000.0}
+heading_pd: {kp: 4.0e6, kd: 4.0e7}
+eta_d: 0.6                # propulsive efficiency (assumed)
+propulsors:               # equal split (assumed)
+  - {name: ps, share: 0.5}
+  - {name: sb, share: 0.5}
