@@ -249,44 +249,102 @@ class IdealConsumer(PlantUnit):
 
 
 class DriveConsumer(IdealConsumer):
-    """Consumer with an optional drive efficiency (D4.2 Sec. 4.7.1, propulsion electric load).
+    """Consumer with an optional drive (D4.2 Sec. 4.7.1, propulsion electric load).
 
-    With the consumed electrical power P_cons = sum of port powers and eta_drv(x) evaluated at
-    x = P_cons / P_rating (pu; P_rating = ``drive_rating_w`` or the bus S_base):
+    With the consumed electrical power P_cons = sum of port powers and the drive chain
+    (``plant/drive_chain.py``; one stage on the input basis is the WP2 drive with eta_drv(x) at
+    x = P_cons / P_rating, P_rating = ``drive_rating_w`` or the bus S_base):
 
-        P_useful = eta_drv P_cons,  P_loss,drv = (1 - eta_drv) P_cons,  P_int = -P_useful
+        P_useful = P_shaft(P_cons),  P_loss,drv = P_cons - P_shaft,  P_int = -P_useful
 
-    so the unit loss is the drive loss. Without a drive model eta_drv = 1 (ideal load).
+    so the unit loss is the drive loss. Without a drive model P_shaft = P_cons (ideal load).
+    A load that knows its shaft demand of the step (``set_shaft_demand``) reports that value as
+    P_shaft when its electrical demand is served in full (no round trip through the chain).
     """
 
     drive_rating_w: float | None = None
 
-    def setup_drive(self, spec: Any, rating_w: float | None) -> None:
-        self._drive: EfficiencyModel | None = (
-            None if spec is None else build_efficiency(spec, self.provenance, 1.0)
-        )
+    def setup_drive(
+        self, spec: Any, rating_w: float | None, chain: list[Any] | None = None
+    ) -> None:
+        from mcpowersimpy.plant.drive_chain import DriveChain, DriveStage
+
+        if spec is not None and chain:
+            raise ValueError(f"unit '{self.name}': give drive_efficiency or drive_chain, not both")
+        stages: list[DriveStage] = []
+        if spec is not None:
+            stages.append(DriveStage(build_efficiency(spec, self.provenance, 1.0), "input"))
+        for i, st in enumerate(chain or []):
+            stages.append(
+                DriveStage(
+                    build_efficiency(st.efficiency, self.provenance, 1.0),
+                    st.basis,
+                    st.rating_w,
+                    st.label or f"stage{i}",
+                )
+            )
+        self._drive: DriveChain | None = DriveChain(stages) if stages else None
         self.drive_rating_w = rating_w
+        self._shaft_demand: tuple[float, float] | None = None
 
     @property
     def has_drive(self) -> bool:
         return getattr(self, "_drive", None) is not None
 
+    def bind_run(self, dt_s: float, steps: int, buses: Mapping[str, Any] | None = None) -> None:
+        if buses is not None and self.ports[0].name in self.port_buses:
+            self._bus_s_base = float(buses[self.port_buses[self.ports[0].name]].base.s_base_va)
+
+    def _drive_ratings(self, ctx: StepContext | None) -> list[float]:
+        out = []
+        for st in self._drive.stages:  # type: ignore[union-attr]
+            r = st.rating_w if st.rating_w is not None else self.drive_rating_w
+            if r is None:
+                if ctx is not None:
+                    r = self.bus_of(ctx, self.ports[0].name).base.s_base_va
+                elif getattr(self, "_bus_s_base", None) is not None:
+                    r = self._bus_s_base
+                elif not st.needs_rating:
+                    r = 1.0
+                else:
+                    raise ValueError(f"unit '{self.name}': drive efficiency needs the step context")
+            out.append(float(r))
+        return out
+
+    def set_shaft_demand(self, p_e_w: float | None, p_shaft_w: float | None) -> None:
+        """Electrical and shaft demand of the present step (None: no shaft demand)."""
+        self._shaft_demand = None if p_e_w is None or p_shaft_w is None else (p_e_w, p_shaft_w)
+
+    def drive_shaft(self, p_cons_w: float, ctx: StepContext | None) -> tuple[float, float, float]:
+        """(P_shaft, eta_drive, P_loss_drive) of consumed power P_cons."""
+        if not self.has_drive:
+            return p_cons_w, 1.0, 0.0
+        sd = getattr(self, "_shaft_demand", None)
+        if sd is not None and p_cons_w == sd[0] and p_cons_w > 0.0:
+            p_sh = sd[1]
+            return p_sh, p_sh / p_cons_w, p_cons_w - p_sh
+        return self._drive.shaft(p_cons_w, self._drive_ratings(ctx))  # type: ignore[union-attr]
+
+    def drive_electrical(self, p_shaft_w: float, ctx: StepContext | None) -> float:
+        """Electrical power that delivers shaft power P_shaft (inverse chain)."""
+        if not self.has_drive:
+            return max(0.0, p_shaft_w)
+        return self._drive.electrical(p_shaft_w, self._drive_ratings(ctx))  # type: ignore[union-attr]
+
     def drive_eta(self, p_cons_w: float, ctx: StepContext | None) -> float:
         if not self.has_drive or p_cons_w <= 0.0:
             return 1.0
-        rating = self.drive_rating_w
-        if rating is None:
-            if ctx is None:
-                raise ValueError(f"unit '{self.name}': drive efficiency needs the step context")
-            rating = self.bus_of(ctx, self.ports[0].name).base.s_base_va
-        op = {"output_power_w": p_cons_w, "output_current_a": 0.0, "forward": True}
-        return float(self._drive.eta(p_cons_w / rating, **op))  # type: ignore[union-attr]
+        return self.drive_shaft(p_cons_w, ctx)[1]
 
     def internal_power_w(
         self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
     ) -> float:
         p = math.fsum(f.p_w for f in flows.values())
-        return -self.drive_eta(p, ctx) * p if self.has_drive else -p
+        if not self.has_drive:
+            return -p
+        if self._drive.legacy and getattr(self, "_shaft_demand", None) is None:  # type: ignore[union-attr]
+            return -self.drive_eta(p, ctx) * p
+        return -self.drive_shaft(p, ctx)[0]
 
     def drive_metrics(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], demand_w: float
@@ -300,8 +358,8 @@ class DriveConsumer(IdealConsumer):
         on = self.is_running and self.mode not in (Mode.OFF, Mode.STANDBY)
         out = {"P_unserved_W": max(0.0, demand_w - p) if on else 0.0}
         if self.has_drive:
-            eta = self.drive_eta(p, ctx)
-            out.update({"eta_drive": eta, "P_shaft_W": eta * p, "P_loss_drive_W": (1.0 - eta) * p})
+            p_sh, eta, loss = self.drive_shaft(p, ctx)
+            out.update({"eta_drive": eta, "P_shaft_W": p_sh, "P_loss_drive_W": loss})
         return out
 
     def drive_channels(self) -> tuple[str, ...]:

@@ -41,7 +41,7 @@ Each profile contains the previous one:
 
 KPI channels by unit type (`Unit.kpi_channels`): `ACGeneratorSet` `fuel_flow_kg_s`, `fuel_kg`,
 `co2_flow_kg_s`, `co2_kg`; `BatteryPack` `soc`, `soh`; `FuelCell` `sfc_g_per_kwh`, `damage`,
-`m_h2_kg`, `n_starts`, `dv_v`, `phi_j`, `k_eol`; `TimeSeriesLoad` `P_demand_W`.
+`m_h2_kg`, `n_starts`, `dv_v`, `phi_j`, `k_eol`; `TimeSeriesLoad` `P_demand_W` (with a shaft trace also `P_shaft_demand_W`; `load_traces.md`).
 
 EEMS (WP5): `meas.<signal>` holds the measured value of every signal with a latency or noise
 rule (standard profile; `docs/modules/eems_api.md`); `kpis.eems` counts the EEMS commands and

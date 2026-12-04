@@ -588,6 +588,13 @@ class Unit(ABC):
         """Run-level unit KPIs for the run summary (``kpis.units.<name>``); default none."""
         return {}
 
+    def bind_run(
+        self, dt_s: float, steps: int, buses: Mapping[str, BusState] | None = None
+    ) -> None:
+        """Called once by the engine before the first step with the time base (steps of dt_s
+        from t = 0, horizon steps * dt_s) and the buses. Default: nothing."""
+        return None
+
     def forecast_p_w(self, t_s: Any) -> Any:
         """Forecast of the reference power at the times ``t_s`` (numpy array, W) for the EEMS
         ``perfect`` forecast (consumers; deterministic part only); None: not forecastable (the

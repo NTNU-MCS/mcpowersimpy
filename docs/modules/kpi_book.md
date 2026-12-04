@@ -29,6 +29,7 @@ power sources), "storage" the energy storage units.
 | `energy.storage_delta_ocv_kwh` | -sum P_ocv dt over the batteries (`P_ocv_W` = OCV i, i > 0 discharging): energy at the open-circuit-voltage terminals; it closes the electrical loss balance and exceeds the SoC basis by the charge-efficiency loss (1 - eta_c) of the battery model (Known issues) | kWh |
 | `energy.prime_soc_corrected_kwh` | E_prime - dE_store (paired runs that end at different SoC) | kWh |
 | `energy.load_served_kwh`, `load_demand_kwh` | served: sum over consumers of their terminal power minus the unserved power of the balance (`system.unserved_power_w`: the demand of loads on an island without a source, a dead bus or a saturated balancing set, which keep their flow); demand: the terminal power plus the flow reduction of the loads (`P_unserved_W`: shedding, limits; 0 for a load switched off or not running) | kWh |
+| `energy.loads.<u>.{terminal_kwh, shaft_kwh, drive_loss_kwh, shaft_demand_kwh}` | loads with a drive (WP6): terminal energy, sum `P_shaft_W` dt, sum `P_loss_drive_W` dt; shaft demand for shaft-power traces (sum `P_shaft_demand_W` dt); the key is absent without such loads | kWh |
 | `fuel.units.<u>.kg`, `.sfoc_mean_g_per_kwh` | sum mdot_fuel dt; 1000 m / E_out,u | kg, g/kWh |
 | `fuel.by_fuel.<f>`, `fuel.total_kg` | by the genset's `fuel` (`unspecified` without one) | kg |
 | `fuel.energy_kwh` | sum m_f LHV_f / 3.6 (LHV in MJ/kg) + m_H2 LHV_H2 (the fuel cell's `lhv_kwh_per_kg`) | kWh |

@@ -19,7 +19,8 @@ Modes: `P` (default), `off`.
 
 Drive efficiency (D4.2 Sec. 4.7.1, `drive_efficiency`): constant, piecewise-linear vs load in pu
 of `drive_rating_w` (default the bus S_base) or a CSV vs power; eta_drv = 1 without it (ideal
-load, loss 0). See `time_series_load.md` for the D4.2 propulsion-load relations.
+load, loss 0). `drive_chain` (WP6) gives several stages, each on the input or output basis
+(`load_traces.md`). See `time_series_load.md` for the D4.2 propulsion-load relations.
 
 ## Parameters
 
@@ -28,6 +29,7 @@ load, loss 0). See `time_series_load.md` for the D4.2 propulsion-load relations.
 | `p_w` | 1000 | consumed power in W (>= 0) |
 | `drive_efficiency` | none | drive efficiency spec (`constant`, `pwl_1d`, `pwl_csv_1d`, `power_csv_si`) |
 | `drive_rating_w` | none | base of the load in pu for the drive curve (default bus S_base) |
+| `drive_chain` | none | drive stages bus to shaft (`efficiency`, `basis`, `rating_w`, `label`); excludes `drive_efficiency` |
 
 Channels: `P_unserved_W`; with a drive also `eta_drive`, `P_shaft_W`, `P_loss_drive_W`.
 

@@ -51,6 +51,25 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Offline load traces (WP6; D4.2 Sec. 4.7, 6.5; `docs/modules/load_traces.md`):
+  `TimeSeriesLoad` imports CSV or Parquet traces of electrical power, shaft power
+  (`quantity: shaft_power`) or shaft torque and speed (`torque_speed`, rad/s or r/min;
+  regeneration clipped to 0 and reported), with ISO-8601 or Parquet timestamp times
+  (`time_format`, `t_start`), `time_origin`, the alias `hold` for `previous`, exact step means
+  over [t_k, t_k + dt] (`resample: step_mean`, keeps the trace energy), a coverage check of the
+  run horizon (`coverage`) and the optional sidecar `<stem>.meta.json` (trace format version 1,
+  provenance). Channels `P_shaft_demand_W` and `P_shaft_unserved_W` for shaft traces.
+  `mcpowersimpy.io.traces` (`read_trace`, `Interpolant`).
+- Drive chain of a load (`drive_chain`, WP6; `plant/drive_chain.py`): stages from the bus to the
+  shaft (for example inverter and motor, D4.2 Fig. 9), each on the `input` or `output` power
+  basis with its own rating; both directions as exact closed forms (no iteration); strict
+  monotonicity checked at build. A fully served shaft demand gives the shaft power exactly.
+  `ConstantPowerLoad` and `TimeSeriesLoad` accept it in place of `drive_efficiency`.
+- `runtime.duration_s` (WP6): the horizon T = steps dt; `steps` is derived (a whole number of
+  steps); both may be given when consistent.
+- KPI book `energy.loads.<u>.{terminal_kwh, shaft_kwh, drive_loss_kwh, shaft_demand_kwh}` for
+  loads with a drive (WP6).
+- `Unit.bind_run(dt_s, steps, buses)`: called once by the engine before the first step.
 - Command line `mcpowersimpy run | report | compare | sweep` (WP5; `docs/modules/cli.md`):
   `compare` forms the D4.2 Ch. 8 paired-run gains (energy, also SoC-corrected, fuel, H2, CO2,
   BESS and FC life with weights) from two run folders with fairness checks (time base, load
@@ -362,6 +381,8 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- `TimeSeriesLoad` reads its trace with `pyarrow` (WP6). The default import is bit-identical to
+  v1.0 on the generic profiles (`tests/unit/test_loads.py`).
 - Run report (WP5, package review S4) rebuilt on the KPI book: units by category and type from the
   run record (no name matching), power flow per unit with the genset efficiency on the air-gap
   power, sections for fuel and emissions, storage, fuel cells, gensets, supply and compliance,
@@ -500,6 +521,8 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- `TimeSeriesLoad` (WP6): non-finite trace values (`nan`, `inf`) were passed silently into the
+  demand before WP6; they are now rejected with the file and the row.
 - Loads (WP5): `P_unserved_W` is 0 for a load switched off (mode `off`, `standby`) or not running;
   before, a switched-off load reported its full demand as unserved (the engine's unserved KPIs,
   from the network balance, were not affected). A load on a dead bus keeps its demand.

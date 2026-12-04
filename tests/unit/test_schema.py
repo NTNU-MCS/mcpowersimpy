@@ -417,3 +417,59 @@ def test_build_passes_unit_fields() -> None:
     assert net.units["src"].voltage_setpoint().v_ref_pu == 1.02
     assert net.units["load"].shed_priority == 3
     assert net.units["conv"].reference(None).p_w == -10e3  # type: ignore[arg-type]
+
+
+# -- runtime.duration_s (WP6) ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("runtime", "steps", "duration"),
+    [
+        ({"dt_s": 1.0, "duration_s": 2100.0}, 2100, 2100.0),
+        ({"dt_s": 0.1, "duration_s": 12.0}, 120, 12.0),  # 12 / 0.1 = 119.99999999999999
+        ({"dt_s": 0.5, "steps": 7}, 7, 3.5),
+        ({"dt_s": 1.0, "steps": 10, "duration_s": 10.0}, 10, 10.0),  # both, consistent
+    ],
+)
+def test_duration_derives_steps(runtime: dict, steps: int, duration: float) -> None:
+    doc = base_doc()
+    doc["runtime"] = runtime
+    rt = validate(doc).runtime
+    assert rt.steps == steps
+    assert rt.duration_s == duration
+
+
+@pytest.mark.parametrize(
+    ("runtime", "fragment"),
+    [
+        ({"dt_s": 1.0}, "needs steps or duration_s"),
+        ({"dt_s": 1.0, "duration_s": 10.5}, "not a whole number of steps"),
+        ({"dt_s": 1.0, "steps": 10, "duration_s": 12.0}, "disagree"),
+        ({"dt_s": 1.0, "duration_s": 0.0}, "greater than 0"),
+    ],
+)
+def test_duration_errors(runtime: dict, fragment: str) -> None:
+    doc = base_doc()
+    doc["runtime"] = runtime
+    rejects(doc, fragment)
+
+
+def test_duration_bounds_the_timeline_and_survives_a_round_trip() -> None:
+    doc = base_doc()
+    doc["runtime"] = {"dt_s": 1.0, "duration_s": 10.0}
+    doc["timeline"] = [{"at_s": 11.0, "action": "mode", "unit": "load", "mode": "off"}]
+    rejects(doc, "after the end of the run")
+    doc["timeline"] = []
+    rt = validate(doc).runtime
+    again = type(rt).model_validate(rt.model_dump())  # both fields set, consistent
+    assert again.steps == 10 and again.duration_s == 10.0
+
+
+def test_overrides_set_the_other_field_to_null() -> None:
+    from mcpowersimpy.config.sweep import set_path
+
+    doc = base_doc()
+    set_path(doc, "runtime.duration_s", 4.0)
+    rejects(copy.deepcopy(doc), "disagree")
+    set_path(doc, "runtime.steps", None)
+    assert validate(doc).runtime.steps == 4

@@ -40,8 +40,9 @@ negative and P_int positive:
 Chemical fuel and hydrogen energy are not part of loss closure; they enter the fuel KPIs. For
 converters the loss is the plain sum of port powers. A load's useful power (propulsion shaft,
 hotel service) leaves the electrical domain: an ideal load (`ConstantPowerLoad`,
-`TimeSeriesLoad`) has P_useful = P_port and loss 0; a load with a drive model is planned to have
-P_useful = eta_drv P_port, so that its loss is the drive loss (D4.2 p_loss,drv, WP2). P_int is logged as channel
+`TimeSeriesLoad`) has P_useful = P_port and loss 0; a load with a drive model has
+P_useful = P_shaft (eta_drv P_port for one stage), so that its loss is the drive loss (D4.2
+p_loss,drv; WP2, drive chain WP6, `load_traces.md`). P_int is logged as channel
 `P_int_W` next to `P_loss_W`. For the battery, P_C = v_p (i - v_p / r_p) is the power stored in
 the polarization capacitor, so that P_loss = r0 i^2 + v_p^2 / r_p stays non-negative when the
 current reverses; P_C is logged as `P_cap_W` and OCV * i as `P_ocv_W` (`battery_pack.md`).

@@ -6,7 +6,8 @@ Port ``terminal`` (kind follows the bus). Follower (mode ``P``):
     P_useful = eta_drv P_terminal,  P_int = -P_useful,  P_loss = (1 - eta_drv) P_terminal
     P_unserved = max(0, p_w - P_terminal)
 
-eta_drv = 1 without ``drive_efficiency`` (ideal load, loss 0); see ``plant.common.DriveConsumer``.
+eta_drv = 1 without ``drive_efficiency`` or ``drive_chain`` (ideal load, loss 0); with a chain,
+P_useful = P_shaft(P_terminal) (``plant.drive_chain``); see ``plant.common.DriveConsumer``.
 Equations: ``docs/modules/constant_power_load.md``.
 """
 
@@ -27,7 +28,7 @@ from mcpowersimpy.core.contract import (
 )
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.plant.common import INF, DriveConsumer
-from mcpowersimpy.plant.efficiency_config import DriveEfficiencySpec
+from mcpowersimpy.plant.efficiency_config import DriveEfficiencySpec, DriveStageSpec
 
 
 class ConstantPowerLoadParams(BaseModel):
@@ -35,6 +36,7 @@ class ConstantPowerLoadParams(BaseModel):
     p_w: float = Field(1000.0, ge=0.0)
     drive_efficiency: DriveEfficiencySpec | None = None
     drive_rating_w: float | None = Field(None, gt=0.0)
+    drive_chain: list[DriveStageSpec] | None = Field(None, min_length=1)
 
 
 @register_unit(ConstantPowerLoadParams)
@@ -47,7 +49,7 @@ class ConstantPowerLoad(DriveConsumer):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         c = self.cfg = ConstantPowerLoadParams.model_validate(self.params)
-        self.setup_drive(c.drive_efficiency, c.drive_rating_w)
+        self.setup_drive(c.drive_efficiency, c.drive_rating_w, c.drive_chain)
         self.extra_channels = self.drive_channels()  # type: ignore[misc]
 
     def capability(self, ctx: StepContext) -> dict[str, PortCapability]:

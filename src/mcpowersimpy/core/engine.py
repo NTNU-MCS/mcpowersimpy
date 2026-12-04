@@ -96,6 +96,8 @@ class Engine:
         self.solver = BalanceSolver(self.net, solver_settings(scenario))
         rt = scenario.runtime
         self.timebase = Timebase(rt.dt_s, rt.steps)
+        for u in self.net.units.values():
+            u.bind_run(rt.dt_s, rt.steps, self.net.buses)
         self.timeline: EventQueue = EventQueue(list(scenario.timeline), rt.dt_s)
         sup = scenario.supervisor
         self.sup_every = sup.every_n_steps if sup is not None else 1

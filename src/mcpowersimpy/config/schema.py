@@ -76,8 +76,12 @@ class SolverSpec(Strict):
 
 
 class Runtime(Strict):
+    """Time base: ``steps`` steps of ``dt_s`` from t = 0. ``duration_s`` is the horizon
+    T = steps dt (every KPI sum covers it); give either, or both when consistent (WP6)."""
+
     dt_s: float = Field(gt=0.0)
-    steps: PosInt
+    steps: PosInt | None = None
+    duration_s: float | None = Field(None, gt=0.0)
     seed: int = 1
     fidelity: Literal["L1"] = "L1"
     # steady_state: step 0 is solved without ramp limits, so units start at the operating point
@@ -85,9 +89,27 @@ class Runtime(Strict):
     initialization: Literal["none", "steady_state"] = "none"
     solver: SolverSpec = Field(default_factory=SolverSpec)
 
-    @property
-    def duration_s(self) -> float:
-        return self.dt_s * self.steps
+    @model_validator(mode="after")
+    def _time_base(self) -> Runtime:
+        if self.steps is None and self.duration_s is None:
+            raise ValueError("runtime needs steps or duration_s")
+        if self.duration_s is not None:
+            ratio = self.duration_s / self.dt_s
+            n = round(ratio)
+            if n < 1 or abs(ratio - n) > 1e-9 * max(1.0, ratio):
+                raise ValueError(
+                    f"runtime.duration_s {self.duration_s} is not a whole number of steps of "
+                    f"dt_s {self.dt_s}"
+                )
+            if self.steps is not None and self.steps != n:
+                raise ValueError(
+                    f"runtime.steps {self.steps} and duration_s {self.duration_s} disagree "
+                    f"({n} steps of {self.dt_s} s); give one of them (set the other to null)"
+                )
+            self.steps = n
+        else:
+            self.duration_s = self.dt_s * self.steps  # type: ignore[operator]
+        return self
 
 
 class BusSpec(Strict):

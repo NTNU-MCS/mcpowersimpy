@@ -10,7 +10,11 @@ step pattern of D4.2 Sec. 6.3: evaluate, aggregate (solve), commit.
 
 ## Time
 
-Fixed step dt: step k runs at t_k = round(k dt, 9), k = 0 .. steps - 1. The supervisor runs at the
+Fixed step dt: step k runs at t_k = round(k dt, 9), k = 0 .. steps - 1 (`runtime.steps`, or
+`runtime.duration_s` / dt; the horizon steps dt is the window of every KPI sum). Step k stands for
+the interval [t_k, t_k + dt] (loads with `resample: step_mean` average their trace over it).
+Before the first step each unit receives the time base and the buses (`Unit.bind_run`; the
+time-series load checks its trace coverage there). The supervisor runs at the
 steps with k mod `every_n_steps` = 0. A timeline event with time t_e applies at the first step
 with t_k >= t_e - 1e-9 max(1, dt); events of the same step apply in their configured order. The
 L2 fast electrical rate is planned for later (ROADMAP "should").

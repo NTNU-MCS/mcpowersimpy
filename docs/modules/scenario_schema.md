@@ -50,7 +50,7 @@ types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
 |---|---|
 | `schema_version` | required, `1` |
 | `meta` | `name`, `description`, `operation_case` |
-| `runtime` | `dt_s` (> 0), `steps` (>= 1), `seed`, `fidelity` (`L1`), `initialization` (`none`, `steady_state`), `solver` (`tol_pu`, `max_iter`, `slack_tol_pu`) |
+| `runtime` | `dt_s` (> 0), `steps` (>= 1) or `duration_s` (> 0, a whole number of steps: horizon T = steps dt; both allowed when consistent, an override sets the other to `null`), `seed`, `fidelity` (`L1`), `initialization` (`none`, `steady_state`), `solver` (`tol_pu`, `max_iter`, `slack_tol_pu`) |
 | `buses` | at least one bus |
 | `ties` | bus tie breakers |
 | `units` | plant units |

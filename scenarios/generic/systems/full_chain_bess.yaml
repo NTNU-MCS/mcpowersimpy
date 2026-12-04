@@ -50,6 +50,7 @@ units:
     interpolation: linear
     hold_before_start: true
     hold_after_end: true
+    coverage: ignore  # trace covers 0 to 9 s; the last value is held to the end of the run by design
 - name: lvac_hotel_load
   type: TimeSeriesLoad
   ports:
@@ -63,6 +64,7 @@ units:
     interpolation: linear
     hold_before_start: true
     hold_after_end: true
+    coverage: ignore  # trace covers 0 to 9 s; the last value is held to the end of the run by design
 - name: genset1
   type: ACGeneratorSet
   ports:

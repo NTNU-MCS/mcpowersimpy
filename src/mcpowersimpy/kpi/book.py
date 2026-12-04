@@ -43,6 +43,9 @@ _UNIT_METRICS = (
     "k_eol",
     "P_unserved_W",
     "P_clipped_W",
+    "P_shaft_W",
+    "P_shaft_demand_W",
+    "P_loss_drive_W",
 )
 _SYSTEM = (
     "system.unserved_power_w",
@@ -253,7 +256,7 @@ class KpiBook:
         island = self.col("system.unserved_power_w")
         island_kwh = self._e(island) if island is not None else 0.0
         served = flows - island_kwh
-        return {
+        out = {
             "sources": sources,
             "prime_kwh": prime,
             "storage_delta_kwh": d_store,
@@ -261,7 +264,30 @@ class KpiBook:
             "prime_soc_corrected_kwh": prime - d_store,
             "load_served_kwh": served,
             "load_demand_kwh": flows + shortfall,
-        }, p_out
+        }
+        loads = self._drive_loads(by_cat, p_out)
+        if loads:
+            out["loads"] = loads
+        return out, p_out
+
+    def _drive_loads(self, by_cat, p_out) -> dict[str, dict[str, float]]:
+        """Terminal, shaft and drive-loss energy of loads with a drive (WP6); shaft demand for
+        loads driven by a shaft-power trace."""
+        out: dict[str, dict[str, float]] = {}
+        for u in by_cat.get("consumer", []):
+            name = u["name"]
+            shaft = self.col(f"unit.{name}.P_shaft_W")
+            if shaft is None or name not in p_out:
+                continue
+            rec = {"terminal_kwh": self._e(-p_out[name]), "shaft_kwh": self._e(shaft)}
+            loss = self.col(f"unit.{name}.P_loss_drive_W")
+            if loss is not None:
+                rec["drive_loss_kwh"] = self._e(loss)
+            dem = self.col(f"unit.{name}.P_shaft_demand_W")
+            if dem is not None:
+                rec["shaft_demand_kwh"] = self._e(dem)
+            out[name] = rec
+        return out
 
     def _fuel(self, by_cat, energy):
         per: dict[str, dict[str, Any]] = {}
