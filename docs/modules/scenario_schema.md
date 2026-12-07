@@ -220,8 +220,8 @@ Scenario files are kept in three places (WP7):
 
 | Folder | Content |
 |---|---|
-| `scenarios/templates/` | starting points per kind, annotated |
-| `scenarios/examples/` | curated, documented cases, one folder per case |
+| `scenarios/templates/` | starting points per kind, annotated and runnable on short horizons: `unit`, `subsystem`, `system`, `mission` (shaft trace, PMS sequence, EEMS strategy by registered name), `load_profile.mission.yaml` |
+| `scenarios/examples/` | curated, documented cases on the v1 models with public data, one folder per case with a README (catalogue: `scenarios/README.md`) |
 | `tests/fixtures/scenarios/{units,subsystems,systems}/` | development scenarios used by the tests (not user-facing) |
 
 A scenario is any `*.yaml` file below these folders except `*.mission.yaml`, which are

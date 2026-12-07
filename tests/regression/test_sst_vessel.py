@@ -1,7 +1,7 @@
 """Regression: behaviour snapshot of the generic SST vessel (DeWaTra type) cases C1 to C3.
 
-The reference KPIs were captured with the v0.1 engine from the v0.1 scenario files; the v1
-engine reproduces them within 0.1 % on the migrated schema v1 files (WP1 decision D1). The
+The reference KPIs were captured from the curated v1 examples (WP7, v1 models with public data);
+the v0.1 snapshot they replace is recorded in docs/verification/wp7_v0_1_to_v1.md. The
 snapshot is re-captured (``capture_reference.py``) with a CHANGELOG entry whenever a deliberate
 physics change shifts its KPIs. The SHA-256 of each v1 file is recorded in the reference
 metadata, so a scenario change also requires a deliberate re-capture.

@@ -1,10 +1,12 @@
 """In-memory regression KPIs of v1 runs (no file is written).
 
-``reference/sst_vessel_v0_1.json`` is a behaviour snapshot of the generic SST vessel cases C1 to
-C3, captured with the v0.1 engine from the v0.1 scenario files (``v0_1_sha256``) and reproduced
-by the v1 engine on their schema v1 migration (``sha256``). It is re-captured with
-``capture_reference.py`` and a CHANGELOG entry whenever a deliberate physics change shifts its
-KPIs. ``reference/dewatra_paper_v0_1.json`` is an archive record (see ``reference/README.md``).
+``reference/sst_vessel_v1.json`` is a behaviour snapshot of the curated SST vessel examples C1
+to C3 on the v1 models with public data (WP7; ``scenarios/examples/sst_vessel/``), captured with
+``capture_reference.py`` from the files with the recorded SHA-256. It replaced the v0.1 snapshot
+``sst_vessel_v0_1.json`` (v0.1 values in ``docs/verification/wp7_v0_1_to_v1.md`` and in git
+history). It is re-captured with a CHANGELOG entry whenever a deliberate physics change shifts its
+KPIs or its scenarios change. ``reference/dewatra_paper_v0_1.json`` is an archive record (see
+``reference/README.md``).
 
 Units are identified by type, category and logged channels, never by name:
 
@@ -33,7 +35,7 @@ REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 # Regression sets: name -> (reference file, {case id: scenario path relative to repo root}).
 CASE_SETS: dict[str, tuple[str, dict[str, str]]] = {
     "sst_vessel": (
-        "sst_vessel_v0_1.json",
+        "sst_vessel_v1.json",
         {
             "c1": "scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml",
             "c2": "scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml",

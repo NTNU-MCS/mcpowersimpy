@@ -27,7 +27,7 @@ from __future__ import annotations
 import csv
 import itertools
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Sequence, Tuple
 
@@ -76,6 +76,16 @@ class ConstantEfficiency(EfficiencyModel):
         return {"type": "constant", "eta": self.eta_const}
 
 
+def _cache_points(obj: Any, points: Sequence[Tuple[float, float]], xa: str, ya: str) -> None:
+    """Store the x and y arrays of ``points`` on a frozen dataclass (read-only arrays)."""
+    xp = np.array([p[0] for p in points], dtype=float)
+    yp = np.array([p[1] for p in points], dtype=float)
+    xp.flags.writeable = False
+    yp.flags.writeable = False
+    object.__setattr__(obj, xa, xp)
+    object.__setattr__(obj, ya, yp)
+
+
 @dataclass(frozen=True)
 class PiecewiseLinearEfficiency(EfficiencyModel):
     """Piecewise linear eta(x), x the load in pu; end values held outside the points (so a curve
@@ -88,6 +98,11 @@ class PiecewiseLinearEfficiency(EfficiencyModel):
 
     points: Tuple[Tuple[float, float], ...]
     rating_w: float | None = None
+    _xp: np.ndarray = field(init=False, repr=False, compare=False)
+    _yp: np.ndarray = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:  # interpolation arrays built once (WP7; same values)
+        _cache_points(self, self.points, "_xp", "_yp")
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
         if self.rating_w is not None:
@@ -95,9 +110,7 @@ class PiecewiseLinearEfficiency(EfficiencyModel):
                 raise ValueError("pwl efficiency with rating_w requires output_power_w")
             p_out_pu = abs(float(op["output_power_w"])) / self.rating_w
         x = float(max(0.0, p_out_pu))
-        xp = np.array([p[0] for p in self.points], dtype=float)
-        yp = np.array([p[1] for p in self.points], dtype=float)
-        y = float(np.interp(x, xp, yp))  # clamp outside range
+        y = float(np.interp(x, self._xp, self._yp))  # clamp outside range
         return _clip_eta(y)
 
     def meta(self) -> Dict[str, Any]:
@@ -117,14 +130,18 @@ class CurrentCsvSIEfficiency(EfficiencyModel):
     points: Tuple[Tuple[float, float], ...]
     extrapolate_below_min: bool = False
     extrapolate_above_max: bool = False
+    _xp: np.ndarray = field(init=False, repr=False, compare=False)
+    _yp: np.ndarray = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        _cache_points(self, self.points, "_xp", "_yp")
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
         if "output_current_a" not in op:
             raise ValueError("CurrentCsvSIEfficiency requires output_current_a")
 
         x = abs(float(op["output_current_a"]))
-        xp = np.array([p[0] for p in self.points], dtype=float)
-        yp = np.array([p[1] for p in self.points], dtype=float)
+        xp, yp = self._xp, self._yp
 
         if len(xp) < 2:
             raise ValueError("current_csv_si efficiency requires >= 2 points")
@@ -171,14 +188,18 @@ class PowerCsvSIEfficiency(EfficiencyModel):
     points_w: Tuple[Tuple[float, float], ...]
     extrapolate_below_min: bool = False
     extrapolate_above_max: bool = False
+    _xp: np.ndarray = field(init=False, repr=False, compare=False)
+    _yp: np.ndarray = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        _cache_points(self, self.points_w, "_xp", "_yp")
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
         if "output_power_w" not in op:
             raise ValueError("PowerCsvSIEfficiency requires output_power_w")
 
         x = abs(float(op["output_power_w"]))
-        xp = np.array([p[0] for p in self.points_w], dtype=float)
-        yp = np.array([p[1] for p in self.points_w], dtype=float)
+        xp, yp = self._xp, self._yp
 
         if len(xp) < 2:
             raise ValueError("power_csv_si efficiency requires >= 2 points")

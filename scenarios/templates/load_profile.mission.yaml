@@ -1,18 +1,24 @@
-# Mission spec (not a scenario): input of `mcpowersimpy trace mission`.
-# Synthetic generic vessel; the method follows Najjaran and Skjetne 2025 (eqs. 1 and 2, Sec. 2.1).
-# No AIS data or vessel values from the papers. docs/modules/mission_generator.md.
-name: najjaran_transit_example
+# Template: mission spec (not a scenario), input of `mcpowersimpy trace mission`:
+#   mcpowersimpy trace mission scenarios/templates/load_profile.mission.yaml \
+#       --out outputs/traces/transit.csv
+# writes a shaft power trace (total `p_shaft_w` and one column per propulsor, `p_shaft_w_<name>`)
+# with its sidecar `transit.meta.json` (trace format v1). Import it with a TimeSeriesLoad,
+# `quantity: shaft_power` and a drive chain (see scenarios/templates/mission.yaml).
+# Power model: P(U) = f P_e,max (U / U_s)^3 per segment (Najjaran and Skjetne 2025, eq. 1);
+# docs/modules/mission_generator.md. Synthetic generic vessel: no AIS data or vessel values from
+# the papers.
+name: najjaran_transit_example  # trace name (recorded in the sidecar)
 description: Port stay, acceleration, 5 nmi transit at service speed, harbour leg, berthing
-speed_unit: kn
+speed_unit: kn           # kn or m_s, for all speeds below
 p_e_max_w: 1.2e6         # maximum shaft power, synthetic
 service_speed: 12.0      # kn, synthetic
 f: 0.83                  # vessel-specific; default after Najjaran and Skjetne 2025 (0.85 in 2023)
-initial_speed: 0.0
-dt_s: 1.0
-propulsors:
+initial_speed: 0.0       # start speed of the first ramp
+dt_s: 1.0                # sample interval of the trace (s)
+propulsors:              # shares of the shaft power (sum 1)
   - {name: ps, share: 0.5}
   - {name: sb, share: 0.5}
-segments:
+segments:                # one speed form (speed or ramp_to) and one length each
   - {label: port_departure, speed: 0.0, duration_s: 300}
   - {label: accelerate, ramp_to: 12.0, duration_s: 180}
   - {label: transit, speed: 12.0, distance_m: 9260}   # 5 nmi, 1500 s at 12 kn

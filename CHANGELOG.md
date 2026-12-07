@@ -63,6 +63,15 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Curated examples and templates (WP7; `scenarios/README.md`): SST GFM and GFL sequence
+  examples (`scenarios/examples/sst_sequences/`, v1 copies of the sequence fixtures), templates
+  `unit`, `subsystem`, `system` and `mission` (shaft power trace through a drive chain, PMS
+  sequence, EEMS strategy by its registered name), the annotated mission-generator spec, and a
+  README per example folder.
+- Example verification (WP7; `docs/verification/wp7_examples.md`): `tests/system/verification.py`
+  (`verify_run`) checks every example and template against the D4.2 Ch. 8 list (residual, limits,
+  sequences, numerics, stage efficiency at non-zero through power with standby loss reported
+  separately) and terminal energy closure (target 1e-9, tolerance 1e-8; largest 1.02e-9).
 - Genset generator loss model (WP7; `docs/modules/ac_generator_set.md`): `generator_loss`
   (`quadratic_loss_pu` on the generator rating, default `s_rating_va`), P_gen = a0 S_g + a1 |D| +
   a2 D^2 / S_g drawn in RUN in an active mode, exclusive with `rs_pu` and `p_fixed_loss_w`;
@@ -430,6 +439,23 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Generic examples on the v1 models with public data (WP7; deliberate re-capture,
+  `docs/verification/wp7_v0_1_to_v1.md`): SST vessel C1 to C3 and the conventional AC baseline
+  use the Sørensen et al. (2017) SFOC as a per-unit shape on a 1.1 MW engine (mechanical basis),
+  the Ghimire et al. (2022) generator loss, converter curves (AFE efficiency: proxy from Ghimire
+  2022 diode-rectifier data; DAB Chen et al. 2023; BESS DC/DC and LV inverter Ghimire), the
+  propulsion drive chain applied forward from the electrical profile (0.8 MW stages; drive loss
+  287.45 kWh now booked inside the load) and a constant battery ECM from Tran et al. (2021) at
+  SOH 92 %, 25 degC, SOC 50 % (242s63p, 1260 Ah). Fuel: C1 768.69 to 905.07 kg, C2 766.70 to
+  905.70 kg, C3 765.87 to 906.04 kg, conventional AC 51.03 to 58.96 kg; served load energy
+  unchanged; C1 peak 0.989 pu of the 1 MVA genset. The regression snapshot
+  `tests/regression/reference/sst_vessel_v1.json` replaces `sst_vessel_v0_1.json` (deleted; v0.1
+  values in the difference page); `test_paired_runs.py` re-pinned to the v1 fuel values. The
+  fixtures and the R/V Gunnerus example are unchanged (relative tolerance 0).
+- Efficiency curves (WP7): the interpolation arrays of `pwl`, `power_csv_si` and
+  `current_csv_si` curves are built once (C1 run time -11 %, C3 -9 %); results unchanged
+  (relative tolerance 0 on every scenario).
+- README: the sweep example uses `scenarios/templates/unit.yaml`.
 - `ConstantPowerLoad` follows `reference` actions of the timeline, PMS rules and sequences (WP7;
   it ignored them before and kept `p_w`); the initial reference is `p_w` or the unit
   `reference`; the EEMS forecast keeps `p_w`. The scenario check rejects a negative load
@@ -573,6 +599,7 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Licence changed from GPL-2.0 to GPL-3.0-or-later.
 
 ### Removed
+- `tests/regression/reference/sst_vessel_v0_1.json` (WP7; replaced by `sst_vessel_v1.json`).
 - Scenarios `subsystems/genset_transformer.yaml` and `subsystems/genset_transformer_afe.yaml`
   (WP7): v0.1 smoke chains, strict prefixes of `genset_transformer_afe_dab.yaml`.
 - Reading run folders of the v0.1 engine (`summary.json`) in the report (WP5); tag `v0.1-dewatra`

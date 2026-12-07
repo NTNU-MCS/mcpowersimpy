@@ -1,9 +1,12 @@
-# Schema v1 scenario, migrated from v0.1 by tools/migrate_v01.py (WP1).
+# Curated example (WP7, v1 models with public data; v0.1 values in
+# docs/verification/wp7_v0_1_to_v1.md). Model data and sizing rules: data/generic/SOURCES.md,
+# section "v1 generic examples". README.md in this folder.
 schema_version: 1
 meta:
   name: conventional_ac_baseline
   description: Conventional diesel-electric AC baseline. The diesel genset supplies propulsion on the
-    main AC bus and the hotel load through an AC transformer. Uses the 30 min DeWaTra-type load profile.
+    main AC bus and the hotel load through an AC transformer. Uses the 30 min DeWaTra-type load profile;
+    v1 genset and drive models as the SST vessel examples.
   operation_case: dewatra_conventional_ac_diesel_electric
 runtime:
   dt_s: 1.0
@@ -34,6 +37,16 @@ units:
     interpolation: linear
     hold_before_start: true
     hold_after_end: true
+    quantity: electrical  # DeWaTra 2026 Sec. 3.2: electrical demand at the MVDC terminal
+    drive_chain:  # Ghimire et al. (2022); rating: 710 kW peak rounded up to 0.1 MW
+    - label: inverter
+      basis: output
+      rating_w: 800000.0
+      efficiency: {type: pwl_csv_1d, file: data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv}
+    - label: motor
+      basis: output
+      rating_w: 800000.0
+      efficiency: {type: pwl_csv_1d, file: data/generic/drive/ghimire2022_motor_eta_vs_load.csv}
 - name: hotel_load_lvac
   type: TimeSeriesLoad
   ports:
@@ -62,19 +75,26 @@ units:
     ramp_q_pu_per_s: 10.0
     s_rating_va: 1000000.0
     i_ac_max_a: 1000.0
-    rs_pu: 0.01
-    p_fixed_loss_w: 0.0
+    rs_pu: 0.0
+    generator_loss:  # Ghimire et al. (2022) generator fit, pu of s_rating_va (SOURCES)
+      type: quadratic_loss_pu
+      a0_pu: 0.00726255
+      a1: 0.0310426
+      a2_pu: 0.0282513
     f_ref_hz: 50.0
     f_no_load_hz: 50.0
     speed_droop_percent: 4.0
     voltage_droop_percent: 2.5
-    sfoc:
+    sfoc:  # Sørensen et al. (2017) 400 kW engine, fixed 1500 r/min, as a per-unit shape
       type: load_pu_csv
-      file: data/generic/genset/sfoc_curve_generic.csv
-      load_col: load_pu
+      file: data/generic/genset/sfoc_sorensen2017_hml400kw_fixed1500rpm.csv
+      load_col: power_kw
       sfoc_col: sfoc_g_per_kwh
+      load_scale: 0.0025  # 1 / 400 kW
       extrapolate_below_min: true
       extrapolate_above_max: false
+    fuel_power_basis: mechanical  # SFOC on engine shaft power P_int = D + P_gen
+    engine_rated_power_w: 1100000.0  # rule: >= 1.0 MW + P_gen(1 pu) = 1.0666 MW, rounded up
     co2_kg_per_kg_fuel: 3.206
 - name: hotel_tr
   type: AcTransformer

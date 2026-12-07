@@ -1,0 +1,46 @@
+# Template: one unit under test (here a DC/DC converter) between an ideal source and a load.
+# Copy this file, change the unit under test and its parameters, and run:
+#   mcpowersimpy run scenarios/templates/unit.yaml --out outputs/unit
+#   mcpowersimpy sweep scenarios/templates/unit.yaml \
+#       --set units.hotel_load.params.p_w=5000,20000 --out outputs/sweep
+# Schema: docs/modules/scenario_schema.md. Units: docs/modules/<unit>.md. Data provenance:
+# data/generic/SOURCES.md. Sign convention: port power positive from the bus into the unit.
+schema_version: 1
+meta:
+  name: unit  # must equal the file name (stem); used for run folders and comparisons
+  description: Template, one unit under test (DC/DC converter with a Ghimire efficiency curve)
+runtime:
+  dt_s: 1.0  # time step (s)
+  duration_s: 60.0  # horizon (s); alternatively `steps`
+  seed: 1  # seed of every random process (stochastic loads, measurement noise)
+buses:  # every bus defines its kind and bases (per-unit values refer to them)
+- {name: MVDC, kind: DC, v_base_v: 5000.0, s_base_va: 1000000.0}
+- {name: LVDC, kind: DC, v_base_v: 800.0, s_base_va: 1000000.0}
+units:
+- name: source  # ideal source forming MVDC (voltage control, mode Vdc)
+  type: PowerSource
+  ports: {terminal: MVDC}
+  mode: Vdc
+  params:
+    p_max_pu: 1.0
+- name: dcdc  # unit under test: holds LVDC from MVDC (mode Vdc at its output port)
+  type: DcDcConverter
+  ports: {dc_in: MVDC, dc_out: LVDC}
+  mode: Vdc
+  params:
+    p_max_pu: 0.5  # 500 kW on the 1 MVA LVDC base
+    p_reverse_max_pu: 0.0  # no flow from LVDC to MVDC
+    efficiency:  # Ghimire et al. (2022) boost curve on the converter rating (5 % hold below)
+      type: pwl_csv_1d
+      file: data/generic/bess_converter/ghimire2022_boost_discharging_eta_vs_load.csv
+      rating_w: 500000.0
+- name: hotel_load  # constant power load, follows `reference` events (timeline below)
+  type: ConstantPowerLoad
+  ports: {terminal: LVDC}
+  mode: P
+  params:
+    p_w: 20000.0  # initial demand (W)
+timeline:  # plant commands at given times
+- {at_s: 30.0, action: reference, unit: hotel_load, p_w: 200000.0}  # demand step to 200 kW
+logging:
+  profile: standard  # channel set: kpi, standard or full (docs/modules/logging.md)

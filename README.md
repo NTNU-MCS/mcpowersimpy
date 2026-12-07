@@ -37,7 +37,7 @@ mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_load
 mcpowersimpy compare outputs/c2 outputs/c3 --out outputs/c2_vs_c3
 
 # Parameter sweep
-mcpowersimpy sweep tests/fixtures/scenarios/units/dc_link_converter.yaml \
+mcpowersimpy sweep scenarios/templates/unit.yaml \
     --set units.hotel_load.params.p_w=5000,20000 --out outputs/sweep
 
 # Shaft power trace of a segmented mission (imported by TimeSeriesLoad, quantity: shaft_power)
@@ -62,10 +62,11 @@ src/mcpowersimpy/
   loads/       load trace writer and generators (segmented mission, offline mcsimpy bridge)
   reporting/   plots and KPI report
 scenarios/
-  templates/   starting points (mission-generator spec)
-  examples/    curated, documented cases (generic SST vessel C1 to C3, conventional AC,
-               R/V Gunnerus transit); `*.mission.yaml` files are specs for `mcpowersimpy trace`
-               (not scenarios)
+  templates/   annotated starting points: unit, subsystem, system, mission, mission-generator
+               spec
+  examples/    curated, documented cases (generic SST vessel C1 to C3, conventional AC, SST
+               GFM/GFL sequences, R/V Gunnerus transit); `*.mission.yaml` files are specs for
+               `mcpowersimpy trace` (not scenarios); catalogue in scenarios/README.md
 data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
 tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ holds the
                development scenarios used by the tests (not user-facing)
@@ -78,7 +79,7 @@ tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ ho
 | `tests/unit` | One unit: registry, single-unit scenarios |
 | `tests/integration` | Two to four units: bus balance and loss closure |
 | `tests/system` | Complete scenarios and the command line interface |
-| `tests/regression` | Behaviour snapshot of the generic SST vessel cases C1 to C3 (0.1 % tolerance) |
+| `tests/regression` | Behaviour snapshot of the SST vessel examples C1 to C3 (0.1 % tolerance) |
 
 Every scenario test checks that all logged channels are finite, every bus residual is at most
 1e-3 pu, every unit loss is non-negative and no load is left unserved. Markers: `slow` (long

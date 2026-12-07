@@ -1,10 +1,12 @@
-# Schema v1 scenario, migrated from v0.1 by tools/migrate_v01.py (WP1).
+# Curated example (WP7, v1 models with public data; v0.1 values in
+# docs/verification/wp7_v0_1_to_v1.md). Model data and sizing rules: data/generic/SOURCES.md,
+# section "v1 generic examples". README.md in this folder.
 schema_version: 1
 meta:
   name: sst_vessel_c2_bess_peak_shaving
   description: Generic SST vessel (DeWaTra type), case C2. As C1 with an LVDC BESS and rule-based peak
-    shaving and recharge (RuleBasedPmsEems), as in the DeWaTra 2026 paper case C2, with generic plant
-    parameters.
+    shaving and recharge (RuleBasedPmsEems), as in the DeWaTra 2026 paper case C2, with v1 plant
+    models and public data.
   operation_case: dewatra_sst_bess_peak_shaving
 runtime:
   dt_s: 1.0
@@ -52,6 +54,16 @@ units:
     interpolation: linear
     hold_before_start: true
     hold_after_end: true
+    quantity: electrical  # DeWaTra 2026 Sec. 3.2: electrical demand at the MVDC terminal
+    drive_chain:  # Ghimire et al. (2022); rating: 710 kW peak rounded up to 0.1 MW
+    - label: inverter
+      basis: output
+      rating_w: 800000.0
+      efficiency: {type: pwl_csv_1d, file: data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv}
+    - label: motor
+      basis: output
+      rating_w: 800000.0
+      efficiency: {type: pwl_csv_1d, file: data/generic/drive/ghimire2022_motor_eta_vs_load.csv}
 - name: lvac_hotel_load
   type: TimeSeriesLoad
   ports:
@@ -80,19 +92,26 @@ units:
     ramp_q_pu_per_s: 10.0
     s_rating_va: 1000000.0
     i_ac_max_a: 1400.0
-    rs_pu: 0.01
-    p_fixed_loss_w: 0.0
+    rs_pu: 0.0
+    generator_loss:  # Ghimire et al. (2022) generator fit, pu of s_rating_va (SOURCES)
+      type: quadratic_loss_pu
+      a0_pu: 0.00726255
+      a1: 0.0310426
+      a2_pu: 0.0282513
     f_ref_hz: 50.0
     f_no_load_hz: 50.0
     speed_droop_percent: 4.0
     voltage_droop_percent: 2.5
-    sfoc:
+    sfoc:  # Sørensen et al. (2017) 400 kW engine, fixed 1500 r/min, as a per-unit shape
       type: load_pu_csv
-      file: data/generic/genset/sfoc_curve_perkins_approx.csv
-      load_col: load_pu
+      file: data/generic/genset/sfoc_sorensen2017_hml400kw_fixed1500rpm.csv
+      load_col: power_kw
       sfoc_col: sfoc_g_per_kwh
+      load_scale: 0.0025  # 1 / 400 kW
       extrapolate_below_min: true
       extrapolate_above_max: false
+    fuel_power_basis: mechanical  # SFOC on engine shaft power P_int = D + P_gen
+    engine_rated_power_w: 1100000.0  # rule: >= 1.0 MW + P_gen(1 pu) = 1.0666 MW, rounded up
     co2_kg_per_kg_fuel: 3.206
 - name: tr1
   type: AcTransformer
@@ -134,14 +153,10 @@ units:
     vdc_max_pu: 1.05
     i_ac_max_a: 200.0
     ac_voltage_ll_v_nom: 3300.0
-    efficiency:
-      type: power_csv_si
-      file: data/generic/afe/eff_vs_power.csv
-      power_col: power_kw
-      eta_col: eta
-      power_scale_to_w: 1000.0
-      extrapolate_below_min: true
-      extrapolate_above_max: false
+    efficiency:  # AFE efficiency: proxy from Ghimire 2022 diode-rectifier data (SOURCES)
+      type: pwl_csv_1d
+      file: data/generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv
+      rating_w: 1000000.0  # AFE rating 1 MW
 - name: dab1
   type: DABMvdcLvdcConverter
   ports:
@@ -162,14 +177,10 @@ units:
     v_lv_max_pu: 1.05
     i_mv_max_a: 205.0
     i_lv_max_a: 1300.0
-    efficiency:
-      type: power_csv_si
-      file: data/generic/dab/eff_vs_power_generic.csv
-      power_col: power_kw
-      eta_col: eta
-      power_scale_to_w: 1000.0
-      extrapolate_below_min: true
-      extrapolate_above_max: false
+    efficiency:  # Chen et al. (2023) MV DAB, per direction, on the 1 MW rating
+      type: directional
+      forward: {type: pwl_csv_1d, file: data/generic/converters/dab_chen2023_forward_pu.csv, rating_w: 1000000.0}
+      reverse: {type: pwl_csv_1d, file: data/generic/converters/dab_chen2023_reverse_pu.csv, rating_w: 1000000.0}
 - name: lvdc_ess_conv
   type: DcDcConverter
   ports:
@@ -179,14 +190,10 @@ units:
   balance_priority: 2
   params:
     p_max_pu: 1.0  # generic 1 MW BESS DC/DC converter
-    efficiency:
-      type: power_csv_si
-      file: data/generic/bess_converter/eff_vs_power_generic.csv
-      power_col: power_kw
-      eta_col: eta
-      power_scale_to_w: 1000.0
-      extrapolate_below_min: true
-      extrapolate_above_max: false
+    efficiency:  # Ghimire et al. (2022): boost discharging (forward), buck charging (reverse)
+      type: directional
+      forward: {type: pwl_csv_1d, file: data/generic/bess_converter/ghimire2022_boost_discharging_eta_vs_load.csv, rating_w: 1000000.0}
+      reverse: {type: pwl_csv_1d, file: data/generic/bess_converter/ghimire2022_buck_charging_eta_vs_load.csv, rating_w: 1000000.0}
 - name: battery_pack
   type: BatteryPack
   ports:
@@ -196,13 +203,15 @@ units:
     soc_init: 0.5
     soc_min: 0.2
     soc_max: 0.8
-    q_nom_ah: 1250.0  # synthetic: 1 MWh at 800 V
+    q_nom_ah: 1260.0  # 242s63p of 20 Ah LFP cells (Tran et al. 2021), about 1 MWh
     eta_c: 0.98
-    r0_ohm: 0.02
-    rp_ohm: 0.02
-    tau_p_s: 20.0
-    i_discharge_max_a: 750.0  # 0.6 C
-    i_charge_max_a: 750.0  # 0.6 C
+    # Constant ECM (Reddy et al. 2024 form) from the Tran et al. (2021) cell law at SOH 92 %,
+    # 25 degC, SOC 50 %, scaled to 242s63p (derivation in data/generic/SOURCES.md).
+    r0_ohm: 0.0117157
+    rp_ohm: 0.0127060
+    tau_p_s: 44.4177
+    i_discharge_max_a: 750.0  # about 0.6 C
+    i_charge_max_a: 750.0  # about 0.6 C
     di_max_a_per_s: 5000.0
     c_discharge_max: 0.6
     c_charge_max: 0.6
@@ -231,14 +240,10 @@ units:
     v_ac_max_pu: 1.025
     i_ac_max_a: 837.0  # S / (sqrt(3) * 690 V) for 1 MVA
     i_dc_max_a: 1300.0
-    efficiency:
-      type: power_csv_si
-      file: data/generic/lvdc_lvac_inverter/eff_vs_power_generic.csv
-      power_col: power_kw
-      eta_col: eta
-      power_scale_to_w: 1000.0
-      extrapolate_below_min: true
-      extrapolate_above_max: false
+    efficiency:  # Ghimire et al. (2022) inverter, on the 1 MVA rating
+      type: pwl_csv_1d
+      file: data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv
+      rating_w: 1000000.0
 supervisor:
   type: RuleBasedPmsEems
   units:

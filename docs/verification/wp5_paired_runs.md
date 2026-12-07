@@ -7,6 +7,11 @@ with strategic loading after Miyazaki et al. (2016) (`AverageFuelStrategicLoadin
 compared run. No optimised strategy is part of the core; external strategies are compared the
 same way.
 
+Note (WP7): the values below record the pair on the v0.1 plant models (WP5 state). WP7 moved the
+examples to the v1 models with public data; the commands below now give the v1 values
+(C2 905.70 kg, C3 906.04 kg of fuel), and `docs/verification/wp7_v0_1_to_v1.md` attributes the
+difference. The bit-for-bit check of the command-line gains is unchanged.
+
 ```
 mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/wp5_paired/c2
 mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml --out outputs/wp5_paired/c3

@@ -64,13 +64,17 @@ def _pair(tmp_path: Path, c2: Path, c3: Path) -> dict:
     return res
 
 
+@pytest.mark.slow  # 4 runs of 7000 steps (about 60 s); compare CLI fast checks: test_cli_tools.py
 def test_paired_runs_short(tmp_path: Path) -> None:
-    res = _pair(tmp_path, _short(tmp_path, C2, 900), _short(tmp_path, C3, 900))
+    """First 7000 s: both cases discharge in the first peak-support event (5154 to 6321 s on the
+    v1 models); C2 then recharges from 6571 s, C3 does not. Both gains are defined and positive:
+    BESS life (less throughput in C3) and fuel (C3 ends at a lower SoC; the end-SoC difference is
+    reported as information by the fairness checks)."""
+    res = _pair(tmp_path, _short(tmp_path, C2, 7000), _short(tmp_path, C3, 7000))
     g = res["gains"]
-    assert g["fuel"]["base"] > 0.0 and g["fuel"]["gain"] is not None
-    # C2 does not use its battery in the first 15 min: zero baseline aging, gain undefined.
-    assert g["bess_life"]["base"] == 0.0 and g["bess_life"]["opt"] > 0.0
-    assert g["bess_life"]["gain"] is None
+    assert g["bess_life"]["base"] > 0.0 and g["bess_life"]["opt"] > 0.0
+    assert g["bess_life"]["gain"] == pytest.approx(0.2338556091839562, rel=1e-9)  # > 0
+    assert g["fuel"]["gain"] == pytest.approx(0.0015991249837203902, rel=1e-9)  # > 0
     assert g["h2"]["gain"] is None and g["fc_life"]["gain"] is None  # no fuel cell
     # Report regeneration from a run folder.
     _cli("report", str(tmp_path / "c3"))
@@ -79,7 +83,8 @@ def test_paired_runs_short(tmp_path: Path) -> None:
 
 @pytest.mark.slow
 def test_paired_runs_full_c2_c3(tmp_path: Path) -> None:
-    """Full 6 h missions (the table of ``docs/verification/wp5_paired_runs.md``)."""
+    """Full 6 h missions of the v1 examples (WP7; ``docs/verification/wp5_paired_runs.md``
+    records the v0.1-model pair: 766.6980290319619 and 765.8704573904158 kg)."""
     res = _pair(tmp_path, C2, C3)
-    assert res["gains"]["fuel"]["base"] == pytest.approx(766.6980290319619, rel=1e-12)
-    assert res["gains"]["fuel"]["opt"] == pytest.approx(765.8704573904158, rel=1e-12)
+    assert res["gains"]["fuel"]["base"] == pytest.approx(905.7027762047715, rel=1e-12)
+    assert res["gains"]["fuel"]["opt"] == pytest.approx(906.0397026435744, rel=1e-12)

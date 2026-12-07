@@ -1,0 +1,59 @@
+{
+  "metadata": {
+    "case_set": "sst_vessel",
+    "captured_utc": "2026-12-07T16:32:19+00:00",
+    "git_commit": "2a41c9210e93231419b5af7db5840896dc9f4fc3",
+    "src_dirty": true,
+    "note": "WP7: curated v1 examples (v1 models, public data; AFE efficiency proxy Ghimire 2022 diode rectifier). Replaces sst_vessel_v0_1.json.",
+    "python": "3.12.3",
+    "numpy": "2.4.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "scenarios": {
+      "c1": {
+        "path": "scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml",
+        "sha256": "ebdf1fa5e127bad85baf6aa81eb512ffdafac389af79d2ade9420d6f74258db4"
+      },
+      "c2": {
+        "path": "scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml",
+        "sha256": "29afced4179940a10e32fb97da01201b89e8b3716bc6bf0929d9c070e2a54845"
+      },
+      "c3": {
+        "path": "scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml",
+        "sha256": "de8073186f2f6911ae784077e457ce0cd71334b30cb2f8202aabf60cd03afc60"
+      }
+    }
+  },
+  "cases": {
+    "c1": {
+      "fuel_kg": 905.0652059988239,
+      "co2_kg": 2901.6390504322294,
+      "genset_energy_kwh": 4075.6944976373106,
+      "peak_genset_kw": 989.1183020482927,
+      "load_energy_kwh": 3895.116215277778
+    },
+    "c2": {
+      "fuel_kg": 905.7027762047715,
+      "co2_kg": 2903.6831005124973,
+      "genset_energy_kwh": 4078.272959712045,
+      "peak_genset_kw": 817.7137937940252,
+      "load_energy_kwh": 3895.116215277778,
+      "battery_discharge_kwh": 48.71448113573987,
+      "battery_charge_kwh": 50.07612630000229,
+      "battery_throughput_kwh": 98.79060743574215,
+      "soc_min": 0.459577928718199,
+      "soc_final": 0.49998897500520173
+    },
+    "c3": {
+      "fuel_kg": 906.0397026435744,
+      "co2_kg": 2904.7632866752992,
+      "genset_energy_kwh": 4076.9074854924806,
+      "peak_genset_kw": 817.7137937940252,
+      "load_energy_kwh": 3895.116215277778,
+      "battery_discharge_kwh": 48.71448113573987,
+      "battery_charge_kwh": 49.120615795550584,
+      "battery_throughput_kwh": 97.83509693129047,
+      "soc_min": 0.45119600741424,
+      "soc_final": 0.49900200167736447
+    }
+  }
+}

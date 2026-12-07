@@ -70,6 +70,18 @@ Q3), `p_max_pu`, `q_ref_pu`, `q_min_pu`, `q_max_pu`, `ramp_p_pu_per_s`, `ramp_q_
 `overload` (none), `tau_p_s` (0), `p_init_pu`, `q_init_pu`. The v0.1 `vdc_ref_pu` is the unit
 field `v_ref_pu`. Defaults reproduce the v0.1 model.
 
+## Efficiency data of the examples (WP7)
+
+AFE efficiency: proxy from Ghimire 2022 diode-rectifier data; no public MV AFE curve found; to be
+replaced when one is available. The curated examples and templates use
+`data/generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv` as a `pwl_csv_1d` curve on
+the AFE rating (`rating_w`), in both power directions (no public inverter-mode data). A diode
+rectifier has no switching loss, so the proxy is optimistic for an active front end. The Ghimire
+et al. (2022) LV inverter curve was evaluated as the alternative and is recorded as a
+sensitivity row in `docs/verification/wp7_v0_1_to_v1.md` (94 to 95 % at 0.75 to 0.9 pu; too
+pessimistic for an MV AFE). Only the efficiency curve was changed; modes, grid forming, ratings
+and the overload model are as before (`data/generic/SOURCES.md`).
+
 ## Not modelled
 
 The averaged dq current model, PLL and grid-forming voltage loop of D4.2 Sec. 4.2.1 and the
