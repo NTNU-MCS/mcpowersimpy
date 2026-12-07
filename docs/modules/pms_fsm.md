@@ -85,7 +85,7 @@ have cause `enter`) and `kpis.pms` (`final_state`, `alarm`, `alarms`, `timeouts`
 |v_lvdc - 800 V| <= dV. At L1 bus voltages are the setpoints of the balancing units, so a window
 reduces to "bus energised and setpoint inside the window" (`bus` guard); the pre-charge and the
 voltage ramp of the unit that forms the bus are represented by its lifecycle timer
-`precharge_s`. A setpoint outside the window (`systems/sst_gfm_timeout.yaml`: DAB at 0.9 pu)
+`precharge_s`. A setpoint outside the window (`tests/fixtures/scenarios/systems/sst_gfm_timeout.yaml`: DAB at 0.9 pu)
 gives a timeout.
 
 **Hybrid-system view.** The PMS and the plant form a hybrid dynamical system in the sense of
@@ -102,10 +102,10 @@ states, jump sets built from the start and stop conditions and timer-reset jumps
 
 | Scenario | Content |
 |---|---|
-| `systems/sst_gfm_start_stop.yaml` | D4.2 Table 2: GFM start (PRECHECK, BESS_ON, FC_ARMED, DAB_ON, AFE_ON), RUN with loads and an FC request, stop (STOP_RECEIVED, AFE_OFF, DAB_OFF, FC_LEG_OFF, LVDC_OFF); LVDC hub in two sections joined by the EBL tie |
-| `systems/sst_gfl_start_stop.yaml` | D4.2 Table 3 with a genset-formed MVAC grid (live bus); stop sequence corrected (deviation No. 17) |
-| `systems/sst_gfm_timeout.yaml` | MVDC setpoint outside the DAB_ON window: TIMEOUT, safe state, FAULT, reset; a hotel load outside the sequence keeps its demand after the stop sequence removes the LVDC supply (unserved 20 kW from 61 s) |
-| `subsystems/fc_chain_start.yaml` | FC chain (option A) started by a sequence, reference ramp, stack trip degraded and escalated |
+| `tests/fixtures/scenarios/systems/sst_gfm_start_stop.yaml` | D4.2 Table 2: GFM start (PRECHECK, BESS_ON, FC_ARMED, DAB_ON, AFE_ON), RUN with loads and an FC request, stop (STOP_RECEIVED, AFE_OFF, DAB_OFF, FC_LEG_OFF, LVDC_OFF); LVDC hub in two sections joined by the EBL tie |
+| `tests/fixtures/scenarios/systems/sst_gfl_start_stop.yaml` | D4.2 Table 3 with a genset-formed MVAC grid (live bus); stop sequence corrected (deviation No. 17) |
+| `tests/fixtures/scenarios/systems/sst_gfm_timeout.yaml` | MVDC setpoint outside the DAB_ON window: TIMEOUT, safe state, FAULT, reset; a hotel load outside the sequence keeps its demand after the stop sequence removes the LVDC supply (unserved 20 kW from 61 s) |
+| `tests/fixtures/scenarios/subsystems/fc_chain_start.yaml` | FC chain (option A) started by a sequence, reference ramp, stack trip degraded and escalated |
 
 Timers and timeouts in these scenarios are synthetic illustrative values.
 

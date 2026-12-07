@@ -9,13 +9,13 @@ import sys
 from pathlib import Path
 
 import pytest
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
 from mcpowersimpy.config.sweep import build_cases, parse_set, set_path
 from mcpowersimpy.kpi.book import from_run
 
-SMALL = GENERIC_SCENARIOS / "units" / "dc_link_converter.yaml"
-FC_TRIP = GENERIC_SCENARIOS / "subsystems" / "fc_bess_lvdc_trip.yaml"
+SMALL = FIXTURES / "units" / "dc_link_converter.yaml"
+FC_TRIP = FIXTURES / "subsystems" / "fc_bess_lvdc_trip.yaml"
 
 
 def _cli(*args: str) -> int:

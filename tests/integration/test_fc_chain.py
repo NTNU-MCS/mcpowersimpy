@@ -292,7 +292,8 @@ def test_no_power_flows_into_the_stack(tmp_path: Path) -> None:
 # -- WP4: interlock on trip, start-up from OFF ----------------------------------------------------
 
 TRIP_SCENARIO = (
-    Path(__file__).resolve().parents[2] / "scenarios/generic/subsystems/fc_bess_lvdc_trip.yaml"
+    Path(__file__).resolve().parents[2]
+    / "tests/fixtures/scenarios/subsystems/fc_bess_lvdc_trip.yaml"
 )
 
 

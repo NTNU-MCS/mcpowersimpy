@@ -8,11 +8,12 @@ Usage (from the repository root)::
 
     python tools/kpi_snapshot.py capture [--out FILE] [--glob PATTERN ...] [--jobs N]
                                          [--include-local]
-    python tools/kpi_snapshot.py compare OLD NEW [--rel 1e-12] [--abs 0]
+    python tools/kpi_snapshot.py compare OLD NEW [--rel 1e-12] [--abs 0] [--by-content]
 
-``capture`` runs every scenario (default ``scenarios/generic/{units,subsystems,systems}/*.yaml``;
-other folders such as ``missions/`` hold inputs that are not scenarios) in a process pool and
-stores the flattened run KPIs (``summary["kpis"]``: dotted keys, list items as ``[i]``). For the
+``capture`` runs every scenario (default: every runnable file found by
+``tests/scenario_discovery.py`` below ``scenarios/templates/``, ``scenarios/examples/`` and
+``tests/fixtures/scenarios/``, recursively; mission-generator specs ``*.mission.yaml`` are inputs,
+not scenarios, and are skipped; ``--glob`` replaces the default) in a process pool and stores the flattened run KPIs (``summary["kpis"]``: dotted keys, list items as ``[i]``). For the
 regression scenarios of ``tests/regression/_kpis.CASE_SETS`` it adds their regression KPIs under
 ``regression.``. Each snapshot records the git commit, the dirty flag of ``src``, ``scenarios``
 and ``data``, and the SHA-256 (LF text) of every scenario file. Default output:
@@ -24,7 +25,10 @@ location for them.
 
 ``compare`` prints every changed key (old, new, relative difference), every new and removed key,
 new and removed scenarios and run errors. Exit code 0 when nothing changed or was removed, 1
-otherwise (new keys and new scenarios alone do not count as a change).
+otherwise (new keys and new scenarios alone do not count as a change). Snapshots key scenarios
+by path, so a moved file appears as removed plus new; ``--by-content`` pairs a removed and a new
+scenario with the same file SHA-256 as MOVED and compares their KPIs key by key (a moved file
+with identical KPIs is clean).
 """
 
 from __future__ import annotations
@@ -42,7 +46,6 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
-DEFAULT_GLOBS = tuple(f"scenarios/generic/{d}/*.yaml" for d in ("units", "subsystems", "systems"))
 LOCAL_DIR = "scenarios/STEESMAT"
 SNAPSHOT_VERSION = 1
 
@@ -122,16 +125,26 @@ def run_one(rel: str) -> tuple[str, dict[str, Any]]:
     return rel, entry
 
 
-def scenario_files(globs: list[str], include_local: bool) -> list[str]:
+def default_scenarios() -> list[str]:
+    """Every runnable scenario of this tree (``tests/scenario_discovery.py``), repo-relative."""
+    _use_this_tree()
+    from tests.scenario_discovery import all_scenarios
+
+    return [p.relative_to(REPO).as_posix() for p in all_scenarios()]
+
+
+def scenario_files(globs: list[str] | None, include_local: bool) -> list[str]:
     files: set[str] = set()
-    for g in globs:
+    if globs is None:
+        files |= set(default_scenarios())
+    for g in globs or []:
         files |= {p.relative_to(REPO).as_posix() for p in REPO.glob(g) if p.is_file()}
     if include_local and (REPO / LOCAL_DIR).is_dir():
         files |= {p.relative_to(REPO).as_posix() for p in (REPO / LOCAL_DIR).glob("*.yaml")}
     return sorted(files)
 
 
-def capture(out: Path | None, globs: list[str], jobs: int, include_local: bool) -> Path:
+def capture(out: Path | None, globs: list[str] | None, jobs: int, include_local: bool) -> Path:
     commit = _git("rev-parse", "--short", "HEAD") or "unknown"
     dirty = bool(_git("status", "--porcelain", "--", "src", "scenarios", "data"))
     if out is None:
@@ -193,18 +206,61 @@ class Comparison:
     removed_scenarios: list[str] = field(default_factory=list)
     errors: list[tuple[str, str]] = field(default_factory=list)
     sha_changed: list[str] = field(default_factory=list)
+    moved: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def clean(self) -> bool:
         return not (self.changed or self.removed_keys or self.removed_scenarios or self.errors)
 
 
+def _pair_by_content(o: dict[str, Any], n: dict[str, Any]) -> list[tuple[str, str]]:
+    """Pairs (old path, new path) of a removed and a new scenario with the same file SHA-256
+    (sorted order when several files share one hash)."""
+    removed = sorted(s for s in o if s not in n and o[s].get("sha256"))
+    added = sorted(s for s in n if s not in o and n[s].get("sha256"))
+    pairs: list[tuple[str, str]] = []
+    for s_old in removed:
+        match = next((s for s in added if n[s]["sha256"] == o[s_old]["sha256"]), None)
+        if match is not None:
+            added.remove(match)
+            pairs.append((s_old, match))
+    return pairs
+
+
+def _compare_entry(
+    res: Comparison, label: str, eo: dict[str, Any], en: dict[str, Any], rel: float, abs_tol: float
+) -> None:
+    if "error" in en:
+        res.errors.append((label, en["error"]))
+        return
+    sha_o, sha_n = eo.get("sha256"), en.get("sha256")
+    if sha_o and sha_n and sha_o != sha_n:
+        res.sha_changed.append(label)
+    ko, kn = eo.get("kpis", {}), en.get("kpis", {})
+    for k in sorted(set(ko) | set(kn)):
+        if k not in ko:
+            res.new_keys.append((label, k, kn[k]))
+        elif k not in kn:
+            res.removed_keys.append((label, k))
+        elif _differs(ko[k], kn[k], rel, abs_tol):
+            res.changed.append((label, k, ko[k], kn[k]))
+
+
 def compare_snapshots(
-    old: dict[str, Any], new: dict[str, Any], rel: float = 1e-12, abs_tol: float = 0.0
+    old: dict[str, Any],
+    new: dict[str, Any],
+    rel: float = 1e-12,
+    abs_tol: float = 0.0,
+    by_content: bool = False,
 ) -> Comparison:
     o, n = old["scenarios"], new["scenarios"]
     res = Comparison()
+    pairs = _pair_by_content(o, n) if by_content else []
+    paired_old = {a for a, _ in pairs}
+    paired_new = {b for _, b in pairs}
     for s in sorted(set(o) | set(n)):
+        if s in paired_old or s in paired_new:
+            continue
         if s not in o:
             res.new_scenarios.append(s)
             if "error" in n[s]:
@@ -213,20 +269,10 @@ def compare_snapshots(
         if s not in n:
             res.removed_scenarios.append(s)
             continue
-        if "error" in n[s]:
-            res.errors.append((s, n[s]["error"]))
-            continue
-        sha_o, sha_n = o[s].get("sha256"), n[s].get("sha256")
-        if sha_o and sha_n and sha_o != sha_n:
-            res.sha_changed.append(s)
-        ko, kn = o[s].get("kpis", {}), n[s].get("kpis", {})
-        for k in sorted(set(ko) | set(kn)):
-            if k not in ko:
-                res.new_keys.append((s, k, kn[k]))
-            elif k not in kn:
-                res.removed_keys.append((s, k))
-            elif _differs(ko[k], kn[k], rel, abs_tol):
-                res.changed.append((s, k, ko[k], kn[k]))
+        _compare_entry(res, s, o[s], n[s], rel, abs_tol)
+    for s_old, s_new in pairs:
+        res.moved.append((s_old, s_new))
+        _compare_entry(res, s_new, o[s_old], n[s_new], rel, abs_tol)
     return res
 
 
@@ -247,6 +293,8 @@ def print_comparison(res: Comparison, old_label: str, new_label: str) -> None:
         print(f"NEW SCENARIO      {s}")
     for s in res.removed_scenarios:
         print(f"REMOVED SCENARIO  {s}")
+    for a, b in res.moved:
+        print(f"MOVED             {a} -> {b}")
     for s in res.sha_changed:
         print(f"SCENARIO EDITED   {s}")
     for s, err in res.errors:
@@ -259,8 +307,8 @@ def print_comparison(res: Comparison, old_label: str, new_label: str) -> None:
         print(f"new      {s} :: {k} = {v!r}")
     print(
         f"{len(res.changed)} changed, {len(res.removed_keys)} removed, {len(res.new_keys)} new"
-        f" keys; {len(res.new_scenarios)} new, {len(res.removed_scenarios)} removed scenarios;"
-        f" {len(res.errors)} errors"
+        f" keys; {len(res.new_scenarios)} new, {len(res.removed_scenarios)} removed,"
+        f" {len(res.moved)} moved scenarios; {len(res.errors)} errors"
     )
 
 
@@ -277,13 +325,14 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("new", type=Path)
     m.add_argument("--rel", type=float, default=1e-12)
     m.add_argument("--abs", dest="abs_tol", type=float, default=0.0)
+    m.add_argument("--by-content", action="store_true", help="pair moved scenarios by file SHA-256")
     args = ap.parse_args(argv)
     if args.cmd == "capture":
-        capture(args.out, args.glob or list(DEFAULT_GLOBS), args.jobs, args.include_local)
+        capture(args.out, args.glob, args.jobs, args.include_local)
         return 0
     old = json.loads(args.old.read_text(encoding="utf-8"))
     new = json.loads(args.new.read_text(encoding="utf-8"))
-    res = compare_snapshots(old, new, args.rel, args.abs_tol)
+    res = compare_snapshots(old, new, args.rel, args.abs_tol, args.by_content)
     print_comparison(res, old.get("commit", str(args.old)), new.get("commit", str(args.new)))
     return 0 if res.clean else 1
 

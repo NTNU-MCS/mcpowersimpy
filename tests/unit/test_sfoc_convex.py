@@ -9,14 +9,14 @@ from typing import Any
 
 import numpy as np
 import pytest
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
 from mcpowersimpy.config.overlay import load_document
 from mcpowersimpy.config.schema import validate_scenario
 from mcpowersimpy.core.engine import Engine
 from mcpowersimpy.plant.producers.sfoc import fuel_rate_model, lower_hull
 
-PATH = GENERIC_SCENARIOS / "units" / "ac_genset.yaml"
+PATH = FIXTURES / "units" / "ac_genset.yaml"
 SORENSEN = "data/generic/genset/sfoc_sorensen2017_hml400kw_variable_speed.csv"
 
 

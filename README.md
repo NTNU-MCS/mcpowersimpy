@@ -26,27 +26,28 @@ pytest -q -m "not slow"
 
 # Run a 6 h generic SST vessel mission and write run.json (with the KPI book) and
 # timeseries.parquet (--format csv for CSV; v0.1 scenario files: tools/migrate_v01.py)
-mcpowersimpy run scenarios/generic/systems/sst_vessel_c1_no_bess.yaml --out outputs/c1
+mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml --out outputs/c1
 
 # Report (KPI book, power flow, event log, plots) of that run folder
 mcpowersimpy report outputs/c1
 
 # Paired runs (D4.2 Ch. 8): baseline vs compared strategy, gains and fairness checks
-mcpowersimpy run scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/c2
-mcpowersimpy run scenarios/generic/systems/sst_vessel_c3_bess_strategic_loading.yaml --out outputs/c3
+mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/c2
+mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml --out outputs/c3
 mcpowersimpy compare outputs/c2 outputs/c3 --out outputs/c2_vs_c3
 
 # Parameter sweep
-mcpowersimpy sweep scenarios/generic/units/dc_link_converter.yaml \
+mcpowersimpy sweep tests/fixtures/scenarios/units/dc_link_converter.yaml \
     --set units.hotel_load.params.p_w=5000,20000 --out outputs/sweep
 
 # Shaft power trace of a segmented mission (imported by TimeSeriesLoad, quantity: shaft_power)
-mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.yaml \
+mcpowersimpy trace mission scenarios/templates/load_profile.mission.yaml \
     --out outputs/traces/transit.csv
 
 # Shaft power trace of an R/V Gunnerus mission with mcsimpy (optional; install with
 # pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3)
-mcpowersimpy trace mcsimpy scenarios/generic/missions/mcsimpy_gunnerus_transit.yaml     --out outputs/traces/gunnerus.csv
+mcpowersimpy trace mcsimpy scenarios/examples/gunnerus/gunnerus_transit.mission.yaml \
+    --out outputs/traces/gunnerus.csv
 ```
 
 ## Repository layout
@@ -60,13 +61,14 @@ src/mcpowersimpy/
   io/          columnar time series, Parquet and CSV writers, run record, load trace reader
   loads/       load trace writer and generators (segmented mission, offline mcsimpy bridge)
   reporting/   plots and KPI report
-scenarios/generic/   schema v1 scenarios
-  units/       one unit between ideal source and load
-  subsystems/  two to four units
-  systems/     complete systems, including the generic SST vessel cases C1 to C3
-  missions/    mission and bridge specs for `mcpowersimpy trace` (not scenarios)
+scenarios/
+  templates/   starting points (mission-generator spec)
+  examples/    curated, documented cases (generic SST vessel C1 to C3, conventional AC,
+               R/V Gunnerus transit); `*.mission.yaml` files are specs for `mcpowersimpy trace`
+               (not scenarios)
 data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
-tests/         unit/, integration/, system/, regression/
+tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ holds the
+               development scenarios used by the tests (not user-facing)
 ```
 
 ## Tests

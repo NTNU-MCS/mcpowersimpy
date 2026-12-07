@@ -6,13 +6,13 @@ from __future__ import annotations
 import copy
 
 import numpy as np
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
 from mcpowersimpy.config.overlay import load_document
 from mcpowersimpy.config.schema import validate_scenario
 from mcpowersimpy.core.engine import Engine
 
-PATH = GENERIC_SCENARIOS / "subsystems" / "bess_charge.yaml"
+PATH = FIXTURES / "subsystems" / "bess_charge.yaml"
 
 
 def _run(observation: dict | None):

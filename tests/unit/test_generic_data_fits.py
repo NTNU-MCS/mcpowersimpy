@@ -69,10 +69,10 @@ def test_wang2011_table3_values() -> None:
 
 FC = ROOT / "data/generic/fuel_cell"
 FC_SCENARIOS = [
-    ROOT / "scenarios/generic/units/fuel_cell_pr.yaml",
-    ROOT / "scenarios/generic/units/fuel_cell_system_cr.yaml",
-    ROOT / "scenarios/generic/subsystems/fc_bess_lvdc_trip.yaml",
-    ROOT / "scenarios/generic/subsystems/fc_system_bess_trip.yaml",
+    ROOT / "tests/fixtures/scenarios/units/fuel_cell_pr.yaml",
+    ROOT / "tests/fixtures/scenarios/units/fuel_cell_system_cr.yaml",
+    ROOT / "tests/fixtures/scenarios/subsystems/fc_bess_lvdc_trip.yaml",
+    ROOT / "tests/fixtures/scenarios/subsystems/fc_system_bess_trip.yaml",
 ]
 
 

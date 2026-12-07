@@ -43,7 +43,7 @@ gets the next genset before the running ones are overloaded.
 The values of a table must be mutually exclusive to avoid switching back (the paper's remark):
 after a start at p_avg = p_H,n the new average n p_H,n / (n + 1) must lie above p_L,n+1, and
 after a stop at p_avg = p_L,n the new average n p_L,n / (n - 1) below p_H,n-1. The generic
-scenario `systems/conventional_ac_genset_pms.yaml` documents this check for its illustrative
+scenario `tests/fixtures/scenarios/systems/conventional_ac_genset_pms.yaml` documents this check for its illustrative
 table.
 
 ## Method `online_set`
@@ -114,8 +114,8 @@ and derating), which the PMS interlocks and the derate action implement (`pms_fs
 
 | Scenario | Content |
 |---|---|
-| `systems/conventional_ac_genset_pms.yaml` | four 1 MVA gensets in droop, load steps up and down, method `start_stop_table` with an illustrative table; three starts (two High, one High-High) and three stops at the hand-calculated times |
-| `systems/conventional_ac_genset_pms_online_set.yaml` | the same plant and load with method `online_set` (gamma 0.8, stop margin 10 %); two starts and two stops (the 2.4 MW load at 700 s is on the bound of three gensets and covered) |
+| `tests/fixtures/scenarios/systems/conventional_ac_genset_pms.yaml` | four 1 MVA gensets in droop, load steps up and down, method `start_stop_table` with an illustrative table; three starts (two High, one High-High) and three stops at the hand-calculated times |
+| `tests/fixtures/scenarios/systems/conventional_ac_genset_pms_online_set.yaml` | the same plant and load with method `online_set` (gamma 0.8, stop margin 10 %); two starts and two stops (the 2.4 MW load at 700 s is on the bound of three gensets and covered) |
 
 Table values and timers are illustrative (Thorat and Skjetne 2017 state that their table values
 are illustrative and must be chosen for the system).

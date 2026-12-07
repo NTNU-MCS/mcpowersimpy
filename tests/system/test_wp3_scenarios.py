@@ -8,11 +8,11 @@ import math
 
 import numpy as np
 import pytest
-from helpers import GENERIC_SCENARIOS, run_clean_problems, run_in_memory
+from helpers import FIXTURES, run_clean_problems, run_in_memory
 
 LHV = 33.33  # kWh/kg
 N_CELLS = 900
-UNITS, SUBSYSTEMS = GENERIC_SCENARIOS / "units", GENERIC_SCENARIOS / "subsystems"
+UNITS, SUBSYSTEMS = FIXTURES / "units", FIXTURES / "subsystems"
 
 
 def col(out, name: str) -> np.ndarray:

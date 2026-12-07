@@ -5,7 +5,7 @@ from __future__ import annotations
 import copy
 
 import pytest
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
 from mcpowersimpy.config.overlay import load_document
 from mcpowersimpy.config.schema import validate_scenario
@@ -43,7 +43,7 @@ def test_imo_nox_limits() -> None:
 
 
 def test_genset_nox_curve_channels_and_book() -> None:
-    path = GENERIC_SCENARIOS / "units" / "ac_genset.yaml"
+    path = FIXTURES / "units" / "ac_genset.yaml"
     doc = copy.deepcopy(load_document(path))
     g = next(u for u in doc["units"] if u["name"] == "genset1")
     g["params"]["nox"] = {"type": "constant", "value": 9.0}

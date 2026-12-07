@@ -15,7 +15,7 @@ from mcpowersimpy.io.traces import meta_path, read_trace, sha256_file
 from mcpowersimpy.loads.mission import MissionSpec, load_mission_spec, mission_trace, write_mission
 from mcpowersimpy.loads.trace_format import PARQUET_META_KEY, write_trace
 
-EXAMPLE = REPO_ROOT / "scenarios/generic/missions/najjaran_transit_example.yaml"
+EXAMPLE = REPO_ROOT / "scenarios/templates/load_profile.mission.yaml"
 INFO = {"quantity": "shaft_power", "unit": "W", "sample": "zoh"}
 
 
@@ -38,6 +38,7 @@ def test_round_trip_bit_for_bit(tmp_path: Path, suffix: str) -> None:
     assert tr.meta == meta
     assert meta["data_sha256"] == sha256_file(path)
     assert meta["data_file"] == path.name
+    assert b"\r\n" not in meta_path(path).read_bytes()  # sidecar written with LF on all platforms
     assert meta["trace_version"] == 1
     assert meta["t_span_s"] == [float(t[0]), float(t[-1]) + 0.5]
     assert meta["dt_s"] is None

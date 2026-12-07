@@ -279,7 +279,7 @@ def test_tie_close_in_synchronism_and_onto_a_dead_bus() -> None:
 
 
 def test_supervisor_tap_command_holds_until_the_next_run() -> None:
-    eng = Engine(load_scenario_v1(REPO / "scenarios/generic/units/ac_transformer.yaml"))
+    eng = Engine(load_scenario_v1(REPO / "tests/fixtures/scenarios/units/ac_transformer.yaml"))
     tr = eng.net.units["tr1"]
     configured = tr.tap
     cmds = Commands()

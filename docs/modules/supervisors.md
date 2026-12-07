@@ -91,7 +91,7 @@ absorbs what the converter delivers. v0.1 computed the same draw with two fixed-
 of the efficiency and commanded the battery separately; the residual of that approximation is
 gone (charged energy differs by less than 4e-5 relative in the generic scenarios).
 
-Hand check (`tests/integration/test_charging.py`, `subsystems/bess_charge`): soc 0.30,
+Hand check (`tests/integration/test_charging.py`, `tests/fixtures/scenarios/subsystems/bess_charge`): soc 0.30,
 soc_ref 0.80, k_charge 1, p_charge_max_pu 0.10, S_B = 1 MVA, constant eta 0.97: p_req = 0.10 pu,
 the battery takes 100 kW and the converter draws 100 / 0.97 = 103.093 kW from LVDC.
 

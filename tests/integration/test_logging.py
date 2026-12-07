@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES, REPO_ROOT
 from ideal_units import IdealLoad, LoadParams, ideal_registry
 
 from mcpowersimpy.config.overlay import load_document, load_scenario_v1
@@ -17,7 +17,7 @@ from mcpowersimpy.core.engine import Engine
 from mcpowersimpy.io.run_record import text_sha256
 from mcpowersimpy.io.writers import read_timeseries, write_run, write_timeseries
 
-SCENARIO = GENERIC_SCENARIOS / "subsystems" / "bess_charge.yaml"
+SCENARIO = FIXTURES / "subsystems" / "bess_charge.yaml"
 
 
 def _run(path: Path = SCENARIO, **logging: Any):
@@ -92,7 +92,7 @@ def test_writers_round_trip(tmp_path: Path, fmt: str) -> None:
 def test_run_record(tmp_path: Path) -> None:
     # Overlay with CRLF line endings: the hashes are over LF-normalised text.
     base = tmp_path / "base.yaml"  # data paths made absolute (outside the repository)
-    data_dir = (GENERIC_SCENARIOS.parents[1] / "data").as_posix()
+    data_dir = (REPO_ROOT / "data").as_posix()
     base.write_text(
         SCENARIO.read_text(encoding="utf-8").replace("data/", data_dir + "/"), encoding="utf-8"
     )
@@ -144,7 +144,7 @@ def test_report_on_a_v1_run(tmp_path: Path) -> None:
     pytest.importorskip("matplotlib")
     from mcpowersimpy.reporting.report_run import generate_report
 
-    path = GENERIC_SCENARIOS / "systems" / "full_chain_bess.yaml"
+    path = FIXTURES / "systems" / "full_chain_bess.yaml"
     sc = load_scenario_v1(path)
     write_run(tmp_path, sc, Engine(sc).run(), path)
     generate_report(tmp_path)

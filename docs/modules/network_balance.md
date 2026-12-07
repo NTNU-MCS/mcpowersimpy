@@ -92,7 +92,7 @@ The other balancing units of their islands take over in priority order. A surplu
 the same way for units that feed power into I (D_u < 0, limit f * D_u from below). If f = 0
 leaves an excess in I, the feeders deliver nothing and shedding follows.
 
-Example (`tests/integration/test_engine.py`, generic `subsystems/bess_split`): an LVDC bus with
+Example (`tests/integration/test_engine.py`, generic `tests/fixtures/scenarios/subsystems/bess_split`): an LVDC bus with
 the balancing set (DC link from MVDC, priority 1; BESS converter, priority 2) and a 200 kW load;
 the MVDC source delivers at most 40 kW. Without routing, the DC link would take 50 kW (its own
 limit) and MVDC a deficit of 50 / 0.98 - 40 = 11.0 kW. With routing, the DC link delivers
@@ -110,7 +110,7 @@ limiter: a converter cannot draw from a bus that nobody supplies, or push power 
 nobody absorbs. Single-port followers (loads, sources) keep the priority rules below, so their
 curtailment and shedding remain KPIs.
 
-Example (`scenarios/generic/subsystems/circulation_loop.yaml`): a back-to-back loop LVDC,
+Example (`tests/fixtures/scenarios/subsystems/circulation_loop.yaml`): a back-to-back loop LVDC,
 inverter (`Vf`), transformer, AFE (`Vdc` on MVDC, at most 0.8 MW), DAB (`P`) back to LVDC. A DAB
 reference of 1 MW into LVDC needs 1 / 0.98 MW at MVDC; the AFE delivers 0.8 MW, so the DAB is
 clipped to 0.98 * 0.8 = 0.784 MW and 216 kW are booked as clipped. Without the clip, the deficit

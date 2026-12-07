@@ -69,7 +69,7 @@ Varies dotted paths of the merged scenario document; list items with a `name` (b
 units, genset groups) are addressed by name, as in overlays:
 
 ```
-mcpowersimpy sweep scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml \
+mcpowersimpy sweep scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml \
     --set supervisor.config.peak_shaving.genset_cap_pu=0.7,0.8 --set runtime.dt_s=1,2 --jobs 4
 ```
 
@@ -86,7 +86,8 @@ mission spec (`docs/modules/mission_generator.md`) and writes the shaft power tr
 `outputs/traces/<name>.csv`; `.parquet` by extension):
 
 ```
-mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.yaml     --out outputs/traces/transit.csv
+mcpowersimpy trace mission scenarios/templates/load_profile.mission.yaml \
+    --out outputs/traces/transit.csv
 ```
 
 `trace mcsimpy` runs the offline mcsimpy bridge (`docs/modules/mcsimpy_bridge.md`; needs
@@ -94,7 +95,8 @@ mcpowersimpy trace mission scenarios/generic/missions/najjaran_transit_example.y
 trace of an R/V Gunnerus speed mission:
 
 ```
-mcpowersimpy trace mcsimpy scenarios/generic/missions/mcsimpy_gunnerus_transit.yaml     --out outputs/traces/gunnerus.csv
+mcpowersimpy trace mcsimpy scenarios/examples/gunnerus/gunnerus_transit.mission.yaml \
+    --out outputs/traces/gunnerus.csv
 ```
 
 ## Data paths

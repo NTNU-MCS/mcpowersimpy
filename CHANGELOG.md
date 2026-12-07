@@ -412,6 +412,19 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Scenario layout (WP7): `scenarios/templates/` (starting points), `scenarios/examples/`
+  (curated cases: `sst_vessel/` C1 to C3, `conventional_ac/`, `gunnerus/`) and
+  `tests/fixtures/scenarios/{units,subsystems,systems}/` (development scenarios used by the
+  tests) replace `scenarios/generic/`. File contents unchanged; mission-generator and mcsimpy
+  bridge specs are named `*.mission.yaml` and sit beside their example
+  (`scenarios/templates/load_profile.mission.yaml` was `missions/najjaran_transit_example.yaml`;
+  `scenarios/examples/gunnerus/gunnerus_transit.mission.yaml` was
+  `missions/mcsimpy_gunnerus_transit.yaml`). Paths in entries below this one are the paths at
+  the time of the entry (`scenarios/generic/...`).
+- `tools/kpi_snapshot.py` (WP7): by default captures every scenario found by
+  `tests/scenario_discovery.py` (templates, examples, fixtures; recursive; `*.mission.yaml`
+  skipped); `compare --by-content` pairs a removed and a new scenario with the same file
+  SHA-256 as MOVED and compares their KPIs.
 - `TimeSeriesLoad` reads its trace with `pyarrow` (WP6). The default import is bit-identical to
   v1.0 on the generic profiles (`tests/unit/test_loads.py`).
 - `tools/kpi_snapshot.py` captures `scenarios/generic/{units,subsystems,systems}/*.yaml` by
@@ -534,6 +547,8 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Licence changed from GPL-2.0 to GPL-3.0-or-later.
 
 ### Removed
+- Scenarios `subsystems/genset_transformer.yaml` and `subsystems/genset_transformer_afe.yaml`
+  (WP7): v0.1 smoke chains, strict prefixes of `genset_transformer_afe_dab.yaml`.
 - Reading run folders of the v0.1 engine (`summary.json`) in the report (WP5); tag `v0.1-dewatra`
   keeps them.
 - The v0.1 engine: load-driven dispatch (`core/dispatch.py`), voltage ownership
@@ -555,6 +570,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- Trace writer (WP7): the sidecar `<stem>.meta.json` is written with LF line endings on every
+  platform (was CRLF on Windows), as the CSV.
+- README and `docs/modules/cli.md` (WP7): line continuation of the `trace` examples.
 - `TimeSeriesLoad` (WP6): non-finite trace values (`nan`, `inf`) were passed silently into the
   demand before WP6; they are now rejected with the file and the row.
 - `data/generic/SOURCES.md` (WP6): the third author of OMAE2023-104731 is J. M. K. Godø (title

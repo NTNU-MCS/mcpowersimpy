@@ -35,9 +35,9 @@ CASE_SETS: dict[str, tuple[str, dict[str, str]]] = {
     "sst_vessel": (
         "sst_vessel_v0_1.json",
         {
-            "c1": "scenarios/generic/systems/sst_vessel_c1_no_bess.yaml",
-            "c2": "scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml",
-            "c3": "scenarios/generic/systems/sst_vessel_c3_bess_strategic_loading.yaml",
+            "c1": "scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml",
+            "c2": "scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml",
+            "c3": "scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml",
         },
     ),
 }

@@ -51,7 +51,7 @@ def test_regenerate_committed_trace() -> None:
 def test_cli_trace_mcsimpy(tmp_path, capsys: pytest.CaptureFixture[str]) -> None:
     from mcpowersimpy.cli import main
 
-    spec = REPO_ROOT / "scenarios/generic/missions/mcsimpy_gunnerus_transit.yaml"
+    spec = REPO_ROOT / "scenarios/examples/gunnerus/gunnerus_transit.mission.yaml"
     out = tmp_path / "gunnerus.parquet"
     assert main(["trace", "mcsimpy", str(spec), "--out", str(out)]) == 0
     assert "2101 rows" in capsys.readouterr().out

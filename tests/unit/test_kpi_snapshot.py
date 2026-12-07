@@ -70,3 +70,45 @@ def test_edited_scenario_flagged_only_with_both_hashes() -> None:
     ]
     old = {"scenarios": {"x.yaml": {"kpis": {}}}}  # older snapshot without hashes
     assert kpi_snapshot.compare_snapshots(old, _snap({}, "s2")).sha_changed == []
+
+
+def test_by_content_pairs_moved_scenarios() -> None:
+    old = {
+        "scenarios": {
+            "old/a.yaml": {"sha256": "h1", "kpis": {"k": 1.0}},
+            "old/b.yaml": {"sha256": "h2", "kpis": {"k": 2.0}},
+            "old/gone.yaml": {"sha256": "h3", "kpis": {}},
+        }
+    }
+    new = {
+        "scenarios": {
+            "new/a.yaml": {"sha256": "h1", "kpis": {"k": 1.0}},
+            "new/b.yaml": {"sha256": "h2", "kpis": {"k": 2.5, "extra": 1.0}},
+            "new/added.yaml": {"sha256": "h4", "kpis": {}},
+        }
+    }
+    plain = kpi_snapshot.compare_snapshots(old, new)
+    assert len(plain.removed_scenarios) == 3 and plain.moved == [] and not plain.clean
+    res = kpi_snapshot.compare_snapshots(old, new, by_content=True)
+    assert res.moved == [("old/a.yaml", "new/a.yaml"), ("old/b.yaml", "new/b.yaml")]
+    assert res.removed_scenarios == ["old/gone.yaml"]
+    assert res.new_scenarios == ["new/added.yaml"]
+    assert res.changed == [("new/b.yaml", "k", 2.0, 2.5)]
+    assert res.new_keys == [("new/b.yaml", "extra", 1.0)]
+    assert res.sha_changed == []
+
+
+def test_by_content_identical_move_is_clean() -> None:
+    old = {"scenarios": {"a/x.yaml": {"sha256": "h", "kpis": {"k": 1.0}}}}
+    new = {"scenarios": {"b/x.yaml": {"sha256": "h", "kpis": {"k": 1.0}}}}
+    res = kpi_snapshot.compare_snapshots(old, new, by_content=True)
+    assert res.clean and res.moved == [("a/x.yaml", "b/x.yaml")]
+
+
+def test_default_scenarios_follow_discovery() -> None:
+    files = kpi_snapshot.default_scenarios()
+    assert files and all(not f.endswith(".mission.yaml") for f in files)
+    assert all(
+        f.startswith(("scenarios/templates/", "scenarios/examples/", "tests/fixtures/scenarios/"))
+        for f in files
+    )

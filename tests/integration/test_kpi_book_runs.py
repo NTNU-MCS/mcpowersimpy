@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from helpers import GENERIC_SCENARIOS, run_in_memory
+from helpers import FIXTURES, run_in_memory
 
 from mcpowersimpy.config.overlay import load_document
 from mcpowersimpy.config.schema import validate_scenario
@@ -18,8 +18,8 @@ from mcpowersimpy.core.engine import Engine
 from mcpowersimpy.io.writers import write_run
 from mcpowersimpy.kpi.book import from_run
 
-FULL_CHAIN = GENERIC_SCENARIOS / "systems" / "full_chain_bess.yaml"
-FC_TRIP = GENERIC_SCENARIOS / "subsystems" / "fc_bess_lvdc_trip.yaml"
+FULL_CHAIN = FIXTURES / "systems" / "full_chain_bess.yaml"
+FC_TRIP = FIXTURES / "subsystems" / "fc_bess_lvdc_trip.yaml"
 
 
 def _run_doc(path: Path, edit) -> Any:
@@ -221,7 +221,7 @@ def test_stored_energy_on_the_soc_basis() -> None:
 def test_dead_bus_demand_is_not_served() -> None:
     """``sst_gfm_timeout``: the 20 kW hotel load keeps its flow on the dead LVDC bus from 61 s to
     120 s; the balance books it as unserved (WP4 hand value 0.32778 kWh), so it is not served."""
-    _, out = run_in_memory(GENERIC_SCENARIOS / "systems" / "sst_gfm_timeout.yaml")
+    _, out = run_in_memory(FIXTURES / "systems" / "sst_gfm_timeout.yaml")
     b, ts = out.summary["kpis"]["book"], out.timeseries
     flows = (
         sum(

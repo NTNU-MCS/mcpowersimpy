@@ -128,5 +128,6 @@ def write_trace(
         table = table.replace_schema_metadata({PARQUET_META_KEY: json.dumps(embedded).encode()})
         pq.write_table(table, path)
     meta["data_sha256"] = sha256_file(path)
-    meta_path(path).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    # LF on every platform (as the CSV writer), so the sidecar bytes do not depend on the OS.
+    meta_path(path).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8", newline="\n")
     return meta

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from helpers import GENERIC_SCENARIOS, run_clean_problems, run_in_memory
+from helpers import FIXTURES, run_clean_problems, run_in_memory
 
-SUBSYSTEMS = GENERIC_SCENARIOS / "subsystems"
+SUBSYSTEMS = FIXTURES / "subsystems"
 CLIP_TOL_W = 1.0e-3  # 0.1 * slack_tol_pu (1e-8) * S_base (1 MVA)
 
 
@@ -38,7 +38,7 @@ def test_circulation_loop_clips_the_dab_at_the_afe_limit() -> None:
 
 # -- PMS sequences (WP4 commit c) -----------------------------------------------------------------
 
-SYSTEMS = GENERIC_SCENARIOS / "systems"
+SYSTEMS = FIXTURES / "systems"
 SST_UNITS = ["battery", "bess_conv", "stack", "fc_conv", "dab", "afe"]
 
 

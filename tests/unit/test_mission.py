@@ -18,7 +18,7 @@ from mcpowersimpy.loads.mission import (
     resolve_segments,
 )
 
-EXAMPLE = REPO_ROOT / "scenarios/generic/missions/najjaran_transit_example.yaml"
+EXAMPLE = REPO_ROOT / "scenarios/templates/load_profile.mission.yaml"
 P_MAX = 1.0e6
 US_KN = 10.0
 

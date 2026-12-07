@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 import pytest
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
 from mcpowersimpy.config.overlay import load_document
 from mcpowersimpy.config.schema import validate_scenario
@@ -18,8 +18,8 @@ from mcpowersimpy.control import supervisor_factory
 from mcpowersimpy.control.eems import CommandResult, EemsStrategy
 from mcpowersimpy.core.engine import Engine
 
-GFM = GENERIC_SCENARIOS / "systems" / "sst_gfm_start_stop.yaml"
-GENSETS = GENERIC_SCENARIOS / "systems" / "conventional_ac_genset_pms.yaml"
+GFM = FIXTURES / "systems" / "sst_gfm_start_stop.yaml"
+GENSETS = FIXTURES / "systems" / "conventional_ac_genset_pms.yaml"
 
 
 def _engine(path, doc: dict[str, Any]):

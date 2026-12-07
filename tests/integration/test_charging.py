@@ -13,9 +13,9 @@ The battery (balancing ESS_DC) absorbs exactly 100 kW; the DC link from MVDC sup
 from __future__ import annotations
 
 import pytest
-from helpers import GENERIC_SCENARIOS, run_clean_problems, run_in_memory
+from helpers import FIXTURES, run_clean_problems, run_in_memory
 
-SCENARIO = GENERIC_SCENARIOS / "subsystems" / "bess_charge.yaml"
+SCENARIO = FIXTURES / "subsystems" / "bess_charge.yaml"
 
 
 def test_soc_charge_plan_first_step_hand_calculation() -> None:

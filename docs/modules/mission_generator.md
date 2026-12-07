@@ -73,7 +73,7 @@ span is [0, T]. Imported with `resample: step_mean` and `interpolation: previous
 
 The sidecar `source` holds the model, the references, the full spec and the resolved segments
 (start, duration, speeds, distance, energy, mean power); the trace is regenerated from it.
-Example spec: `scenarios/generic/missions/najjaran_transit_example.yaml` (synthetic vessel:
+Example spec: `scenarios/templates/load_profile.mission.yaml` (synthetic vessel:
 1.2 MW, 12 kn, two propulsors; 3090 s, 464.54 kWh). Mission specs are not scenarios; the
 folder is outside the scenario folders `units`, `subsystems` and `systems`.
 

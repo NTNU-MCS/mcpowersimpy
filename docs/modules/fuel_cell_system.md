@@ -103,8 +103,8 @@ fuel:                           # as FuelCell, plus for basis sfc:
 
 ## Generic scenarios
 
-`scenarios/generic/units/fuel_cell_system_cr.yaml` (CR steps through the 10 s reference filter)
-and `subsystems/fc_system_bess_trip.yaml` (the option-B counterpart of `fc_bess_lvdc_trip.yaml`)
+`tests/fixtures/scenarios/units/fuel_cell_system_cr.yaml` (CR steps through the 10 s reference filter)
+and `tests/fixtures/scenarios/subsystems/fc_system_bess_trip.yaml` (the option-B counterpart of `fc_bess_lvdc_trip.yaml`)
 use the generic stack of `fuel_cell.md` and the Ghimire et al. 2022 boost converter (quadratic
 loss fit on 100 kW: a0 = 42.86 W, a1 = 0.00242875, a2 = 8.38259e-7 1/W; curve of record for the
 FC converter). The efficiency curve of Najjaran and Skjetne 2025 is the FC net efficiency

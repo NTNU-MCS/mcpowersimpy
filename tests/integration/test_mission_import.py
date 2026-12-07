@@ -1,6 +1,6 @@
 """WP6 commit b: a generated mission trace imported by two propulsion loads in a run.
 
-The example mission (``scenarios/generic/missions/najjaran_transit_example.yaml``) is written
+The example mission (``scenarios/templates/load_profile.mission.yaml``) is written
 with its sidecar and imported per propulsor (``quantity: shaft_power``, ``step_mean``,
 ``previous``) through a constant drive efficiency. The shaft energy of the run equals the
 generator energy (sidecar and segment energies) to 1e-12; the terminal power is P_shaft / eta.
@@ -21,7 +21,7 @@ from mcpowersimpy.core.engine import run_scenario_v1
 from mcpowersimpy.io.traces import read_trace
 from mcpowersimpy.loads.mission import load_mission_spec, write_mission
 
-EXAMPLE = REPO_ROOT / "scenarios/generic/missions/najjaran_transit_example.yaml"
+EXAMPLE = REPO_ROOT / "scenarios/templates/load_profile.mission.yaml"
 ETA = 0.95
 DT = 1.0
 

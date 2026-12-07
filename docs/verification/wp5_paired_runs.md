@@ -8,8 +8,8 @@ compared run. No optimised strategy is part of the core; external strategies are
 same way.
 
 ```
-mcpowersimpy run scenarios/generic/systems/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/wp5_paired/c2
-mcpowersimpy run scenarios/generic/systems/sst_vessel_c3_bess_strategic_loading.yaml --out outputs/wp5_paired/c3
+mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/wp5_paired/c2
+mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml --out outputs/wp5_paired/c3
 mcpowersimpy compare outputs/wp5_paired/c2 outputs/wp5_paired/c3 --out outputs/wp5_paired/compare --strict
 ```
 

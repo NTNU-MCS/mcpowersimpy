@@ -8,9 +8,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
-SCENARIO = GENERIC_SCENARIOS / "units" / "dc_link_converter.yaml"
+SCENARIO = FIXTURES / "units" / "dc_link_converter.yaml"
 
 
 def _cli(scenario: Path, out_dir: Path, *extra: str) -> None:
@@ -48,7 +48,7 @@ def test_cli_run_record_has_pms_events_and_bases(tmp_path: Path) -> None:
     (``pms_events``, package review WP4 W1) in the D4.2 Table 2 order and the bus bases."""
     from helpers import run_in_memory
 
-    scenario = GENERIC_SCENARIOS / "systems" / "sst_gfm_start_stop.yaml"
+    scenario = FIXTURES / "systems" / "sst_gfm_start_stop.yaml"
     _cli(scenario, tmp_path / "run")
     record = json.loads((tmp_path / "run" / "run.json").read_text(encoding="utf-8"))
     _, out = run_in_memory(scenario)

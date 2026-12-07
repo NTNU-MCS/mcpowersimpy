@@ -11,12 +11,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from helpers import GENERIC_SCENARIOS, run_in_memory
+from helpers import EXAMPLES, run_in_memory
 
 from mcpowersimpy.reporting.compare import compare_books
 
-C2 = GENERIC_SCENARIOS / "systems" / "sst_vessel_c2_bess_peak_shaving.yaml"
-C3 = GENERIC_SCENARIOS / "systems" / "sst_vessel_c3_bess_strategic_loading.yaml"
+C2 = EXAMPLES / "sst_vessel" / "sst_vessel_c2_bess_peak_shaving.yaml"
+C3 = EXAMPLES / "sst_vessel" / "sst_vessel_c3_bess_strategic_loading.yaml"
 
 
 def _cli(*args: str) -> None:

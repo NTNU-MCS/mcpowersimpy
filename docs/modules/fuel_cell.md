@@ -214,8 +214,8 @@ the last value) to fuel `sfc`, `lifetime_curve` (`Load [%]`, `Expected stack lif
 
 ## Generic data and scenarios
 
-The generic 100 kW fuel cell (`scenarios/generic/units/fuel_cell_pr.yaml`,
-`subsystems/fc_bess_lvdc_trip.yaml`; option B: `fuel_cell_system.md`) uses public data only
+The generic 100 kW fuel cell (`tests/fixtures/scenarios/units/fuel_cell_pr.yaml`,
+`tests/fixtures/scenarios/subsystems/fc_bess_lvdc_trip.yaml`; option B: `fuel_cell_system.md`) uses public data only
 (provenance in `data/generic/SOURCES.md`):
 
 | Item | Value | Source |

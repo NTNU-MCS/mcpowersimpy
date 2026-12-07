@@ -216,10 +216,26 @@ carried.
 
 ## Scenario files
 
-`scenarios/generic/{units,subsystems,systems}` hold the schema v1 scenarios, migrated in WP1 step
-5 from the v0.1 files with `tools/migrate_v01.py` (the v0.1 files and the v0.1 engine were
-removed in WP1 step 7; the regression references record the SHA-256 of both versions). Two files
-were edited after migration: `units/dab_reverse.yaml` (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB
-in mode `P` does not regulate) and `subsystems/genset_transformer_afe_dab.yaml` (DAB
+Scenario files are kept in three places (WP7):
+
+| Folder | Content |
+|---|---|
+| `scenarios/templates/` | starting points per kind, annotated |
+| `scenarios/examples/` | curated, documented cases, one folder per case |
+| `tests/fixtures/scenarios/{units,subsystems,systems}/` | development scenarios used by the tests (not user-facing) |
+
+A scenario is any `*.yaml` file below these folders except `*.mission.yaml`, which are
+specifications for `mcpowersimpy trace` (mission generator, mcsimpy bridge) and are not run as
+scenarios. The test tiers and `tools/kpi_snapshot.py` find scenarios with the same rule
+(`tests/scenario_discovery.py`); `meta.name` equals the file stem and is unique.
+
+Data paths written as `data/generic/...` resolve against the repository root, so a scenario
+keeps working when it moves inside the repository; `extends` is resolved relative to the
+overlay file.
+
+The fixture scenarios were migrated in WP1 step 5 from the v0.1 files with
+`tools/migrate_v01.py` (the v0.1 files and the v0.1 engine were removed in WP1 step 7). Two files
+were edited after migration: `tests/fixtures/scenarios/units/dab_reverse.yaml` (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB
+in mode `P` does not regulate) and `tests/fixtures/scenarios/subsystems/genset_transformer_afe_dab.yaml` (DAB
 `i_lv_max_a` 1300 A and LVDC load 900 kW: the chain of 1 MW units with about 5 % losses cannot
 serve 1 MW at LVDC).

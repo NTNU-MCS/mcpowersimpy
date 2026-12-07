@@ -275,7 +275,7 @@ def test_transformer_reactive_accounting() -> None:
 
 
 def test_tap_timeline_event(tmp_path: Path) -> None:
-    doc = yaml.safe_load((REPO / "scenarios/generic/units/ac_transformer.yaml").read_text())
+    doc = yaml.safe_load((REPO / "tests/fixtures/scenarios/units/ac_transformer.yaml").read_text())
     doc["timeline"] = [{"at_s": 1.0, "action": "tap", "unit": "tr1", "tap_index": -1}]
     doc["logging"] = {"channels": ["unit.tr1.*"]}
     out = run_scenario_v1(validate_scenario(doc, base_dir=REPO))

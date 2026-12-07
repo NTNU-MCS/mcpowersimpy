@@ -7,7 +7,7 @@ import copy
 from collections.abc import Mapping
 
 import numpy as np
-from helpers import GENERIC_SCENARIOS
+from helpers import FIXTURES
 
 from mcpowersimpy.config.overlay import load_document
 from mcpowersimpy.config.schema import validate_scenario
@@ -15,7 +15,7 @@ from mcpowersimpy.control import supervisor_factory
 from mcpowersimpy.control.eems import EemsStrategy, Forecast
 from mcpowersimpy.core.engine import Engine
 
-PATH = GENERIC_SCENARIOS / "systems" / "full_chain_bess.yaml"
+PATH = FIXTURES / "systems" / "full_chain_bess.yaml"
 
 
 def _run(monkeypatch, forecast: dict, at: float = 0.0):

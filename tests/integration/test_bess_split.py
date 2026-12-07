@@ -7,9 +7,9 @@ an MVDC residual here).
 
 from __future__ import annotations
 
-from helpers import GENERIC_SCENARIOS, run_in_memory
+from helpers import FIXTURES, run_in_memory
 
-SCENARIO = GENERIC_SCENARIOS / "subsystems" / "bess_split.yaml"
+SCENARIO = FIXTURES / "subsystems" / "bess_split.yaml"
 
 
 def test_bess_split_discharges_with_non_negative_losses() -> None:

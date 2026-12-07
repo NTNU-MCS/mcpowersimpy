@@ -17,7 +17,7 @@ from mcpowersimpy.control.pms.genset_pms import GensetGroup
 from mcpowersimpy.core.engine import Engine
 
 REPO = Path(__file__).resolve().parents[2]
-SCEN = REPO / "scenarios/generic/systems/conventional_ac_genset_pms.yaml"
+SCEN = REPO / "tests/fixtures/scenarios/systems/conventional_ac_genset_pms.yaml"
 
 
 def base_doc() -> dict[str, Any]:
