@@ -44,6 +44,9 @@ model). P_useful is the shaft power estimate (`P_shaft_W`). For `quantity: shaft
 Several propulsors are several load units. Hotel loads use the same unit with a profile or
 `stochastic_hotel_load.md`.
 
+Power references (`reference` actions, unit `reference`) do not apply: the demand comes from
+the trace, and the scenario check rejects them (WP7; `constant_power_load.md`).
+
 ## Parameters
 
 `file` (CSV or Parquet, required), `time_col` (`t_s`), `time_format` (`seconds`, `iso8601`),

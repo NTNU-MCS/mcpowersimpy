@@ -336,6 +336,10 @@ class Unit(ABC):
     balancing_ports: ClassVar[tuple[str, ...] | None] = None
     # Port at which a follower's reference applies (None: the regulated port).
     reference_port: ClassVar[str | None] = None
+    # The type follows power references (False: a reference would be ignored, so the scenario
+    # check rejects it) and the lowest admissible reference p_w (W, port-power sign).
+    accepts_reference: ClassVar[bool] = True
+    reference_p_min_w: ClassVar[float] = -math.inf
     # Metrics recorded in the ``kpi`` log profile besides the port powers and the loss.
     kpi_channels: ClassVar[tuple[str, ...]] = ()
     # The type derives its droop law from its own parameters (no scenario ``droop`` needed).

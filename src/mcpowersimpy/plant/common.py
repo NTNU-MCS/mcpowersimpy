@@ -398,6 +398,12 @@ class EtaTwoPortBase(PlantUnit):
             and self.axis_port == self.out_port
         )
 
+    def attach(self, buses: Mapping[str, Any]) -> None:
+        super().attach(buses)
+        port = getattr(self, "axis_port", None)
+        if port is not None and port in self.port_buses:  # base of pu curves without rating_w
+            self._axis_s_base = float(buses[self.port_buses[port]].base.s_base_va)
+
     @property
     def standby_loss_w(self) -> float:
         """Loss drawn at zero transfer in RUN (a0 of a loss model, 0 for efficiency curves)."""
@@ -422,6 +428,7 @@ class EtaTwoPortBase(PlantUnit):
         v = max(abs(bus.v_v), 1.0e-9)
         i = p_abs / v if bus.kind is PortKind.DC else p_abs / (math.sqrt(3.0) * v)
         return {
+            "axis_s_base_va": bus.base.s_base_va,
             "output_power_w": p_abs,
             "output_current_a": i,
             "output_voltage_v": v,
@@ -438,7 +445,12 @@ class EtaTwoPortBase(PlantUnit):
 
     def _loss_at(self, ctx: StepContext | None, p_axis_w: float) -> float:
         if ctx is None:  # standby loss of a loss model: no bus-dependent quantity at zero
-            op: dict[str, Any] = {"output_power_w": 0.0, "output_current_a": 0.0, "forward": True}
+            op: dict[str, Any] = {
+                "axis_s_base_va": getattr(self, "_axis_s_base", None),
+                "output_power_w": 0.0,
+                "output_current_a": 0.0,
+                "forward": True,
+            }
             return float(self._eff.loss_w(0.0, 0.0, **op))
         op = self.axis_operating_point(ctx, p_axis_w)
         load_pu = self.bus_of(ctx, self.axis_port).p_to_pu(abs(p_axis_w))

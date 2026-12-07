@@ -38,6 +38,9 @@ name; the engine calls `seed_rng` at the start of a run, so two runs with the sa
 same load and units with different names draw independent streams. Used alone, the unit seeds
 from `seed`.
 
+Power references (`reference` actions, unit `reference`) do not apply: the demand comes from
+the profile, and the scenario check rejects them (WP7; `constant_power_load.md`).
+
 ## Parameters
 
 `phases` (required), `noise`, `blocks`, `noise_init`, `p_min_w` (0), `p_max_w`, `seed` (0;

@@ -7,11 +7,12 @@ which, so a unit can check that its configured axis quantity matches the curve.
 | type | x axis | data |
 |---|---|---|
 | constant | none | eta |
-| pwl_1d | load in pu of the axis bus S_base | points [[x, eta], ...] |
-| pwl_csv_1d | load in pu | CSV columns x_col, eta_col |
+| pwl_1d | load in pu of rating_w (default axis bus S_base) | points [[x, eta], ...] |
+| pwl_csv_1d | load in pu of rating_w (default axis bus S_base) | CSV columns x_col, eta_col |
 | power_csv_si | power in W (after power_scale_to_w) | CSV columns power_col, eta_col |
 | current_csv_si | current in A | CSV columns current_col, eta_col |
 | quadratic_loss | power in W | loss model P_loss = a0_w + a1 P + a2_per_w P^2 |
+| quadratic_loss_pu | power in pu of rating_w (default axis bus S_base) | loss model P_loss = S_r (a0_pu + a1 p + a2_pu p^2) |
 | quadratic_loss_current | current in A | loss model P_loss = a0_w + a1_w_per_a I + a2_w_per_a2 I^2 |
 | table_2d | power in W and voltage of ``voltage_port`` | CSV columns power_col, voltage_col, eta_col |
 | directional | as its parts (both must agree) | ``forward`` and ``reverse`` specs |
@@ -40,6 +41,8 @@ class ConstantEff(_Eff):
 class PwlEff(_Eff):
     type: Literal["pwl_1d"]
     points: list[tuple[float, Annotated[float, Field(gt=0.0, le=1.0)]]] = Field(min_length=2)
+    # Per-unit base of x (W); None: the axis bus S_base. End values held outside the points.
+    rating_w: float | None = Field(None, gt=0.0)
 
 
 class PwlCsvEff(_Eff):
@@ -47,6 +50,7 @@ class PwlCsvEff(_Eff):
     file: DataFile
     x_col: str = "load_pu"
     eta_col: str = "eta"
+    rating_w: float | None = Field(None, gt=0.0)
 
 
 class CurrentCsvEff(_Eff):
@@ -75,6 +79,17 @@ class QuadraticLossEff(_Eff):
     a2_per_w: float = Field(0.0, ge=0.0)
 
 
+class QuadraticLossPuEff(_Eff):
+    """P_loss = S_r (a0_pu + a1 |p| + a2_pu p^2), p = P / S_r; S_r = ``rating_w`` (None: the
+    axis bus S_base of a converter, the generator rating of ``ACGeneratorSet.generator_loss``)."""
+
+    type: Literal["quadratic_loss_pu"]
+    a0_pu: float = Field(0.0, ge=0.0)
+    a1: float = Field(0.0, ge=0.0)
+    a2_pu: float = Field(0.0, ge=0.0)
+    rating_w: float | None = Field(None, gt=0.0)
+
+
 class QuadraticLossCurrentEff(_Eff):
     type: Literal["quadratic_loss_current"]
     a0_w: float = Field(0.0, ge=0.0)
@@ -99,6 +114,7 @@ SingleEfficiencySpec = Annotated[
     | CurrentCsvEff
     | PowerCsvEff
     | QuadraticLossEff
+    | QuadraticLossPuEff
     | QuadraticLossCurrentEff
     | Table2DEff,
     Field(discriminator="type"),
@@ -112,6 +128,7 @@ CURVE_QUANTITY: dict[str, str | None] = {
     "power_csv_si": "power",
     "current_csv_si": "current",
     "quadratic_loss": "power",
+    "quadratic_loss_pu": "power",
     "quadratic_loss_current": "current",
     "table_2d": "power",
 }
@@ -139,6 +156,7 @@ EfficiencySpec = Annotated[
     | CurrentCsvEff
     | PowerCsvEff
     | QuadraticLossEff
+    | QuadraticLossPuEff
     | QuadraticLossCurrentEff
     | Table2DEff
     | DirectionalEff,

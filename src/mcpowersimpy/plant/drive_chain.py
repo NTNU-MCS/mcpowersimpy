@@ -67,6 +67,11 @@ class DriveStage:
             )
         if not isinstance(m, (ConstantEfficiency, PiecewiseLinearEfficiency, PowerCsvSIEfficiency)):
             raise ValueError(f"drive stage '{self.label}': unsupported efficiency model {m}")
+        if isinstance(m, PiecewiseLinearEfficiency) and m.rating_w is not None:
+            raise ValueError(
+                f"drive stage '{self.label}': give the rating as the stage rating_w (or the "
+                "load's drive_rating_w), not as rating_w of the curve"
+            )
         self._check_monotone()
 
     @property

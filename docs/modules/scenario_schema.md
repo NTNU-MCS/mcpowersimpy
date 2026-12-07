@@ -81,7 +81,7 @@ tie while both sides are energised (WP4, illustrative defaults; `pms_fsm.md`).
 | `shed_priority` | 0 | integer >= 0; 0 = never shed; higher values are shed first |
 | `curtail_priority` | 0 | integer >= 0; 0 = never curtailed; higher values are curtailed first |
 | `v_ref_pu`, `f_ref_pu` | 1.0 | setpoint held on the regulated bus when balancing |
-| `reference` | zero | initial follower reference `{p_w, q_var}` (q only at an AC reference port) |
+| `reference` | zero | initial follower reference `{p_w, q_var}` (q only at an AC reference port; rejected for types that ignore references, and below the type's minimum, see below) |
 | `params` | `{}` | validated by the `Params` model of the type |
 
 The category of a unit is not given: it follows from the type in the registry.
@@ -113,7 +113,7 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 |---|---|
 | `mode` | `unit`, `mode` (supported by the type), `port` (optional regulated port among the type's `balancing_ports`; kept when omitted) |
 | `objectives` | `set`: fields of `supervisor.objectives` that replace the present ones (needs a supervisor; WP5) |
-| `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port) |
+| `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port). WP7: rejected for a unit type that ignores references (`TimeSeriesLoad`, `StochasticHotelLoad`: demand from the profile) and below the type's minimum (`ConstantPowerLoad`: p_w >= 0); the same check applies to PMS rule and sequence actions |
 | `current_reference` | `unit` (a type with mode `I`), `i_a`: current reference of mode `I` in A, with the quantity and sign of the type's `i_set_a` (`DcDcConverter`: control-port current, positive from the bus into the unit; `FcLvdcConv`: i_lvdc, positive into LVDC). The mode is not changed (use a `mode` event) |
 | `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |
 | `tie` | `tie`, `closed` |

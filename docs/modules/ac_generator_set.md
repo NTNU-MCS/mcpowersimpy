@@ -33,6 +33,44 @@ sheets and the generic SFOC data of `data/generic/genset/` (Sørensen et al. 201
 4008TAG1A, Zahedi et al. 2014 Table A.1) are on the mechanical basis; Zahedi et al. Table A.2
 is on the electrical basis (`data/generic/SOURCES.md`).
 
+## Generator loss model `generator_loss` (WP7)
+
+An alternative to `rs_pu` and `p_fixed_loss_w` (a scenario with `generator_loss` and a non-zero
+`rs_pu` or `p_fixed_loss_w` is rejected): a quadratic loss fit in per unit of the generator
+rating S_g (`quadratic_loss_pu`; `rating_w`, default S_r), output referred,
+
+    P_gen = S_g (a0 + a1 |D| / S_g + a2 (D / S_g)^2) = a0 S_g + a1 |D| + a2 D^2 / S_g
+    P_int = D + P_gen,   P_loss = P_gen,   eta_gen = D / (D + P_gen)
+
+drawn while the genset is in RUN in an active mode (a0 S_g at D = 0, none in `standby`, `off` or
+outside RUN). Reactive power is not included in this loss (the source fits are on active power).
+With the `mechanical` fuel power basis the engine shaft power is P_int. Channel `P_gen_loss_W`
+(only with the model).
+
+With the Ghimire et al. (2022) generator fit (a0 0.00726255, a1 0.0310426, a2 0.0282513 pu;
+`data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv`, within 0.02 % of the source model
+over 5 to 100 % load):
+
+| D / S_g | 0.05 | 0.25 | 0.5 | 0.75 | 1.0 |
+|---|---|---|---|---|---|
+| P_gen / S_g | 0.00889 | 0.01679 | 0.02985 | 0.04644 | 0.06656 |
+| eta_gen (%) | 84.9 | 93.7 | 94.4 | 94.2 | 93.8 |
+
+The fit is in per unit and size independent: the same efficiency applies to a 1 MVA and a
+3.5 MVA machine. MW-class generators reach about 96 to 97 %, so the fit is conservative there.
+The source model is valid from 5 to 100 % load; below 5 % the quadratic, with its standby loss
+a0 (an addition of this repository; the source assumes zero no-load loss), is an extrapolation.
+Engine sizing rule used by the generic scenarios: engine rating >= P_gen,rated + P_loss,gen(rated),
+rounded up (1 MVA generator: 1.0 + 0.0666 MW -> 1.1 MW).
+
+## Run record
+
+`run.json` unit `ratings` hold per genset `loss_model` (`generator_loss`; `stator_fixed` with a
+non-zero `rs_pu` or `p_fixed_loss_w`; `none`: lossless generator, P_int = D), `fuel_power_basis`,
+`s_rating_va`, `engine_rated_power_w` (when given) and, with the model, `generator_loss`
+(coefficients and the rating used). The run report lists them under "Genset models", so a zero
+generator loss is visible.
+
 ## Load sharing at L1
 
 PowerSysSim background note (governor droop and isochronous modes) and HES background note
@@ -77,7 +115,7 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 
 `p_min_pu`, `p_max_pu`, `enforce_p_min_when_running`, `q_ref_pu`, `q_min_pu`, `q_max_pu`,
 `ramp_p_pu_per_s`, `ramp_q_pu_per_s`, `s_rating_va`, `i_ac_max_a`, `rs_pu`, `p_fixed_loss_w`,
-`sfoc`, `fuel_power_basis`, `engine_rated_power_w`, `co2_kg_per_kg_fuel` (None: C_F of `fuel`,
+`generator_loss`, `sfoc`, `fuel_power_basis`, `engine_rated_power_w`, `co2_kg_per_kg_fuel` (None: C_F of `fuel`,
 else 0), `fuel` (name in `data/generic/fuels/fuels.csv`), `lhv_mj_per_kg` (override of the fuel's
 LHV), `emission_basis` (`tank_to_wake`, `well_to_wake`, `other`), `nox` (SFOC spec kinds, g/kWh;
 adds the channels `nox_flow_kg_s`, `nox_kg`), `f_ref_hz`, `f_no_load_hz`,
@@ -117,9 +155,14 @@ models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/integration/test_genset_sharing.py` (equal and unequal droops, isochronous, mixed with and without saturation, a saturated droop unit, missing rating), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/integration/test_genset_sharing.py` (equal and unequal droops, isochronous, mixed with and without saturation, a saturated droop unit, missing rating), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`), `tests/unit/test_generator_loss.py` (generator loss by hand at 0.05, 0.5 and 1.0 pu, the efficiency table above, rating, standby and off, mechanical fuel on the engine rating, contract sweep, exclusivity, run record and report).
 
 ## References
+
+- P. Ghimire, M. Zadeh, J. Thorstensen, E. Pedersen, "Data-driven efficiency modeling and
+  analysis of all-electric ship powertrain: a comparison of power system architectures", IEEE
+  Trans. Transp. Electrific. 8(2) (2022) 1930-1943, doi:10.1109/TTE.2021.3123886, Table VIII
+  (generator efficiency model; fit in `data/generic/SOURCES.md`).
 
 - Not specified in D4.2 Ch. 4; generator model of the SST vessel cases (DeWaTra type).
 - T. I. Bø et al., "Marine vessel and power plant system simulator", IEEE Access 3 (2015)

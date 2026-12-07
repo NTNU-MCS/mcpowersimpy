@@ -135,6 +135,10 @@ Network roles in the balance solver (`docs/modules/network_balance.md`):
 Per-unit priorities: `shed_priority` (loads) and `curtail_priority` (sources in `P` mode),
 integers >= 0, default 0 (never shed or curtailed); higher values are acted on first.
 
+Class attributes `accepts_reference` (default True) and `reference_p_min_w` (default
+-inf, W, port-power sign) state whether a follower type uses power references and the
+lowest admissible one; the scenario check rejects references outside them (WP7).
+
 ## Methods
 
 | Method | Purpose |

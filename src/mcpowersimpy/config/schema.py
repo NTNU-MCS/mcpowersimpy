@@ -13,6 +13,7 @@ balancing set per island check needs the topology and runs in ``config.build.bui
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -247,6 +248,17 @@ def _port_choice_error(cls: Any, port: str, mode: Mode) -> str:
         mode is Mode.VF and kind is not PortKind.AC
     ):
         return f"mode '{mode.value}' cannot regulate {kind.value} port '{port}'"
+    return ""
+
+
+def _reference_error(cls: Any, p_w: float) -> str:
+    """Static check of a power reference against the unit type (WP7): types that ignore
+    references (``accepts_reference`` False) reject them, others check ``reference_p_min_w``."""
+    if not getattr(cls, "accepts_reference", True):
+        return f"type {cls.__name__} ignores power references (its demand comes from its profile)"
+    p_min = getattr(cls, "reference_p_min_w", -math.inf)
+    if p_w < p_min:
+        return f"reference p_w {p_w} below the minimum {p_min} W of type {cls.__name__}"
     return ""
 
 
@@ -936,6 +948,10 @@ class Scenario(Strict):
             if u.reference is not None and u.reference.q_var != 0.0:
                 if ref_port_kind(u) is not PortKind.AC:
                     errors.append(f"unit '{u.name}': reactive reference needs an AC port")
+            if u.reference is not None:
+                msg = _reference_error(ut.cls, u.reference.p_w)
+                if msg:
+                    errors.append(f"unit '{u.name}': {msg}")
         for t in self.ties:
             missing = [b for b in (t.bus_a, t.bus_b) if b not in buses]
             if missing:
@@ -962,8 +978,11 @@ class Scenario(Strict):
                     msg = _port_choice_error(ut.cls, ev.port, Mode(ev.mode))
                     if msg:
                         return [f"{where}: unit '{ev.unit}': {msg}"]
-            elif isinstance(ev, ReferenceAction) and ev.q_var != 0.0:
-                if ref_port_kind(units[ev.unit]) is not PortKind.AC:
+            elif isinstance(ev, ReferenceAction):
+                msg = _reference_error(ut.cls, ev.p_w)
+                if msg:
+                    return [f"{where}: unit '{ev.unit}': {msg}"]
+                if ev.q_var != 0.0 and ref_port_kind(units[ev.unit]) is not PortKind.AC:
                     return [f"{where}: reactive reference needs an AC port"]
             elif isinstance(ev, CurrentReferenceAction) and Mode.I not in ut.modes:
                 return [f"{where}: unit '{ev.unit}' has no mode I for a current reference"]

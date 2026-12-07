@@ -111,6 +111,7 @@ class TimeSeriesLoad(DriveConsumer):
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.OFF})
     default_mode = Mode.P
+    accepts_reference = False  # demand from the profile; references are rejected
     kpi_channels = ("P_demand_W",)
     extra_channels = ("P_demand_W",)
 

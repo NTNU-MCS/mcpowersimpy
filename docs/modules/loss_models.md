@@ -29,16 +29,39 @@ I = |P| / (sqrt(3) V_LL) on AC ports at the bus voltage.
 | type | axis | model |
 |---|---|---|
 | `constant` | none | eta |
-| `pwl_1d`, `pwl_csv_1d` | load in pu | eta, linear interpolation, end values held |
+| `pwl_1d`, `pwl_csv_1d` | load in pu of `rating_w` (default: axis bus S_base) | eta, linear interpolation, end values held |
 | `power_csv_si` | power (W) | eta, optional linear extrapolation |
 | `current_csv_si` | current (A) | eta, optional linear extrapolation |
 | `table_2d` | power (W) and voltage of `voltage_port` (V) | eta, bilinear, end values held |
 | `quadratic_loss` | power (W) | P_loss = a0_w + a1 abs(P) + a2_per_w P^2 |
+| `quadratic_loss_pu` | power in pu of `rating_w` (default: axis bus S_base) | P_loss = S_r (a0_pu + a1 abs(p) + a2_pu p^2), p = P / S_r |
 | `quadratic_loss_current` | current (A) | P_loss = a0_w + a1_w_per_a abs(I) + a2_w_per_a2 I^2 |
 | `directional` | as its parts | `forward` spec for input to output flow, `reverse` otherwise |
 
 CSV efficiencies above 1 are read as percent. `table_2d` reads a long-format CSV (one row per
 grid point) and requires a complete grid.
+
+## Curve rating (WP7)
+
+A per-unit curve refers to the S_base of the axis bus unless it carries `rating_w`, its own
+per-unit base in W: x = abs(P_A) / `rating_w`. A curve published on a rated power (for example the
+Ghimire et al. (2022) tables, sampled from 0.05 to 1.0 pu, and the Chen et al. (2023) DAB curves
+on the 200 kW prototype) is applied to a converter of another size with `rating_w` equal to that
+converter's rating, independent of the bus base. The end hold of the `pwl` curves acts on the
+rescaled axis, so a Ghimire curve keeps its 5 % value below 5 % of `rating_w` (the lower validity
+limit of the source). `quadratic_loss_pu` is the per-unit form of `quadratic_loss` (equal to it
+with a0_w = a0_pu S_r and a2_per_w = a2_pu / S_r), for fits such as
+`data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv`; its a0 is a standby loss, an
+addition of this repository to sources that assume zero no-load loss. The 5 % lower validity
+limit of the Ghimire data therefore has two forms: a hold for the `pwl` curves (eta held at its
+5 % value) and, for the quadratic fits (`quadratic_loss`, `quadratic_loss_pu`, the genset
+`generator_loss`), no hold: below 5 % of the rating the fit is an extrapolation (documented, not
+clamped), because a hold would contradict the standby loss a0. The standby loss a0 is drawn only
+in lifecycle state RUN in an active mode; it is zero in mode `standby` or `off` and outside RUN
+(`OFF`, `READY`, `FAULT`). No converter with a loss model has the `passive` mode (only
+`AcTransformer`, whose core loss is its own model). In a drive chain the
+rating is the stage `rating_w` (or the load's `drive_rating_w`); a curve-level `rating_w` is
+rejected there. Without `rating_w` the results are unchanged from before WP7.
 
 ## D4.2 loss fits mapped to the axis
 
@@ -94,6 +117,9 @@ used.
 discharge and charge cases; directional AFE Q1/Q3; AFE loss referred to the AC side; bilinear
 2-D table; fit recovery, current axis, non-negativity and error report; lag and overload
 sequences; contract properties (loss >= 0, finite, round trip) over the new configurations.
+`tests/unit/test_efficiency_rating.py`: `rating_w` axis, unchanged default, 5 % hold under
+rescaling, `quadratic_loss_pu` equal to the hand-converted SI form (standby loss included), the
+axis bus default in a converter, rating override, rejection in drive chains.
 
 ## References
 

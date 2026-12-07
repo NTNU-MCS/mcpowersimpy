@@ -182,3 +182,18 @@ def test_reverse_dab_table_model_in_a_unit() -> None:
     # Reverse 100 kW at the LV port: eta(0.1 pu on the 1 MVA bus) = first reverse point 0.9034.
     f = dab.transfer(ctx(), "lv", PortFlow(1.0e5))
     assert -f["mv"].p_w / 1.0e5 == pytest.approx(0.9034, abs=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("name", "label"), [("forward", "forward_mv_to_lv"), ("reverse", "reverse_lv_to_mv")]
+)
+def test_chen2023_direction_files_match_the_source(name: str, label: str) -> None:
+    """tools/gen_chen2023.py: per-direction files hold the source values, |p_pu| ascending."""
+    src = sorted(
+        (abs(float(r["p_pu"])), float(r["eta"]))
+        for r in read_csv(G / "converters" / "dab_chen2023_4kv1kv.csv")
+        if r["direction"] == label
+    )
+    rows = read_csv(G / "converters" / f"dab_chen2023_{name}_pu.csv")
+    assert [(float(r["load_pu"]), float(r["eta"])) for r in rows] == src
+    assert b"\r\n" not in (G / "converters" / f"dab_chen2023_{name}_pu.csv").read_bytes()

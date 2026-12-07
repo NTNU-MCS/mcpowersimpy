@@ -375,6 +375,29 @@ def _checks(rec: dict[str, Any]) -> list[list[Any]]:
     return rows
 
 
+def _genset_models(rec: dict[str, Any]) -> list[str]:
+    """Loss model, fuel power basis and ratings per genset (run record ``ratings``), so a
+    lossless generator (loss model ``none``, P_int = D) is visible in the report."""
+    rows = []
+    for u in _units(rec, types=GENSET_TYPES):
+        r = u.get("ratings", {})
+        if "loss_model" not in r:  # run records before WP7
+            continue
+        rows.append(
+            [
+                u["name"],
+                r["loss_model"],
+                r.get("fuel_power_basis"),
+                r.get("s_rating_va"),
+                r.get("engine_rated_power_w", "n/a"),
+            ]
+        )
+    if not rows:
+        return []
+    head = ["Unit", "loss_model", "fuel_power_basis", "s_rating_va", "engine_rated_power_w"]
+    return ["Genset models (run record):", ""] + _table(head, rows) + [""]
+
+
 def write_kpi_report(
     rec: dict[str, Any],
     flow: pd.DataFrame,
@@ -513,6 +536,7 @@ def write_kpi_report(
         L += ["## Gensets", ""]
         keys = ["energy_kwh", "fuel_kg", "starts", "stops", "running_h", "mean_load_pu"]
         L += _table(["Unit", *keys], [[n, *[v.get(k) for k in keys]] for n, v in gs.items()]) + [""]
+        L += _genset_models(rec)
     sup, grid, comp = book.get("supply", {}), book.get("grid", {}), book.get("compliance", {})
     L += ["## Supply, grid and compliance", ""]
     rows = [

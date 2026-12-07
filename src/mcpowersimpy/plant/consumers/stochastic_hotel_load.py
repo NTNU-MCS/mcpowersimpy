@@ -92,6 +92,7 @@ class StochasticHotelLoad(DriveConsumer):
     ports = (PortSpec("terminal", None),)
     modes = frozenset({Mode.P, Mode.OFF})
     default_mode = Mode.P
+    accepts_reference = False  # demand from the profile; references are rejected
     kpi_channels = ("P_demand_W",)
     extra_channels = ("P_demand_W", "P_base_W", "P_noise_W", "P_block_W", "P_unserved_W")
 

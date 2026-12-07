@@ -24,6 +24,15 @@ v0.1 (``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base o
     P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)          (v = bus voltage in pu)
     P_fixed  = p_fixed_loss_w if D > 0 else 0
     P_int    = D + P_stator + P_fixed      (internal power; P_loss = P_stator + P_fixed)
+
+Alternative generator loss model ``generator_loss`` (``quadratic_loss_pu``; exclusive with a
+non-zero ``rs_pu`` or ``p_fixed_loss_w``), output referred on the generator rating S_g
+(``rating_w``, default S_r), drawn while the genset runs in an active mode (a0 at D = 0):
+
+    P_gen = S_g (a0 + a1 |D| / S_g + a2 (D / S_g)^2) = a0 S_g + a1 |D| + a2 D^2 / S_g
+    P_int = D + P_gen                      (P_loss = P_gen; reactive power not included)
+
+for example the Ghimire et al. (2022) generator fit (``docs/modules/ac_generator_set.md``).
     m_dot_fuel = SFOC(x / P_base, x / 1000) * x / 3.6e9 [kg/s],  x = D or P_int (fuel_power_basis)
     m_dot_CO2 = co2_kg_per_kg_fuel * m_dot_fuel
 
@@ -64,8 +73,10 @@ from mcpowersimpy.core.contract import (
     PortSpec,
     StepContext,
 )
+from mcpowersimpy.core.efficiency import quadratic_loss_pu_w
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_window
+from mcpowersimpy.plant.efficiency_config import QuadraticLossPuEff
 from mcpowersimpy.plant.producers.sfoc import SfocSpec, build_sfoc
 
 SQ3 = math.sqrt(3.0)
@@ -85,6 +96,8 @@ class ACGeneratorSetParams(BaseModel):
     i_ac_max_a: float = Field(1.0e12, gt=0.0)
     rs_pu: float = Field(0.0, ge=0.0)
     p_fixed_loss_w: float = Field(0.0, ge=0.0)
+    # Generator loss fit in pu of its rating (default rating: s_rating, else the bus S_base).
+    generator_loss: QuadraticLossPuEff | None = None
     sfoc: SfocSpec | None = None
     fuel_power_basis: Literal["p_out", "p_internal", "electrical", "mechanical"] = "p_out"
     engine_rated_power_w: float | None = Field(None, gt=0.0)
@@ -119,6 +132,14 @@ class ACGeneratorSetParams(BaseModel):
             from mcpowersimpy.kpi.fuels import get_fuel
 
             get_fuel(self.fuel)
+        return self
+
+    @model_validator(mode="after")
+    def _one_loss_model(self) -> ACGeneratorSetParams:
+        if self.generator_loss is not None and (self.rs_pu > 0.0 or self.p_fixed_loss_w > 0.0):
+            raise ValueError(
+                "generator_loss replaces rs_pu and p_fixed_loss_w: give one loss model, not both"
+            )
         return self
 
     @model_validator(mode="after")
@@ -174,6 +195,8 @@ class ACGeneratorSet(PlantUnit):
         if self._nox is not None:  # per instance: NOx channels only with a NOx curve
             self.extra_channels = (*type(self).extra_channels, "nox_flow_kg_s", "nox_kg")
             self.kpi_channels = (*type(self).kpi_channels, "nox_flow_kg_s", "nox_kg")
+        if c.generator_loss is not None:  # per instance: only with the generator loss model
+            self.extra_channels = (*self.extra_channels, "P_gen_loss_W")
         self.fuel_info = self._fuel_info()
         self.co2_factor = float(self.fuel_info["co2_kg_per_kg_fuel"])
         self.nox_kg = 0.0
@@ -237,8 +260,8 @@ class ACGeneratorSet(PlantUnit):
         ctx = StepContext(0.0, 1.0, self._buses)
         s_r = self.s_rating(ctx)
         d = float(p_out_w)
-        stator, fixed = self.losses_w(ctx, d, q_out_var)
-        p_int = d + stator + fixed
+        stator, fixed, gen = self.losses_w(ctx, d, q_out_var, on=True)
+        p_int = d + stator + fixed + gen
         x = p_int if c.fuel_power_basis in ("p_internal", "mechanical") else d
         base = (
             c.engine_rated_power_w
@@ -259,8 +282,27 @@ class ACGeneratorSet(PlantUnit):
             out["p_rated_w"] = p_n
         if c.engine_rated_power_w is not None:
             out["engine_rated_power_w"] = c.engine_rated_power_w
+        out["loss_model"] = self.loss_model
+        out["fuel_power_basis"] = c.fuel_power_basis
+        if c.generator_loss is not None:
+            g = c.generator_loss
+            out["generator_loss"] = {  # type: ignore[assignment]
+                "a0_pu": g.a0_pu,
+                "a1": g.a1,
+                "a2_pu": g.a2_pu,
+                "rating_w": g.rating_w if g.rating_w is not None else out["s_rating_va"],
+            }
         out["fuel"] = dict(self.fuel_info)  # type: ignore[assignment]
         return out
+
+    @property
+    def loss_model(self) -> str:
+        """Effective loss model (run record): ``generator_loss``, ``stator_fixed`` (non-zero
+        ``rs_pu`` or ``p_fixed_loss_w``) or ``none`` (lossless generator, P_int = D)."""
+        c = self.cfg
+        if c.generator_loss is not None:
+            return "generator_loss"
+        return "stator_fixed" if c.rs_pu > 0.0 or c.p_fixed_loss_w > 0.0 else "none"
 
     def rated_power_w(self) -> float | None:
         """Rated active power P_n for load sharing and the genset PMS: ``p_rated_for_droop_w``,
@@ -311,14 +353,26 @@ class ACGeneratorSet(PlantUnit):
         p_current = math.sqrt(max(0.0, s_i * s_i - q_var * q_var))
         return min(p_static, p_srating, p_current)
 
-    def losses_w(self, ctx: StepContext, d_w: float, q_out: float) -> tuple[float, float]:
+    def losses_w(
+        self, ctx: StepContext, d_w: float, q_out: float, on: bool | None = None
+    ) -> tuple[float, float, float]:
+        """(P_stator, P_fixed, P_gen) in W. ``on``: the genset runs in an active mode (default:
+        its present state); only ``generator_loss`` uses it (a0 at D = 0)."""
+        g = self.cfg.generator_loss
+        if g is not None:
+            if on is None:
+                on = self.is_running and self.mode not in (Mode.OFF, Mode.STANDBY)
+            if not on:
+                return 0.0, 0.0, 0.0
+            s_g = g.rating_w if g.rating_w is not None else self.s_rating(ctx)
+            return 0.0, 0.0, quadratic_loss_pu_w(g.a0_pu, g.a1, g.a2_pu, s_g, d_w)
         s_r = self.s_rating(ctx)
         v = max(self.bus_of(ctx, "ac").v_pu, 1.0e-9)
         stator = max(
             0.0, self.cfg.rs_pu * (d_w * d_w + q_out * q_out) / (s_r * s_r) / (v * v) * s_r
         )
         fixed = self.cfg.p_fixed_loss_w if d_w > 0.0 else 0.0
-        return stator, fixed
+        return stator, fixed, 0.0
 
     # -- contract ------------------------------------------------------------------------------
 
@@ -352,12 +406,12 @@ class ACGeneratorSet(PlantUnit):
     def internal_power_w(
         self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
     ) -> float:
-        """Air-gap power D + P_stator + P_fixed (needs ctx: bus voltage and rating base)."""
+        """Air-gap power D + P_stator + P_fixed + P_gen (needs ctx: bus voltage and rating)."""
         if ctx is None:
             raise ValueError(f"unit '{self.name}': internal power needs the step context")
         d, q_out = -flows["ac"].p_w, -flows["ac"].q_var
-        stator, fixed = self.losses_w(ctx, d, q_out)
-        return d + stator + fixed
+        stator, fixed, gen = self.losses_w(ctx, d, q_out)
+        return d + stator + fixed + gen
 
     def commit(
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
@@ -366,8 +420,8 @@ class ACGeneratorSet(PlantUnit):
         s, s_r = self.s_base(ctx), self.s_rating(ctx)
         bus = self.bus_of(ctx, "ac")
         d, q_out = -flows["ac"].p_w, -flows["ac"].q_var
-        stator, fixed = self.losses_w(ctx, d, q_out)
-        p_int = d + stator + fixed
+        stator, fixed, gen = self.losses_w(ctx, d, q_out)
+        p_int = d + stator + fixed + gen
         mech = c.fuel_power_basis in ("p_internal", "mechanical")
         x = p_int if mech else d
         base = (
@@ -410,6 +464,8 @@ class ACGeneratorSet(PlantUnit):
             ),
             "flag_srating_limit": float(s_va >= s_r - max(1.0, c.s_limit_hit_tol_va)),
         }
+        if c.generator_loss is not None:
+            extra["P_gen_loss_W"] = gen
         if self._nox is not None:
             nox_flow = self._nox.sfoc_g_per_kwh(x / max(base, 1.0e-9), x / 1000.0)
             nox_flow *= (x / 1000.0) / 3.6e6

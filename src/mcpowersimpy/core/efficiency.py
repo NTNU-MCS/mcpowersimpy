@@ -8,6 +8,11 @@ Two families share one interface (``EfficiencyModel``):
 - loss models (``is_loss_model``): the loss is given directly as a function of the axis-port
   quantity x (D4.2 Sec. 4.2 to 4.3), P_loss = a0 + a1 |x| + a2 x^2, and the two-port uses
   P_B = -P_A + P_loss(x) in both directions. The standby loss a0 is drawn at zero transfer.
+  ``quadratic_loss_pu`` gives the coefficients in per unit of a rating S_r:
+  P_loss = S_r (a0 + a1 |p| + a2 p^2), p = P / S_r.
+
+Per-unit curves (``pwl_1d``, ``pwl_csv_1d``, ``quadratic_loss_pu``) refer to the axis bus S_base
+unless they carry their own ``rating_w``; ``op['axis_s_base_va']`` carries the bus base.
 
 ``loss_w(p_axis_w, load_pu, **op)`` gives the loss of every model for a signed axis-port power
 (positive when power enters the unit at A). ``op`` carries the operating point: axis power
@@ -73,14 +78,22 @@ class ConstantEfficiency(EfficiencyModel):
 
 @dataclass(frozen=True)
 class PiecewiseLinearEfficiency(EfficiencyModel):
-    """
-    Piecewise linear eta(load_pu) interpolation.
-    points: tuple of (load_pu, eta)
+    """Piecewise linear eta(x), x the load in pu; end values held outside the points (so a curve
+    that starts at 0.05 pu holds its 5 % value below 0.05 pu).
+
+    ``points``: tuple of (load_pu, eta). ``rating_w`` (optional) is the curve's own per-unit
+    base: x = |P| / rating_w with P = ``op['output_power_w']``. Without it x is the load in pu
+    passed by the unit (axis bus S_base for a converter).
     """
 
     points: Tuple[Tuple[float, float], ...]
+    rating_w: float | None = None
 
     def eta(self, p_out_pu: float, **op: Any) -> float:
+        if self.rating_w is not None:
+            if "output_power_w" not in op:
+                raise ValueError("pwl efficiency with rating_w requires output_power_w")
+            p_out_pu = abs(float(op["output_power_w"])) / self.rating_w
         x = float(max(0.0, p_out_pu))
         xp = np.array([p[0] for p in self.points], dtype=float)
         yp = np.array([p[1] for p in self.points], dtype=float)
@@ -88,7 +101,10 @@ class PiecewiseLinearEfficiency(EfficiencyModel):
         return _clip_eta(y)
 
     def meta(self) -> Dict[str, Any]:
-        return {"type": "pwl_1d", "points": list(self.points)}
+        out: Dict[str, Any] = {"type": "pwl_1d", "points": list(self.points)}
+        if self.rating_w is not None:
+            out["rating_w"] = self.rating_w
+        return out
 
 
 @dataclass(frozen=True)
@@ -232,6 +248,58 @@ class QuadraticLossEfficiency(EfficiencyModel):
             "a0_w": self.a0_w,
             "a1": self.a1,
             "a2_per_w": self.a2_per_w,
+        }
+
+
+def quadratic_loss_pu_w(
+    a0_pu: float, a1: float, a2_pu: float, rating_w: float, p_w: float
+) -> float:
+    """P_loss = S_r (a0 + a1 |p| + a2 p^2), p = P / S_r: a per-unit quadratic loss fit on the
+    rating S_r, in W (= a0 S_r + a1 |P| + a2 P^2 / S_r)."""
+    x = abs(float(p_w)) / rating_w
+    return max(0.0, rating_w * (a0_pu + a1 * x + a2_pu * x * x))
+
+
+@dataclass(frozen=True)
+class QuadraticLossPuEfficiency(EfficiencyModel):
+    """Loss model P_loss = S_r (a0 + a1 |p| + a2 p^2), p = P / S_r, at the axis-port power P, with
+    the coefficients in per unit of the rating S_r (``rating_w``; None: the axis bus S_base,
+    ``op['axis_s_base_va']``). Same use as ``QuadraticLossEfficiency`` (equal to it with
+    a0_w = a0 S_r, a2_per_w = a2 / S_r), for fits made on a rated power such as
+    ``data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv``."""
+
+    a0_pu: float = 0.0
+    a1: float = 0.0
+    a2_pu: float = 0.0
+    rating_w: float | None = None
+    is_loss_model = True
+
+    def _rating(self, op: Dict[str, Any]) -> float:
+        if self.rating_w is not None:
+            return self.rating_w
+        s = op.get("axis_s_base_va")
+        if s is None or not s > 0.0:
+            raise ValueError("quadratic_loss_pu without rating_w requires axis_s_base_va")
+        return float(s)
+
+    def loss_w(self, p_axis_w: float, load_pu: float, **op: Any) -> float:
+        return quadratic_loss_pu_w(self.a0_pu, self.a1, self.a2_pu, self._rating(op), p_axis_w)
+
+    def eta(self, p_out_pu: float, **op: Any) -> float:
+        if "output_power_w" not in op:
+            raise ValueError("QuadraticLossPuEfficiency requires output_power_w")
+        p = abs(float(op["output_power_w"]))
+        if p <= 1e-12:
+            return 1.0
+        return _clip_eta(p / max(p + self.loss_w(p, p_out_pu, **op), 1e-12))
+
+    def meta(self) -> Dict[str, Any]:
+        return {
+            "type": "quadratic_loss_pu",
+            "a0_pu": self.a0_pu,
+            "a1": self.a1,
+            "a2_pu": self.a2_pu,
+            "rating_w": self.rating_w,
         }
 
 
@@ -416,6 +484,16 @@ def fit_quadratic_loss(
     return LossFit(a0, a1, a2, quantity, reference, errs)
 
 
+def _opt_rating(cfg: Dict[str, Any]) -> float | None:
+    r = cfg.get("rating_w")
+    if r is None:
+        return None
+    r = float(r)
+    if not (r > 0.0 and math.isfinite(r)):
+        raise ValueError(f"efficiency rating_w must be positive and finite, got {r}")
+    return r
+
+
 def build_efficiency_model(
     cfg: Dict[str, Any], base_dir: Path | None = None, provenance_list=None
 ) -> EfficiencyModel:
@@ -438,7 +516,7 @@ def build_efficiency_model(
         if not pts or len(pts) < 2:
             raise ValueError("pwl_1d efficiency requires >= 2 points")
         points = tuple(sorted(((float(a), float(b)) for a, b in pts), key=lambda p: p[0]))
-        return PiecewiseLinearEfficiency(points=points)
+        return PiecewiseLinearEfficiency(points=points, rating_w=_opt_rating(cfg))
 
     if t in ("pwl_csv_1d", "csv_1d"):
         if base_dir is None or provenance_list is None:
@@ -446,12 +524,22 @@ def build_efficiency_model(
         file_path = cfg.get("file")
         if not file_path:
             raise ValueError("pwl_csv_1d requires 'file'")
-        return load_pwl_csv(
+        model = load_pwl_csv(
             file_path=str(file_path),
             base_dir=base_dir,
             provenance_list=provenance_list,
             x_col=str(cfg.get("x_col", "load_pu")),
             y_col=str(cfg.get("eta_col", "eta")),
+        )
+        rating = _opt_rating(cfg)
+        return model if rating is None else PiecewiseLinearEfficiency(model.points, rating)
+
+    if t == "quadratic_loss_pu":
+        return QuadraticLossPuEfficiency(
+            a0_pu=float(cfg.get("a0_pu", 0.0)),
+            a1=float(cfg.get("a1", 0.0)),
+            a2_pu=float(cfg.get("a2_pu", 0.0)),
+            rating_w=_opt_rating(cfg),
         )
 
     if t in ("current_csv_si", "csv_current_si", "eff_vs_current_si"):

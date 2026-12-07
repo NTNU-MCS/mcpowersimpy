@@ -63,6 +63,24 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Genset generator loss model (WP7; `docs/modules/ac_generator_set.md`): `generator_loss`
+  (`quadratic_loss_pu` on the generator rating, default `s_rating_va`), P_gen = a0 S_g + a1 |D| +
+  a2 D^2 / S_g drawn in RUN in an active mode, exclusive with `rs_pu` and `p_fixed_loss_w`;
+  channel `P_gen_loss_W` only with the model. The run record holds per genset `loss_model`
+  (`generator_loss`, `stator_fixed`, `none`), `fuel_power_basis` and the ratings, and the report
+  lists them ("Genset models"), so a lossless generator is visible.
+- Efficiency curve rating (WP7; `docs/modules/loss_models.md`): optional `rating_w` on `pwl_1d`
+  and `pwl_csv_1d` (per-unit base independent of the axis bus; end hold kept on the rescaled
+  axis, so a Ghimire curve holds its 5 % value below 5 % of the rating) and the loss model
+  `quadratic_loss_pu` (a0, a2 in pu of `rating_w`, default the axis bus S_base). Without
+  `rating_w` results are unchanged.
+- `BatteryPack.ecm` (WP7; `docs/modules/battery_pack.md`, `plant/storage/ecm.py`): `constant`
+  (default, the constant r0, r_p, tau_p) or `linear_cell`, a cell law X = b0 + b1 SOH + b2 T +
+  b3 SOC for R0, R1, C1 (Tran et al. 2021 form; CSV or inline coefficients, clamp ranges) scaled
+  from cell to pack with `n_series`, `n_parallel`, evaluated once per step at the start-of-step
+  state; channels `r0_ohm`, `rp_ohm`, `tau_p_s`, `ecm_clamped` only with a law.
+- Chen et al. (2023) DAB curves per direction (WP7): `tools/gen_chen2023.py` writes
+  `data/generic/converters/dab_chen2023_{forward,reverse}_pu.csv` for `directional` efficiencies.
 - Offline load traces (WP6; D4.2 Sec. 4.7, 6.5; `docs/modules/load_traces.md`):
   `TimeSeriesLoad` imports CSV or Parquet traces of electrical power, shaft power
   (`quantity: shaft_power`) or shaft torque and speed (`torque_speed`, rad/s or r/min;
@@ -412,6 +430,14 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- `ConstantPowerLoad` follows `reference` actions of the timeline, PMS rules and sequences (WP7;
+  it ignored them before and kept `p_w`); the initial reference is `p_w` or the unit
+  `reference`; the EEMS forecast keeps `p_w`. The scenario check rejects a negative load
+  reference and any reference to `TimeSeriesLoad` and `StochasticHotelLoad` (demand from the
+  profile), which were silently ignored; no generic or test scenario sends one.
+- A `reference` event (timeline, PMS rule or sequence action, or a unit `reference`) on a
+  `TimeSeriesLoad` or `StochasticHotelLoad` is now rejected by the scenario check ("ignores power
+  references"); before WP7 it was accepted and had no effect.
 - Scenario layout (WP7): `scenarios/templates/` (starting points), `scenarios/examples/`
   (curated cases: `sst_vessel/` C1 to C3, `conventional_ac/`, `gunnerus/`) and
   `tests/fixtures/scenarios/{units,subsystems,systems}/` (development scenarios used by the

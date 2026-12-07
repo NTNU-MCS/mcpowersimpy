@@ -59,6 +59,34 @@ as recommended in the HES note), T from the thermal state or `temperature_c`. Ch
 age the cell in this law. **The constants are for LiFePO4 (graphite/LFP) cells and must be
 refitted for other chemistries, for example NMC.**
 
+## ECM parameters (`ecm`, WP7)
+
+`ecm: {type: constant}` (default, also when `ecm` is absent) uses the constant `r0_ohm`, `rp_ohm`
+and `tau_p_s`: the constant-resistance first-order equivalent circuit of D4.2 Sec. 4.5, as used by
+Reddy, Skjetne, Os and Papageorgiou (2024). `ecm: {type: linear_cell}` replaces them (giving both
+is rejected) by a cell law linear in each input (form of Tran et al. 2021, Eq. (3)),
+
+    X_cell = b0 + b1 SOH + b2 T + b3 SOC,   X in {R0, R1, C1}   (SOH, SOC in %, T in degC)
+
+with the inputs clamped to `clamp` (`soh_pct`, `t_c`, `soc_pct`; the range of the fitted data),
+scaled from cell to pack with `n_series` cells in series and `n_parallel` strings in parallel:
+
+    r0 = R0_cell n_s / n_p,   r_p = R1_cell n_s / n_p,   C1 = C1_cell n_p / n_s,
+    tau_p = r_p C1 = R1_cell C1_cell
+
+The coefficients come from a CSV (`file`; columns `parameter`, `unit`, `b0`, `b1_per_soh_pct`,
+`b2_per_degc`, `b3_per_soc_pct`; units `ohm`, `milli_ohm`, `micro_ohm`, `farad`) or inline
+(`coefficients`, ohm and F). The law is evaluated once per step at the start-of-step SoH, SoC
+and temperature (thermal state; else `soh_model.temperature_c`; else 25 degC), and every equation
+above uses these values; a non-positive value inside the clamp ranges is an error. Channels (only
+with a law): `r0_ohm`, `rp_ohm`, `tau_p_s`, `ecm_clamped` (1 when an input was clamped). The run
+record holds `ratings.ecm` (type, n_s, n_p, initial values). Example dataset:
+`data/generic/battery/tran2021_lfp_ecm_coefficients.csv` (20 Ah LFP cells; clamp SOH 65 to 100 %,
+T 5 to 45 degC, SOC 10 to 90 %; SOH above 92 % is an extrapolation). Cross-check: the
+steady-state pack efficiency through the hook agrees with the Ghimire et al. (2022) battery
+models within 1.6 % abs at SOH 100 % and 1.8 % at SOH 92 % (0.5 to 2 C, SoC 30 to 80 %;
+`data/generic/SOURCES.md`).
+
 ## Limits
 
 Window of p_b: [p_min_pu, p_max_pu] S_base; no discharge at soc_min and no charge at soc_max;
@@ -86,7 +114,8 @@ Flags: `flag_current_limit`, `flag_ramp_limit`, `flag_soc_limit` (SoC gate or en
 voltage for E_nom = Q_nom V_nom; default OCV(SoC = 0.5); WP5), `eta_c`, `soc_min`, `soc_max`,
 `i_discharge_max_a`, `i_charge_max_a`, `di_max_a_per_s`, `c_discharge_max`, `c_charge_max`,
 `c_rate_envelope` (`delta_discharge`, `delta_charge`), `r0_ohm`, `rp_ohm`, `tau_p_s`, `p_max_pu`,
-`p_min_pu`, `ocv`, `v_min_v`, `v_max_v`, `v_term_min_v`, `v_term_max_v`, `thermal`
+`p_min_pu`, `ocv`, `v_min_v`, `v_max_v`, `v_term_min_v`, `v_term_max_v`, `ecm` (`type`
+`constant` or `linear_cell` with `file` or `coefficients`, `n_series`, `n_parallel`, `clamp`), `thermal`
 (`c_th_j_per_k`, `r_th_k_per_w`, `t_amb_c`, `t_init_c`, `derating`), `soh_model` (`a_points` or `a_points_file`,
 `ea_j_per_mol`, `b_j_per_mol`, `z`, `cell_capacity_ah`, `temperature_c`), `i_limit_hit_tol_a`.
 Without the optional blocks the model is the WP1 model, except that C-rate limits use the
@@ -132,15 +161,22 @@ differ only for soh_init < 1.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
 
 ## References
 
 - D4.2 Sec. 4.5 (battery energy storage system).
 - HES background note (`HESmdl`, Sec. "BESS C-rate and SoC constraints" and "BESS degradation"):
   PWL C-rate envelope, cell-level use of the life model.
-- Reference cell data for the ECM (not model inputs): Tran et al. (2021), LFP cell R0, R1, C1
-  vs SOH, T and SOC (`plant/storage/ecm_reference.py`); Ghimire et al. (2022) battery efficiency
-  vs SoC and C-rate (`data/generic/SOURCES.md`, with the cross-check table).
+- N. P. Reddy, R. Skjetne, O. S. Os, D. Papageorgiou, IEEE J. Emerg. Sel. Topics Ind.
+  Electron. 5 (2024) 149-166, doi:10.1109/JESTIE.2023.3331230 (constant-resistance first-order
+  battery model, the default `ecm: constant`).
+- M.-K. Tran et al., "A comprehensive equivalent circuit model for lithium-ion batteries,
+  incorporating the effects of state of health, state of charge, and temperature on model
+  parameters", Journal of Energy Storage 43 (2021) 103252, doi:10.1016/j.est.2021.103252 (LFP
+  cell R0, R1, C1 vs SOH, T and SOC; example dataset of `ecm: linear_cell`;
+  `plant/storage/ecm_reference.py` evaluates the cell law).
+- Ghimire et al. (2022) battery efficiency vs SoC and C-rate: cross-check only
+  (`data/generic/SOURCES.md`, with the cross-check table).
 - J. Wang et al., "Cycle-life model for graphite-LiFePO4 cells", Journal of Power Sources 196
   (2011) 3942-3948, doi:10.1016/j.jpowsour.2010.11.134.

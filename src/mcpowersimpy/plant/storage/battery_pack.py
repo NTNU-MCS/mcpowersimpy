@@ -36,6 +36,11 @@ Window of p_b for one step: static p_min_pu, p_max_pu; no discharge at soc_min, 
 soc_max; current limits through p(I) = (v_oc - v_p - r0 I) I; current ramp i_prev +- di_max dt.
 Modes ``P``, ``Vdc``, ``off``.
 
+ECM parameters (``ecm``, ``plant/storage/ecm.py``): constant r0, r_p, tau_p (default) or a cell
+law R0, R1, C1 (SOH, T, SOC) scaled to the pack, evaluated once per step at the start-of-step
+SOH, temperature (thermal state, else ``soh_model.temperature_c``, else 25 degC) and SoC; all
+equations above use these values.
+
 Change from v0.1: the terminal voltage uses v_p at the start of the step, so the terminal power
 equals the solved port power (v0.1 used the updated v_p, which left a bus residual).
 """
@@ -65,8 +70,10 @@ from mcpowersimpy.core.contract import (
 from mcpowersimpy.core.registry import register_unit
 from mcpowersimpy.core.resources import register_provenance
 from mcpowersimpy.plant.common import PlantUnit, clamp, ramp_span
+from mcpowersimpy.plant.storage.ecm import EcmSpec, EcmValues, build_ecm
 
 R_GAS = 8.314  # J/(mol K)
+ECM_T_DEFAULT_C = 25.0  # temperature of the ECM law without a thermal or life model
 T_ZERO_C = 273.15
 
 
@@ -168,6 +175,8 @@ class BatteryPackParams(_Strict):
     v_term_max_v: float | None = Field(None, gt=0.0)
     thermal: Thermal | None = None
     soh_model: SohWang2011 | None = None
+    # ECM parameter law (None or constant: r0_ohm, rp_ohm, tau_p_s above).
+    ecm: EcmSpec | None = None
     i_limit_hit_tol_a: float = Field(1.0e-6, ge=0.0)
 
     @model_validator(mode="after")
@@ -182,6 +191,10 @@ class BatteryPackParams(_Strict):
             and self.v_term_min_v >= self.v_term_max_v
         ):
             raise ValueError("v_term_min_v must be below v_term_max_v")
+        if getattr(self.ecm, "type", "constant") != "constant":
+            given = sorted({"r0_ohm", "rp_ohm", "tau_p_s"} & self.model_fields_set)
+            if given:
+                raise ValueError(f"ecm {self.ecm.type} replaces {given}: give one, not both")  # type: ignore[union-attr]
         return self
 
 
@@ -234,6 +247,12 @@ class BatteryPack(PlantUnit):
             extra += ["T_C", "f_derating", "flag_temp_limit"]
         if c.soh_model is not None:
             extra += ["Ah_cell_throughput_Ah"]
+        self._ecm_const = EcmValues(c.r0_ohm, c.rp_ohm, c.tau_p_s)
+        self._ecm = build_ecm(c.ecm, self._ecm_const, self.provenance)
+        self._ecm_key: tuple[float, float, float] | None = None
+        self._ecm_val = self._ecm_const
+        if self._ecm.kind != "constant":  # per instance: only with an ECM law
+            extra += ["r0_ohm", "rp_ohm", "tau_p_s", "ecm_clamped"]
         self.extra_channels = tuple(extra)  # type: ignore[misc]
         self._ocv_x: np.ndarray | None = None
         if c.ocv is not None:
@@ -249,6 +268,24 @@ class BatteryPack(PlantUnit):
             self._ocv_y = np.asarray(ys)[order]
 
     # -- equivalent circuit --------------------------------------------------------------------
+
+    def ecm_temperature_c(self) -> float:
+        """Temperature of the ECM law: thermal state, else the life model's, else 25 degC."""
+        c = self.cfg
+        if c.thermal is not None:
+            return self.temp_c
+        if c.soh_model is not None:
+            return c.soh_model.temperature_c
+        return ECM_T_DEFAULT_C
+
+    def _ecm_now(self) -> EcmValues:
+        """ECM parameters at the present (start-of-step) SOH, T and SoC; constant by default."""
+        if self._ecm.kind == "constant":
+            return self._ecm_const
+        key = (self.soh, self.ecm_temperature_c(), self.soc)
+        if key != self._ecm_key:
+            self._ecm_key, self._ecm_val = key, self._ecm.at(*key)
+        return self._ecm_val
 
     def ratings(self, buses):  # type: ignore[override]
         """Base window and ramp plus the nominal capacity: Q_nom (Ah), the 1 C current
@@ -271,6 +308,14 @@ class BatteryPack(PlantUnit):
                 "i_charge_max_a": c.i_charge_max_a,
             }
         )
+        if c.ecm is not None and c.ecm.type != "constant":
+            e = self._ecm_now()
+            out["ecm"] = {  # type: ignore[assignment]
+                "type": c.ecm.type,
+                "n_series": c.ecm.n_series,
+                "n_parallel": c.ecm.n_parallel,
+                "initial": {"r0_ohm": e.r0_ohm, "rp_ohm": e.rp_ohm, "tau_p_s": e.tau_p_s},
+            }
         return out
 
     def ocv_points(self) -> list[list[float]]:
@@ -290,10 +335,10 @@ class BatteryPack(PlantUnit):
         return self.ocv_v(self.soc) - self.vp
 
     def power_of_current(self, i: float) -> float:
-        return (self.v_th() - self.cfg.r0_ohm * i) * i
+        return (self.v_th() - self._ecm_now().r0_ohm * i) * i
 
     def current_of_power(self, p_b: float) -> float:
-        r0, vth = self.cfg.r0_ohm, self.v_th()
+        r0, vth = self._ecm_now().r0_ohm, self.v_th()
         disc = max(0.0, vth * vth - 4.0 * r0 * p_b)
         return (vth - math.sqrt(disc)) / (2.0 * r0)
 
@@ -320,9 +365,9 @@ class BatteryPack(PlantUnit):
     def voltage_window_limits(self) -> tuple[float, float]:
         """Current magnitudes that keep v_b inside [v_term_min_v, v_term_max_v]."""
         c = self.cfg
-        vth = self.v_th()
-        i_dis = math.inf if c.v_term_min_v is None else max(0.0, (vth - c.v_term_min_v) / c.r0_ohm)
-        i_chg = math.inf if c.v_term_max_v is None else max(0.0, (c.v_term_max_v - vth) / c.r0_ohm)
+        vth, r0 = self.v_th(), self._ecm_now().r0_ohm
+        i_dis = math.inf if c.v_term_min_v is None else max(0.0, (vth - c.v_term_min_v) / r0)
+        i_chg = math.inf if c.v_term_max_v is None else max(0.0, (c.v_term_max_v - vth) / r0)
         return i_dis, i_chg
 
     def current_limits(self) -> tuple[float, float]:
@@ -380,7 +425,7 @@ class BatteryPack(PlantUnit):
         self, flows: Mapping[str, PortFlow], ctx: StepContext | None = None
     ) -> float:
         i = self.current_of_power(-flows["dc"].p_w)
-        p_cap = self.vp * (i - self.vp / self.cfg.rp_ohm)
+        p_cap = self.vp * (i - self.vp / self._ecm_now().rp_ohm)
         return self.ocv_v(self.soc) * i - p_cap
 
     # -- state laws ----------------------------------------------------------------------------
@@ -413,6 +458,8 @@ class BatteryPack(PlantUnit):
         self, ctx: StepContext, flows: Mapping[str, PortFlow], dt_s: float
     ) -> dict[str, float]:
         c = self.cfg
+        e = self._ecm_now()
+        r0, rp, tau = e.r0_ohm, e.rp_ohm, e.tau_p_s
         bus = self.bus_of(ctx, "dc")
         p_b = -flows["dc"].p_w
         i = self.current_of_power(p_b)
@@ -420,7 +467,7 @@ class BatteryPack(PlantUnit):
         i_dis, i_chg = self.current_limits()
         tol = c.i_limit_hit_tol_a
         d = ramp_span(c.di_max_a_per_s, ctx.ramp_dt_s)
-        v_b = ocv - c.r0_ohm * i - vp0
+        v_b = ocv - r0 * i - vp0
         v_dis, v_chg = self.voltage_window_limits()
         rho_dis, rho_chg = self.c_rate_limits()
         soc_gate = (p_b >= 0.0 and self.soc <= c.soc_min + 1e-6) or (
@@ -430,17 +477,17 @@ class BatteryPack(PlantUnit):
             (i > 0.0 and i >= rho_dis * c.q_nom_ah - tol)
             or (i < 0.0 and -i >= rho_chg * c.q_nom_ah - tol)
         )
-        p_loss = c.r0_ohm * i * i + vp0 * vp0 / c.rp_ohm
+        p_loss = r0 * i * i + vp0 * vp0 / rp
         extra = {
             "V_ocv_V": ocv,
             "v_ocv_pu": ocv / bus.base.v_base_v,
             "V_b_V": v_b,
             "v_b_pu": v_b / bus.base.v_base_v,
             "I_b_A": i,
-            "P_r0_W": c.r0_ohm * i * i,
-            "P_rp_W": vp0 * vp0 / c.rp_ohm,
+            "P_r0_W": r0 * i * i,
+            "P_rp_W": vp0 * vp0 / rp,
             "P_ocv_W": ocv * i,
-            "P_cap_W": vp0 * (i - vp0 / c.rp_ohm),
+            "P_cap_W": vp0 * (i - vp0 / rp),
             "c_rate": i / c.q_nom_ah,
             "I_dis_max_A": i_dis,
             "I_chg_max_A": i_chg,
@@ -458,9 +505,13 @@ class BatteryPack(PlantUnit):
         if c.thermal is not None:
             f = self.derating()
             extra.update({"T_C": self.temp_c, "f_derating": f, "flag_temp_limit": float(f < 1.0)})
+        if self._ecm.kind != "constant":
+            extra.update(
+                {"r0_ohm": r0, "rp_ohm": rp, "tau_p_s": tau, "ecm_clamped": float(e.clamped)}
+            )
         ports_before = port_metrics(self, flows, ctx)
         # State update.
-        self.vp += dt_s * (-(vp0 / c.tau_p_s) + (c.rp_ohm / c.tau_p_s) * i)
+        self.vp += dt_s * (-(vp0 / tau) + (rp / tau) * i)
         q = max(self.soh, 1e-6) * c.q_nom_ah * 3600.0
         soc_dot = -i / q if i >= 0.0 else -(c.eta_c * i) / q
         self.soc = clamp(self.soc + dt_s * soc_dot, c.soc_min, c.soc_max)
