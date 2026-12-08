@@ -8,8 +8,9 @@ decided in WP8. Checks:
    <= 1e-3 pu, every unit loss >= 0, no unserved energy, solver converged, unit flow checks; and
    no curtailed energy. Unserved or curtailed energy is accepted only when the scenario declares
    it (``check_unserved``, ``check_curtailed``; the caller then asserts the value).
-2. Sequences: no PMS alarm, timeout (unless declared in ``expected_timeouts``), rejected command
-   or role rejection.
+2. Sequences: no PMS alarm or timeout unless declared (``expected_alarms``,
+   ``expected_timeouts``; for example a scenario with an intended trip), no rejected command or
+   role rejection.
 3. Limits: battery SoC inside [soc_min, soc_max]; DC buses within the DC-link tolerance while
    live (``book.grid.dc.<bus>.time_outside_tol_s`` = 0; a dead bus has no voltage to hold).
 4. Stage efficiency of every converter, at steps with through power P_out > ``P_TOL_W``:
@@ -60,6 +61,7 @@ def verify_run(
     scenario: Any,
     outputs: Any,
     expected_timeouts: int = 0,
+    expected_alarms: int = 0,
     check_unserved: bool = True,
     check_curtailed: bool = True,
 ) -> tuple[list[str], dict[str, Any]]:
@@ -78,11 +80,15 @@ def verify_run(
 
     # 2. sequences
     pms = book.get("pms", {})
-    for key in ("alarms", "rejected_commands", "role_rejections"):
+    for key in ("rejected_commands", "role_rejections"):
         n = pms.get(key) or 0
         n = len(n) if isinstance(n, (list, dict)) else int(n)
         if n:
             problems.append(f"pms {key}: {n}")
+    alarms = pms.get("alarms") or 0
+    alarms = len(alarms) if isinstance(alarms, (list, dict)) else int(alarms)
+    if alarms != expected_alarms:
+        problems.append(f"pms alarms {alarms} (expected {expected_alarms})")
     timeouts = pms.get("timeouts") or 0
     timeouts = len(timeouts) if isinstance(timeouts, (list, dict)) else int(timeouts)
     if timeouts != expected_timeouts:
