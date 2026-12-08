@@ -1,0 +1,286 @@
+{
+  "trace_version": 1,
+  "created_utc": "2026-12-07T20:34:17Z",
+  "generator": {
+    "name": "mcpowersimpy",
+    "version": "0.9.0.dev0",
+    "commit": null
+  },
+  "data_file": "scale_up_multimode.csv",
+  "data_sha256": "2dac57df3ed0c7e8e5cab6d568b1b9001f2fb2346d61f784fee0230966cb9652",
+  "time": {
+    "column": "t_s",
+    "unit": "s"
+  },
+  "columns": {
+    "p_shaft_w": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "p_shaft_w_a1": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "p_shaft_w_a2": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "p_shaft_w_b1": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "p_shaft_w_b2": {
+      "quantity": "shaft_power",
+      "unit": "W",
+      "sample": "zoh"
+    },
+    "u_m_s": {
+      "quantity": "speed",
+      "unit": "m/s",
+      "sample": "zoh"
+    },
+    "segment": {
+      "quantity": "segment_index",
+      "unit": "1",
+      "sample": "zoh"
+    }
+  },
+  "t_span_s": [
+    0.0,
+    10800.0
+  ],
+  "dt_s": 1.0,
+  "rows": 10801,
+  "energy_kwh": {
+    "p_shaft_w": 9124.3537414966,
+    "p_shaft_w_a1": 2281.08843537415,
+    "p_shaft_w_a2": 2281.08843537415,
+    "p_shaft_w_b1": 2281.08843537415,
+    "p_shaft_w_b2": 2281.08843537415
+  },
+  "licence": "GPL-3.0-or-later",
+  "source": {
+    "model": "segmented mission, P = f P_e,max (U / U_s)^3",
+    "references": [
+      "S. Najjaran, R. Skjetne, Ocean Engineering 322 (2025) 120223, eqs. 1 and 2, Sec. 2.1",
+      "S. Najjaran, R. Skjetne, J. M. K. God\u00f8, OMAE2023-104731, eq. 16"
+    ],
+    "spec": {
+      "name": "scale_up_multimode",
+      "description": "Scale-up exemplar, 3 h multi-mode mission (manoeuvring, transit, slow steaming, loiter)",
+      "speed_unit": "kn",
+      "p_e_max_w": 8000000.0,
+      "service_speed": 14.0,
+      "f": 0.83,
+      "initial_speed": 0.0,
+      "dt_s": 1.0,
+      "segment_mean": false,
+      "propulsors": [
+        {
+          "name": "a1",
+          "share": 0.25
+        },
+        {
+          "name": "a2",
+          "share": 0.25
+        },
+        {
+          "name": "b1",
+          "share": 0.25
+        },
+        {
+          "name": "b2",
+          "share": 0.25
+        }
+      ],
+      "segments": [
+        {
+          "speed": null,
+          "ramp_to": 4.0,
+          "duration_s": 300.0,
+          "distance_m": null,
+          "label": "manoeuvring_out_ramp"
+        },
+        {
+          "speed": 4.0,
+          "ramp_to": null,
+          "duration_s": 900.0,
+          "distance_m": null,
+          "label": "manoeuvring_out"
+        },
+        {
+          "speed": null,
+          "ramp_to": 14.0,
+          "duration_s": 600.0,
+          "distance_m": null,
+          "label": "acceleration"
+        },
+        {
+          "speed": 14.0,
+          "ramp_to": null,
+          "duration_s": 3600.0,
+          "distance_m": null,
+          "label": "transit"
+        },
+        {
+          "speed": null,
+          "ramp_to": 10.0,
+          "duration_s": 300.0,
+          "distance_m": null,
+          "label": "decelerate_slow"
+        },
+        {
+          "speed": 10.0,
+          "ramp_to": null,
+          "duration_s": 2400.0,
+          "distance_m": null,
+          "label": "slow_steaming"
+        },
+        {
+          "speed": null,
+          "ramp_to": 2.0,
+          "duration_s": 300.0,
+          "distance_m": null,
+          "label": "decelerate_loiter"
+        },
+        {
+          "speed": 2.0,
+          "ramp_to": null,
+          "duration_s": 1500.0,
+          "distance_m": null,
+          "label": "loiter"
+        },
+        {
+          "speed": null,
+          "ramp_to": 4.0,
+          "duration_s": 600.0,
+          "distance_m": null,
+          "label": "manoeuvring_in"
+        },
+        {
+          "speed": null,
+          "ramp_to": 0.0,
+          "duration_s": 300.0,
+          "distance_m": null,
+          "label": "berthing"
+        }
+      ]
+    },
+    "segments": [
+      {
+        "index": 0,
+        "label": "manoeuvring_out_ramp",
+        "t_start_s": 0.0,
+        "duration_s": 300.0,
+        "u0_m_s": 0.0,
+        "u1_m_s": 2.057777777777778,
+        "distance_m": 308.6666666666667,
+        "energy_j": 11615160.349854227,
+        "p_mean_w": 38717.201166180756
+      },
+      {
+        "index": 1,
+        "label": "manoeuvring_out",
+        "t_start_s": 300.0,
+        "duration_s": 900.0,
+        "u0_m_s": 2.057777777777778,
+        "u1_m_s": 2.057777777777778,
+        "distance_m": 1852.0000000000002,
+        "energy_j": 139381924.1982507,
+        "p_mean_w": 154868.80466472302
+      },
+      {
+        "index": 2,
+        "label": "acceleration",
+        "t_start_s": 1200.0,
+        "duration_s": 600.0,
+        "u0_m_s": 2.057777777777778,
+        "u1_m_s": 7.202222222222223,
+        "distance_m": 2778.0000000000005,
+        "energy_j": 1385107871.7201169,
+        "p_mean_w": 2308513.119533528
+      },
+      {
+        "index": 3,
+        "label": "transit",
+        "t_start_s": 1800.0,
+        "duration_s": 3600.0,
+        "u0_m_s": 7.202222222222223,
+        "u1_m_s": 7.202222222222223,
+        "distance_m": 25928.000000000004,
+        "energy_j": 23904000000.000004,
+        "p_mean_w": 6640000.000000001
+      },
+      {
+        "index": 4,
+        "label": "decelerate_slow",
+        "t_start_s": 5400.0,
+        "duration_s": 300.0,
+        "u0_m_s": 7.202222222222223,
+        "u1_m_s": 5.144444444444445,
+        "distance_m": 1852.0000000000002,
+        "energy_j": 1289282798.8338194,
+        "p_mean_w": 4297609.329446064
+      },
+      {
+        "index": 5,
+        "label": "slow_steaming",
+        "t_start_s": 5700.0,
+        "duration_s": 2400.0,
+        "u0_m_s": 5.144444444444445,
+        "u1_m_s": 5.144444444444445,
+        "distance_m": 12346.666666666668,
+        "energy_j": 5807580174.927114,
+        "p_mean_w": 2419825.0728862975
+      },
+      {
+        "index": 6,
+        "label": "decelerate_loiter",
+        "t_start_s": 8100.0,
+        "duration_s": 300.0,
+        "u0_m_s": 5.144444444444445,
+        "u1_m_s": 1.028888888888889,
+        "distance_m": 926.0000000000001,
+        "energy_j": 226495626.82215747,
+        "p_mean_w": 754985.4227405249
+      },
+      {
+        "index": 7,
+        "label": "loiter",
+        "t_start_s": 8400.0,
+        "duration_s": 1500.0,
+        "u0_m_s": 1.028888888888889,
+        "u1_m_s": 1.028888888888889,
+        "distance_m": 1543.3333333333335,
+        "energy_j": 29037900.874635566,
+        "p_mean_w": 19358.600583090378
+      },
+      {
+        "index": 8,
+        "label": "manoeuvring_in",
+        "t_start_s": 9900.0,
+        "duration_s": 600.0,
+        "u0_m_s": 1.028888888888889,
+        "u1_m_s": 2.057777777777778,
+        "distance_m": 926.0000000000001,
+        "energy_j": 43556851.31195336,
+        "p_mean_w": 72594.75218658893
+      },
+      {
+        "index": 9,
+        "label": "berthing",
+        "t_start_s": 10500.0,
+        "duration_s": 300.0,
+        "u0_m_s": 2.057777777777778,
+        "u1_m_s": 0.0,
+        "distance_m": 308.6666666666667,
+        "energy_j": 11615160.349854227,
+        "p_mean_w": 38717.201166180756
+      }
+    ]
+  }
+}

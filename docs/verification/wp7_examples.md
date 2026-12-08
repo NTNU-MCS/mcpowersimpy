@@ -12,10 +12,11 @@ closure:
 4. stage efficiency eta = P_out / P_in in (0, 1] at every step with through power
    (|P_out| > 1e-6 W); at zero through power the efficiency is not applicable and the standby
    loss (energy drawn at zero transfer) is reported separately;
-5. terminal energy closure: (E_src - E_load - E_conv) / max(E_src, E_load) with E_src the net
-   energy delivered by producers and storage, E_load the served load energy and E_conv the
-   conversion-stage losses, all from the logged port powers (`math.fsum`). Target 1e-9, test
-   tolerance 1e-8.
+5. terminal energy closure: (E_src - E_load - E_conv + E_unserved - E_curtailed) /
+   max(E_src, E_load) with E_src the net energy delivered by producers and storage, E_load the
+   load energy at the terminals, E_conv the conversion-stage losses (all from the logged port
+   powers, `math.fsum`) and the unserved and curtailed energy booked by the balance as island
+   slack (reported separately). Target 1e-9, test tolerance 1e-8.
 
 Results (working tree of WP7 commit c):
 
@@ -32,6 +33,15 @@ Results (working tree of WP7 commit c):
 | `templates/subsystem` | 300 | 25.69 | 9.74e-13 | `battery` 0.4943 to 0.5000 | none | verified |
 | `templates/system` | 900 | 81.82 | -1.02e-09 | n/a | none | verified |
 | `templates/unit` | 60 | 1.90 | 1.91e-12 | n/a | none | verified |
+
+Two-sided scale-up exemplar (`tests/system/test_scale_up.py`; 900 s windows in the fast tier,
+the full missions in the slow tier):
+
+| Scenario | Steps | Fuel (kg) | Closure (relative) | Unserved (kWh) | Result |
+|---|---|---|---|---|---|
+| `examples/scale_up/scale_up` | 10800 | 3159.10 | 7.40e-12 | 0 | verified |
+| `examples/scale_up/scale_up_split` | 10800 | 3160.39 | 6.02e-12 | 0 | verified |
+| `examples/scale_up/scale_up_degraded` | 10800 | 3158.39 | 2.10e-12 | 3.404 (declared: AFE B trip in slow steaming, battery power limit binds during the BESS ride-through) | verified (unserved declared and asserted; manoeuvring variant: zero unserved, hand values) |
 
 Largest closure magnitude: 1.02e-09 (`system`), within the test
 tolerance 1e-8; all other scenarios meet the 1e-9 target. The closure residual is the integrated

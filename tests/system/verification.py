@@ -5,7 +5,9 @@ run is verified. Kept in the tests for now; whether it becomes a package command
 decided in WP8. Checks:
 
 1. Generic run checks (``helpers.run_clean_problems``): all channels finite, max |bus residual|
-   <= 1e-3 pu, every unit loss >= 0, no unserved energy, solver converged, unit flow checks.
+   <= 1e-3 pu, every unit loss >= 0, no unserved energy, solver converged, unit flow checks; and
+   no curtailed energy. Unserved or curtailed energy is accepted only when the scenario declares
+   it (``check_unserved``, ``check_curtailed``; the caller then asserts the value).
 2. Sequences: no PMS alarm, timeout (unless declared in ``expected_timeouts``), rejected command
    or role rejection.
 3. Limits: battery SoC inside [soc_min, soc_max]; DC buses within the DC-link tolerance while
@@ -17,9 +19,16 @@ decided in WP8. Checks:
 5. Terminal energy closure (with the port sign, power from the bus into the unit positive):
 
        E_src  = sum over producers and storage of -integral(sum of port powers)  (net delivered)
-       E_load = sum over consumers of integral(sum of port powers)               (served)
+       E_load = sum over consumers of integral(sum of port powers)               (demand at the
+                terminals, unserved part included)
        E_conv = sum over converters of integral(sum of port powers)              (stage losses)
-       closure = (E_src - E_load - E_conv) / max(E_src, E_load)
+       E_uns, E_curt = integral of the unserved and curtailed power of the balance (island
+                slack, ``system.unserved_power_w``, ``system.curtailed_power_w``)
+       closure = (E_src - E_load - E_conv + E_uns - E_curt) / max(E_src, E_load)
+
+   The slack terms are the balance's own bookings (a load step that the ramp-limited sources
+   cannot follow within one step books curtailed power); they are reported separately. Clipped
+   power changes the port flows and is not a slack.
 
    Target |closure| <= 1e-9, test tolerance ``CLOSURE_TOL`` = 1e-8. Energies are rectangle
    sums of the logged rows (dt times the log decimation) with ``math.fsum``. SoC-basis closure
@@ -32,7 +41,7 @@ import math
 from typing import Any
 
 import numpy as np
-from helpers import run_clean_problems
+from helpers import UNSERVED_TOL_KWH, run_clean_problems
 
 from mcpowersimpy.core.contract import Category
 from mcpowersimpy.core.registry import default_registry
@@ -48,14 +57,23 @@ def _port_columns(ts: Any, unit: Any) -> list[np.ndarray]:
 
 
 def verify_run(
-    scenario: Any, outputs: Any, expected_timeouts: int = 0
+    scenario: Any,
+    outputs: Any,
+    expected_timeouts: int = 0,
+    check_unserved: bool = True,
+    check_curtailed: bool = True,
 ) -> tuple[list[str], dict[str, Any]]:
-    """Problems (empty: verified) and a report of the closure, efficiency and limit checks."""
+    """Problems (empty: verified) and a report of the closure, efficiency and limit checks.
+
+    Unserved and curtailed energy must be zero (tolerance ``UNSERVED_TOL_KWH``) unless the
+    scenario declares a shortfall or surplus: then the caller passes ``check_unserved=False`` or
+    ``check_curtailed=False`` and asserts the value itself. The slack terms always enter the
+    closure; booking them there does not relax these checks."""
     reg = default_registry()
     ts = outputs.timeseries
     summary = outputs.summary
     book = summary["kpis"]["book"]
-    problems = list(run_clean_problems(outputs))
+    problems = list(run_clean_problems(outputs, check_unserved=check_unserved))
     report: dict[str, Any] = {}
 
     # 2. sequences
@@ -117,19 +135,31 @@ def verify_run(
             idle = ~through & (p_in > P_TOL_W)
             standby[u.name] = math.fsum((p_in[idle] * dt).tolist()) / 3.6e6
     src, load, conv = (math.fsum(x) / 3.6e6 for x in (e_src, e_load, e_conv))
+    slack = {}
+    for key, ch in (
+        ("unserved", "system.unserved_power_w"),
+        ("curtailed", "system.curtailed_power_w"),
+    ):
+        x = np.asarray(ts.column(ch)) if ch in ts.names else np.zeros(1)
+        slack[key] = math.fsum((x * dt).tolist()) / 3.6e6
     scale = max(abs(src), abs(load), 1e-12)
-    closure = (src - load - conv) / scale
+    residual = src - load - conv + slack["unserved"] - slack["curtailed"]
+    closure = residual / scale
     report.update(
         {
             "e_src_kwh": src,
             "e_load_kwh": load,
             "e_conv_loss_kwh": conv,
+            "e_unserved_kwh": slack["unserved"],
+            "e_curtailed_kwh": slack["curtailed"],
             "closure_rel": closure,
-            "closure_kwh": src - load - conv,
+            "closure_kwh": residual,
             "stage_eta_range": eta_range,
             "standby_kwh": {k: v for k, v in standby.items() if v > 0.0},
         }
     )
+    if check_curtailed and slack["curtailed"] > UNSERVED_TOL_KWH:
+        problems.append(f"curtailed energy {slack['curtailed']:.3g} kWh")
     if abs(closure) > CLOSURE_TOL:
         problems.append(f"terminal energy closure {closure:.3g} > {CLOSURE_TOL:g}")
     return problems, report

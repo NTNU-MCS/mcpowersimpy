@@ -217,18 +217,69 @@ headroom; no generator rating change was needed (WP7 decision on the AFE proxy, 
 
 The v1 peak and loss values are at the genset terminal; the load energy is unchanged.
 
-## Observation: strategic loading in C3
+## Strategic loading in C3
 
-On the v0.1 models C3 runs one strategic-loading cycle at the start of the mission (0 to 402 s,
-mean load p_L about 0.175 pu, expected saving 7.9 %; charging phase 283 s, discharging phase
-121 s), the cycle described in the DeWaTra 2026 paper (Sec. 4.2). On the v1 models it runs none:
-the strategy keeps a candidate only when the Miyazaki et al. (2016) Eq. (5) saving is at least
-`min_expected_saving_pct` (0 %), and with the v1 SFOC curve (ladder step 1) the best saving at
-p_L 0.175 pu is -0.14 % (v0.1 curve: +8.48 %) at the configured efficiencies (0.93 per
-direction). The SoC window, the candidate bounds and the timing are not the cause. The C3
-battery use on the v1 models comes from peak support and SoC recovery, so its discharge energy
-equals that of C2 (48.714 kWh) and C3 uses 0.34 kg more fuel than C2. Diagnosis and fix options:
-reported separately (WP7, 7 Dec 2026); no change in WP7 until decided.
+**Result.** On the v0.1 models C3 runs one strategic-loading cycle at the start of the mission
+(0 to 402 s, mean load P_L = 0.1746 pu, expected saving 7.9 %; charging 283 s, discharging
+121 s), the cycle described in the DeWaTra 2026 paper (Sec. 4.2). On the v1 models it runs none.
+The strategy keeps a candidate only when the saving of Miyazaki et al. (2016), Eq. (5), is at least
+`min_expected_saving_pct` (0 %):
+
+    F = (FOC(P_C) dD + FOC(P_D) dC eta) / (dD + dC eta),   dC = P_C - P_L,  dD = P_L - P_D,
+    eta = eta_C eta_D = 0.93^2,   saving = 1 - F / FOC(P_L),   FOC(P) = SFOC(P) P
+
+Miyazaki et al. state that the saving is set by the concavity of the FOC curve between P_D and
+P_C, and that the largest savings need generator disconnection (P_D = 0, zero FOC while the ESD
+supplies the load), which a single-genset case such as C3 cannot do. Strategic loading with
+generator disconnection is part of T4.4, not of WP7.
+
+Best candidate at the initial mean load (candidate grid of the C3 settings; strategy fuel-rate
+function, P in pu of the 1 MVA generator):
+
+| Curve | Point | P (pu) | SFOC (g/kWh) | FOC (kg/h) |
+|---|---|---|---|---|
+| v0.1 (`sfoc_curve_perkins_approx`, electrical basis) | P_L | 0.1746 | 257.71 | 44.989 |
+| | P_C | 0.5997 | 190.01 | 113.943 |
+| | P_D | 0.0500 | 330.00 | 16.500 |
+| v1 (Sørensen et al. 2017 per-unit shape) | P_L | 0.1746 | 258.61 | 45.146 |
+| | P_C | 0.3000 | 228.46 | 68.538 |
+| | P_D | 0.0500 | 367.20 | 18.360 |
+
+| Curve | dC | dD | eta | alpha_C | F (kg/h) | FOC(P_L) (kg/h) | Saving |
+|---|---|---|---|---|---|---|---|
+| v0.1 | 0.4251 | 0.1246 | 0.8649 | 0.2531 | 41.160 | 44.989 | +8.51 % |
+| v1 | 0.1254 | 0.1246 | 0.8649 | 0.5345 | 45.181 | 45.146 | -0.077 % |
+
+**Cause.** Both curves fall by the same ratio between 0.1 and 0.3 pu (300 to 212 and 324 to
+228.5 g/kWh, ratios 1.415 and 1.418); the difference lies at the two ends of the cycle. (1) Charge
+point: the v0.1 curve reaches 190 g/kWh at 0.6 pu (minimum 188 g/kWh at 0.7 pu), so charging at
+0.6 pu runs the engine 26 % below its SFOC at P_L (ratio 1.356); the v1 curve is still at
+213.1 g/kWh at 0.6 pu and falls slowly to 198.6 g/kWh at rated load. At the v0.1 pair
+(P_C 0.5997, P_D 0.05) the v1 saving is -2.03 %; the best v1 candidate moves to the lower bound of
+the charge grid (0.30 pu), where the concavity left after the round trip is nil. (2) Discharge
+point: P_D = 0.05 pu (50 kW) lies below the first Sørensen point (30 kW of the 400 kW engine,
+0.075 pu); the curve is extrapolated to 367.2 g/kWh (v0.1: 330), which raises FOC(P_D) by 11 %.
+Together the FOC curve between P_D and P_C is not concave enough to pay for the round trip of
+0.865.
+
+**Lookup basis.** The strategy's fuel-rate function (`_fuel_rate_kg_h`) reads SFOC at the
+electrical output over the generator rating (P_el / 1 MVA) and multiplies by P_el (electrical
+basis). The plant on the v1 models reads it at P_int = P_el + P_gen over the 1.1 MW engine rating
+(mechanical basis) and multiplies by P_int; for example at P_L: strategy 0.1746 pu and
+45.146 kg/h, plant 0.1710 pu and 49.133 kg/h. With the plant mapping the best candidate is the
+same pair with a saving of +0.189 % instead of -0.077 %, so the mismatch shifts the result by
+0.27 points against 8.6 points between the curves: it does not cause the change. With the plant
+mapping the strategy would start one cycle, and the realised fuel would rise by 0.18 kg
+(scratch run), because Eq. (5) with eta = 0.865 does not include the losses of the charge and
+discharge path (transformer, AFE, DAB, BESS converter, battery).
+
+**Conclusion.** On the v1 SFOC curve and chain losses the strategy correctly declines: cycles
+forced with a higher assumed efficiency (0.95 or 0.96 per direction) or with the plant fuel
+mapping cost 0.16 to 0.18 kg more fuel than the committed C3 (906.04 kg). No change to the
+strategy in WP7. The C3 battery use on the v1 models comes from peak support and SoC recovery, so
+its discharge energy equals that of C2 (48.714 kWh) and C3 uses 0.34 kg more fuel than C2. A
+memo of the fuel-rate function (rel 0) and a plant-consistent fuel mapping are planned for WP8 or
+WP9.
 
 ## Run time
 

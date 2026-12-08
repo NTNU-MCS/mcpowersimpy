@@ -24,7 +24,9 @@ SST_VESSEL = frozenset(
         "sst_vessel_c3_bess_strategic_loading",
     }
 )
-PARAMS = scenario_params(EXAMPLES, KNOWN_ISSUES, exclude=SST_VESSEL, recursive=True)
+# The scale-up exemplar is verified in tests/system/test_scale_up.py (windows fast, 3 h slow).
+SCALE_UP = frozenset({"scale_up", "scale_up_split", "scale_up_degraded"})
+PARAMS = scenario_params(EXAMPLES, KNOWN_ISSUES, exclude=SST_VESSEL | SCALE_UP, recursive=True)
 PARAMS += scenario_params(TEMPLATES, KNOWN_ISSUES, recursive=True)
 SLOW_PARAMS = [p for p in sorted((EXAMPLES / "sst_vessel").glob("*.yaml")) if p.stem in SST_VESSEL]
 

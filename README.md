@@ -65,7 +65,8 @@ scenarios/
   templates/   annotated starting points: unit, subsystem, system, mission, mission-generator
                spec
   examples/    curated, documented cases (generic SST vessel C1 to C3, conventional AC, SST
-               GFM/GFL sequences, R/V Gunnerus transit); `*.mission.yaml` files are specs for
+               GFM/GFL sequences, R/V Gunnerus transit, two-sided scale-up exemplar);
+               `*.mission.yaml` files are specs for
                `mcpowersimpy trace` (not scenarios); catalogue in scenarios/README.md
 data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
 tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ holds the

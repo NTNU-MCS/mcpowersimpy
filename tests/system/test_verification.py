@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import copy
 
+import pytest
 import yaml
 from helpers import REPO_ROOT, TEMPLATES
 from verification import verify_run
@@ -44,3 +45,28 @@ def test_closure_terms_by_hand() -> None:
     assert rep["e_load_kwh"] == served or abs(rep["e_load_kwh"] - served) <= 1e-12 * served
     assert abs(rep["e_conv_loss_kwh"] - loss) <= 1e-12 * loss
     assert abs(rep["closure_rel"]) <= 1e-9
+
+
+def test_unserved_and_curtailed_are_checked_unless_declared() -> None:
+    """The slack terms enter the closure but do not relax the zero checks: a 50 kW follower
+    source on LVDC with a 20 kW load and a DC/DC converter that cannot feed back books 30 kW of
+    curtailed power, a problem unless the caller declares it (``check_curtailed=False``)."""
+    doc = copy.deepcopy(UNIT)
+    doc["timeline"] = []
+    doc["units"].append(
+        {
+            "name": "pv",
+            "type": "PowerSource",
+            "ports": {"terminal": "LVDC"},
+            "mode": "P",
+            "reference": {"p_w": -50.0e3},
+            "params": {"p_max_pu": 1.0},
+        }
+    )
+    sc, out = _run(doc)
+    problems, rep = verify_run(sc, out)
+    assert rep["e_curtailed_kwh"] == pytest.approx(30.0e3 * 60.0 / 3.6e6, rel=1e-9)
+    assert any(p.startswith("curtailed energy") for p in problems)
+    assert abs(rep["closure_rel"]) <= 1e-9  # closure holds with the slack booked
+    problems, _ = verify_run(sc, out, check_curtailed=False)
+    assert problems == []

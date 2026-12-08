@@ -49,9 +49,16 @@ the Ghimire inverter as the AFE proxy instead, the peak would be 1.034 pu and 1.
 (sensitivity row in the difference page).
 
 C2 shaves the peaks: genset loading P95 0.816 pu and maximum 0.818 pu against 0.862 and 0.989 pu
-in C1. In C3 the strategic-loading cycle is not selected on this mission with the v1 SFOC curve
-(on the v0.1 models it ran once at the start); its battery use comes from peak support and SoC
-recovery (observation in the difference page).
+in C1.
+
+**Strategic loading (C3).** On the v1 SFOC curve and chain losses the strategy correctly
+declines to cycle: the Miyazaki et al. (2016) Eq. (5) saving, set by the concavity of the FOC
+curve between the discharge and charge points, is -0.08 % at the best candidate (v0.1 curve:
++8.5 %, one cycle at the start of the mission), and cycles forced with higher assumed
+efficiencies cost about 0.18 kg more fuel. Miyazaki et al. find the largest savings with
+generator disconnection, which this single-genset case cannot do; strategic loading with
+disconnection belongs to T4.4. The C3 battery use comes from peak support and SoC recovery.
+Cause and numbers: `docs/verification/wp7_v0_1_to_v1.md`.
 
 ```bash
 mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml --out outputs/c2

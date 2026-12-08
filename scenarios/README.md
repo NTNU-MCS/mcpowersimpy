@@ -30,6 +30,7 @@ this catalogue.
 | `examples/conventional_ac/` | Conventional diesel-electric AC baseline, 30 min |
 | `examples/sst_sequences/` | SST chain started and stopped by the PMS in grid-forming and grid-following mode (D4.2 Tables 2 and 3) |
 | `examples/gunnerus/` | R/V Gunnerus transit from an offline mcsimpy shaft power trace |
+| `examples/scale_up/` | Two-sided 10 to 15 MW class exemplar, 3 h multi-mode mission: base (MVAC and LVDC ties closed), split, degraded (AFE trip, MVDC tie closed by the PMS) |
 
 All examples and templates use the v1 models with public or synthetic data; the data, their
 provenance and the sizing rules are listed in `data/generic/SOURCES.md` (section "v1 generic
