@@ -259,6 +259,9 @@ point: the v0.1 curve reaches 190 g/kWh at 0.6 pu (minimum 188 g/kWh at 0.7 pu),
 the charge grid (0.30 pu), where the concavity left after the round trip is nil. (2) Discharge
 point: P_D = 0.05 pu (50 kW) lies below the first Sørensen point (30 kW of the 400 kW engine,
 0.075 pu); the curve is extrapolated to 367.2 g/kWh (v0.1: 330), which raises FOC(P_D) by 11 %.
+The v1 result therefore rests partly on an extrapolation of the Sørensen curve below its data;
+bounding the strategy's candidates to the valid range of the SFOC curve is planned with the
+WP8/WP9 fuel-rate item (no change in WP7).
 Together the FOC curve between P_D and P_C is not concave enough to pay for the round trip of
 0.865.
 

@@ -55,7 +55,8 @@ in C1.
 declines to cycle: the Miyazaki et al. (2016) Eq. (5) saving, set by the concavity of the FOC
 curve between the discharge and charge points, is -0.08 % at the best candidate (v0.1 curve:
 +8.5 %, one cycle at the start of the mission), and cycles forced with higher assumed
-efficiencies cost about 0.18 kg more fuel. Miyazaki et al. find the largest savings with
+efficiencies cost about 0.18 kg more fuel. The best candidate's discharge point (0.05 pu) lies
+below the Sørensen data, so the SFOC there is extrapolated and the result rests partly on it. Miyazaki et al. find the largest savings with
 generator disconnection, which this single-genset case cannot do; strategic loading with
 disconnection belongs to T4.4. The C3 battery use comes from peak support and SoC recovery.
 Cause and numbers: `docs/verification/wp7_v0_1_to_v1.md`.

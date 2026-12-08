@@ -6,6 +6,21 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP7 (scenario packs) is complete: the scenarios are split into annotated templates, curated
+examples and test fixtures with one discovery rule; the generic examples (SST vessel C1 to C3,
+conventional AC baseline, SST GFM/GFL sequences) run on the v1 models with public data, with one
+deliberate re-capture (`sst_vessel_v1.json`) attributed step by step in
+`docs/verification/wp7_v0_1_to_v1.md` (AFE efficiency: proxy from Ghimire 2022 diode-rectifier
+data); new model hooks (generator loss and its run record, efficiency `rating_w` and
+`quadratic_loss_pu`, the `BatteryPack` ECM law, load references); a two-sided scale-up exemplar
+(base, split, degraded with a BESS ride-through) with every rating sourced or a stated sizing
+rule. Acceptance: every example and template passes `verify_run` (D4.2 Ch. 8 list plus terminal
+energy closure within 1e-8, largest 1.02e-9; `docs/verification/wp7_examples.md`); the fixtures
+and the R/V Gunnerus example keep every KPI at relative tolerance 0. Strategic loading in C3
+selects no cycle on the v1 SFOC curve and chain losses (diagnosis in the difference page; no
+strategy change in WP7). Project case packs stay outside the repository and are verified by the
+same checks when present.
+
 WP6 (load interface, offline coupling per D4.2 Sec. 4.7 and 6.5) is complete: trace import of
 electrical power, shaft power or shaft torque and speed (CSV or Parquet, ISO-8601 times, exact
 step means) through an invertible multi-stage drive chain, one load per propulsor; the trace
