@@ -79,11 +79,18 @@ def test_fuel_co2_and_h2_equal_the_unit_channels() -> None:
     assert kp["book"]["fuel_cells"][name]["h2_kg"] == kp["units"][name]["h2_kg"]
 
 
-def test_energy_closure() -> None:
+@pytest.mark.parametrize(
+    "path",
+    [FC_TRIP, FIXTURES / "subsystems" / "bess_charge.yaml"],
+    ids=["discharge", "charge"],
+)
+def test_energy_closure(path: Path) -> None:
     """prime - served - dE_store = losses of converters and storage + energy into the battery
     RC capacitor (sum of the loss closures over all units; producer and consumer losses lie
-    outside their terminals), to the bus residual."""
-    _, out = run_in_memory(FC_TRIP)
+    outside their terminals), to the bus residual. On charge the battery loss includes the
+    charge-efficiency loss (1 - eta_c) OCV |i| (WP8), and dE_store on the OCV basis is the energy
+    that reaches the SoC."""
+    _, out = run_in_memory(path)
     b, ts = out.summary["kpis"]["book"], out.timeseries
     dt = out.summary["dt"]
     units = {u["name"]: u for u in out.summary["unit_info"]}
@@ -99,8 +106,23 @@ def test_energy_closure() -> None:
     )
     e = b["energy"]
     lhs = e["prime_kwh"] - e["load_served_kwh"] - e["storage_delta_ocv_kwh"]
-    assert e["prime_kwh"] > 0.0 and b["storage"]["battery"]["throughput_kwh"] > 0.0
+    assert e["prime_kwh"] > 0.0
+    assert all(v["throughput_kwh"] > 0.0 for v in b["storage"].values())
     assert lhs == pytest.approx(inner + p_cap, rel=1e-9, abs=1e-9)
+    eta_c = sum(
+        float(ts.column(f"unit.{n}.P_eta_c_W").sum()) * dt / 3.6e6
+        for n, u in units.items()
+        if u["category"] == "storage"
+    )
+    if path == FC_TRIP:
+        assert eta_c == 0.0  # discharge only
+    else:  # (1 - eta_c) of the OCV power on charge, inside the battery loss
+        charge = -sum(
+            float(ts.column(f"unit.{n}.P_ocv_W").sum()) * dt / 3.6e6
+            for n, u in units.items()
+            if u["category"] == "storage"
+        )
+        assert eta_c == pytest.approx(charge * (1.0 - 0.98) / 0.98, rel=1e-9)
 
 
 def test_fuel_reference_shore_co2_and_battery_nominal_voltage() -> None:

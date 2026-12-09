@@ -340,7 +340,12 @@ def test_battery(setpoint: float, fc_dir: Path) -> None:
     # commanded power by i * (v_p,new - v_p,old); v1 delivers exactly the solved power.
     i = m["i_b_a"]
     assert inj["DC1"] - p_b == pytest.approx(-i * (m["vp_v"] - BAT["vp_init_v"]), rel=1e-6)
-    assert out["P_loss_W"] == pytest.approx(out["P_r0_W"] + out["P_rp_W"], rel=1e-9)
+    # P_loss = ohmic + polarization + charge-efficiency loss (1 - eta_c) OCV |i| on charge (WP8).
+    p_eta = (1.0 - BAT.get("eta_c", 0.98)) * out["V_ocv_V"] * max(0.0, -out["I_b_A"])
+    assert out["P_eta_c_W"] == pytest.approx(p_eta, rel=1e-12, abs=1e-12)
+    assert out["P_loss_W"] == pytest.approx(
+        out["P_r0_W"] + out["P_rp_W"] + out["P_eta_c_W"], rel=1e-9
+    )
 
 
 def test_fuel_cell(fc_dir: Path) -> None:

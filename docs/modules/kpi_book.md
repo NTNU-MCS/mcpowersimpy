@@ -26,7 +26,7 @@ power sources), "storage" the energy storage units.
 | `energy.sources.<u>.out_kwh`, `in_kwh` | sum max(0, P_out,u) dt, sum max(0, -P_out,u) dt (producers and storage) | kWh |
 | `energy.prime_kwh` | E_prime = sum over producers of `out_kwh` (D4.2 Ch. 8: energy drawn from prime sources) | kWh |
 | `energy.storage_delta_kwh` | dE_store = sum over the batteries of Q_nom mean(SoH) int from soc_init to SoC_end of OCV(s) ds (the OCV curve of the run record, piecewise linear; the SoC refers to SoH Q_nom): stored energy on the SoC basis; E_nom (SoC_end - soc_init) without an OCV curve | kWh |
-| `energy.storage_delta_ocv_kwh` | -sum P_ocv dt over the batteries (`P_ocv_W` = OCV i, i > 0 discharging): energy at the open-circuit-voltage terminals; it closes the electrical loss balance and exceeds the SoC basis by the charge-efficiency loss (1 - eta_c) of the battery model (Known issues) | kWh |
+| `energy.storage_delta_ocv_kwh` | -sum P_ocv dt over the batteries (`P_ocv_W` = OCV i_eff, i > 0 discharging, i_eff = eta_c i on charge): energy into the chemical store booked at the start-of-step OCV; it closes the electrical loss balance and equals the SoC basis up to the quadrature of the start-of-step OCV (WP8; until WP7 it exceeded the SoC basis by the unbooked charge-efficiency loss, C2 0.962 kWh) | kWh |
 | `energy.prime_soc_corrected_kwh` | E_prime - dE_store (paired runs that end at different SoC) | kWh |
 | `energy.load_served_kwh`, `load_demand_kwh` | served: sum over consumers of their terminal power minus the unserved power of the balance (`system.unserved_power_w`: the demand of loads on an island without a source, a dead bus or a saturated balancing set, which keep their flow); demand: the terminal power plus the flow reduction of the loads (`P_unserved_W`: shedding, limits; 0 for a load switched off or not running) | kWh |
 | `energy.loads.<u>.{terminal_kwh, shaft_kwh, drive_loss_kwh, shaft_demand_kwh}` | loads with a drive (WP6): terminal energy, sum `P_shaft_W` dt, sum `P_loss_drive_W` dt; shaft demand for shaft-power traces (sum `P_shaft_demand_W` dt); the key is absent without such loads | kWh |
@@ -125,7 +125,7 @@ events, reserve, starts and running hours, time per state, costs, missing channe
 `tests/integration/test_kpi_book_runs.py` (replay from a `full` CSV run equals the engine book
 exactly; fuel, CO2 and H2 equal the unit channels; energy closure E_prime - E_served -
 `storage_delta_ocv_kwh` = converter and battery losses + energy into the battery RC capacitor, to
-1e-9; stored energy on the SoC basis; no unserved demand of a switched-off load; FC health cost; fuel reference,
+1e-9, on discharge and on charge (charge-efficiency loss booked, WP8); stored energy on the SoC basis; no unserved demand of a switched-off load; FC health cost; fuel reference,
 override warning, unknown fuel, shore CO2, battery `v_nom_v`),
 `tests/unit/test_fuels_emissions.py` (fuel table as printed in MEPC.364(79), Tier limits, NOx
 channels).

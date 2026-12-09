@@ -32,7 +32,7 @@ negative and P_int positive:
 | Unit | P_int | Sign |
 |---|---|---|
 | Generator set | air-gap power | > 0 when generating |
-| Battery | OCV * i - P_C | > 0 when discharging, < 0 when charging |
+| Battery | OCV * i_eff - P_C (i_eff = i discharging, eta_c i charging; WP8) | > 0 when discharging, < 0 when charging |
 | Fuel cell | gross stack power v_fc * i_fc | >= 0 |
 | Load (consumer) | -P_useful, the useful power leaving the electrical domain | <= 0 |
 | Converters | 0 | |
@@ -44,8 +44,10 @@ hotel service) leaves the electrical domain: an ideal load (`ConstantPowerLoad`,
 P_useful = P_shaft (eta_drv P_port for one stage), so that its loss is the drive loss (D4.2
 p_loss,drv; WP2, drive chain WP6, `load_traces.md`). P_int is logged as channel
 `P_int_W` next to `P_loss_W`. For the battery, P_C = v_p (i - v_p / r_p) is the power stored in
-the polarization capacitor, so that P_loss = r0 i^2 + v_p^2 / r_p stays non-negative when the
-current reverses; P_C is logged as `P_cap_W` and OCV * i as `P_ocv_W` (`battery_pack.md`).
+the polarization capacitor, so that P_loss = r0 i^2 + v_p^2 / r_p + (1 - eta_c) OCV |i| (on
+charge) stays non-negative when the current reverses; P_C is logged as `P_cap_W`, OCV * i_eff as
+`P_ocv_W` and the charge-efficiency loss as `P_eta_c_W` (`battery_pack.md`; WP8: until WP7
+P_int was OCV * i - P_C, which left the (1 - eta_c) part of the charge out of the loss closure).
 
 `internal_power_w(flows, ctx)` and `loss_w(flows, ctx)` take the step context for units whose
 P_int depends on the bus state (generator set: stator loss with the bus voltage). They are pure:

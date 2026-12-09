@@ -17,12 +17,20 @@ SoC s, polarization voltage v_p, SoH h, temperature T.
 
     v_b = v_oc(s) - r0 i - v_p,  p_b = (v_oc - v_p) i - r0 i^2
     i = ((v_oc - v_p) - sqrt((v_oc - v_p)^2 - 4 r0 p_b)) / (2 r0)
-    P_int = v_oc i - P_C,  P_C = v_p (i - v_p / r_p)
-    P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p >= 0
+    i_eff = i (i >= 0),  eta_c i (i < 0)
+    P_int = v_oc i_eff - P_C,  P_C = v_p (i - v_p / r_p)
+    P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p + (1 - eta_c) v_oc |i| [i < 0] >= 0
 
 P_C is the power into the RC capacitor (stored, not dissipated). With it, the loss equals the
-D4.2 internal loss p_loss,int = p_r0 + p_rp and is non-negative also when the current reverses.
-`P_ocv_W` (v_oc i) and `P_cap_W` (P_C) are logged.
+D4.2 internal loss p_loss,int = p_r0 + p_rp plus the charge-efficiency loss, and is
+non-negative also when the current reverses. i_eff is the current that changes the SoC (the SoC
+update below), so v_oc i_eff is the power into the chemical store and the loss closure books the
+(1 - eta_c) part of the charge as a loss (WP8; until WP7 P_int was v_oc i - P_C and this part
+was in neither the loss nor the SoC, C2 0.962 kWh over 6 h). Only the booking changed: SoC,
+current, terminal power, v_p, temperature and SoH are as before; the thermal model keeps the
+ohmic loss r0 i^2 + v_p^2 / r_p (the coulombic loss is not counted as heat).
+`P_ocv_W` (v_oc i_eff), `P_eta_c_W` ((1 - eta_c) v_oc |i| on charge) and `P_cap_W` (P_C) are
+logged.
 
 Open-circuit voltage: the general linear law of D4.2
 

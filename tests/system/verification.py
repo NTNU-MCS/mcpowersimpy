@@ -32,8 +32,32 @@ decided in WP8. Checks:
    power changes the port flows and is not a slack.
 
    Target |closure| <= 1e-9, test tolerance ``CLOSURE_TOL`` = 1e-8. Energies are rectangle
-   sums of the logged rows (dt times the log decimation) with ``math.fsum``. SoC-basis closure
-   (storage energy from the SoC) and dt sensitivity are planned for WP8.
+   sums of the logged rows (dt times the log decimation) with ``math.fsum``.
+6. SoC-basis closure (WP8; ``soc_basis_closure``), from the KPI book with the stored energy on
+   the SoC basis (dE_book = Q_nom mean(SoH) [I(s_N) - I(s_0)], I(s) = int_0^s OCV ds;
+   ``kpi_book.md``):
+
+       r_soc = E_prime - E_served - dE_book - E_inner - E_C - E_curt
+
+   with E_served the served load (unserved demand excluded), E_curt the curtailed energy of the
+   balance, E_inner the losses of the converters and the storage units (the battery loss includes
+   the charge-efficiency loss (1 - eta_c) OCV |i| since WP8) and E_C the energy into the battery
+   RC capacitors. The battery books OCV(s_k) i_eff per step at the start-of-step SoC s_k and SoH
+   h_k, so the energy booked into the store is, per battery and exactly,
+
+       R = sum_k Q h_k OCV(s_k) (s_k+1 - s_k) = dE_true - F + q,
+       dE_true = Q (h_N I(s_N) - h_0 I(s_0))                        (true stored-energy change)
+       F = sum_k Q (h_k+1 - h_k) I(s_k+1)        (capacity fade: stored energy that changes with
+                                                  the SoH at constant SoC; < 0 as the SoH falls)
+       q = sum_k Q h_k [OCV(s_k) ds_k - (I(s_k+1) - I(s_k))]   (quadrature of the start-of-step
+                                                                 OCV against the exact integral)
+
+   all computed from the logged SoC and SoH. With B = dE_true - dE_book (the book's mean-SoH
+   basis) the closure reads r_soc = B + q - F up to round-off. Checks:
+   |r_soc - B - q + F| / max(E_prime, E_served) <= ``CLOSURE_TOL``; |q| within its analytical
+   bound (1/2) Q h_max b_max sum_k ds_k^2 for a piecewise-linear OCV with slopes b (exact per
+   step inside a segment: -(1/2) b ds^2 Q h). F and B are computed and reported, not covered
+   by a tolerance.
 """
 
 from __future__ import annotations
@@ -51,6 +75,69 @@ CLOSURE_TARGET = 1.0e-9
 CLOSURE_TOL = 1.0e-8
 P_TOL_W = 1.0e-6  # through power below this is zero transfer
 ETA_TOL = 1.0e-12
+
+
+def _ocv_integral(points: np.ndarray, s: np.ndarray) -> np.ndarray:
+    """I(s) = integral of the piecewise-linear OCV from 0 to s (V), s clipped to [0, 1], flat
+    outside the points (the basis of the KPI book's stored energy)."""
+    xs, ys = points[:, 0], points[:, 1]
+    grid = np.unique(np.concatenate([[0.0, 1.0], xs[(xs > 0.0) & (xs < 1.0)]]))
+    yg = np.interp(grid, xs, ys)
+    cum = np.concatenate([[0.0], np.cumsum(0.5 * (yg[1:] + yg[:-1]) * np.diff(grid))])
+    s = np.clip(s, 0.0, 1.0)
+    j = np.clip(np.searchsorted(grid, s, side="right") - 1, 0, len(grid) - 2)
+    return cum[j] + 0.5 * (yg[j] + np.interp(s, xs, ys)) * (s - grid[j])
+
+
+def soc_basis_closure(outputs: Any) -> dict[str, float]:
+    """SoC-basis energy closure terms (item 6 of the module docstring), in kWh and relative."""
+    summary = outputs.summary
+    ts = outputs.timeseries
+    book = summary["kpis"]["book"]
+    dt = float(summary["dt"]) * int(summary.get("logging", {}).get("decimation", 1))
+    units = {u["name"]: u for u in summary["unit_info"]}
+    inner = math.fsum(
+        e["kwh"]
+        for n, e in book["losses"]["stages"].items()
+        if units[n]["category"] in ("converter", "storage")
+    )
+    batteries = [n for n, u in units.items() if u["type"] == "BatteryPack"]
+    e_c = math.fsum(
+        math.fsum((np.asarray(ts.column(f"unit.{n}.P_cap_W")) * dt).tolist()) / 3.6e6
+        for n in batteries
+    )
+    e = book["energy"]
+    d_book = e.get("storage_delta_kwh") or 0.0
+    e_curt = book.get("supply", {}).get("curtailed_kwh") or 0.0
+    r_soc = e["prime_kwh"] - e["load_served_kwh"] - d_book - inner - e_c - e_curt
+    d_true = quad = fade = bound = 0.0
+    for n in batteries:
+        r = units[n]["ratings"]
+        q_ah = float(r["q_nom_ah"])
+        pts = np.asarray(r["ocv_points"], dtype=float)
+        soc = np.asarray(ts.column(f"unit.{n}.soc"))
+        soh = np.asarray(ts.column(f"unit.{n}.soh"))
+        s0 = np.concatenate([[r["soc_init"]], soc[:-1]])
+        h0 = np.concatenate([[r.get("soh_init", 1.0)], soh[:-1]])
+        i0, i1 = _ocv_integral(pts, s0), _ocv_integral(pts, soc)
+        ocv0 = np.interp(s0, pts[:, 0], pts[:, 1])
+        # Wh: true stored-energy change, quadrature of the start-of-step OCV, capacity fade.
+        d_true += q_ah * (soh[-1] * i1[-1] - h0[0] * i0[0]) / 1000.0
+        quad += math.fsum((q_ah * h0 * (ocv0 * (soc - s0) - (i1 - i0))).tolist()) / 1000.0
+        fade += math.fsum((q_ah * (soh - h0) * i1).tolist()) / 1000.0
+        slopes = np.abs(np.diff(pts[:, 1]) / np.diff(pts[:, 0])) if len(pts) > 1 else [0.0]
+        ds2 = math.fsum(((soc - s0) ** 2).tolist())
+        bound += 0.5 * q_ah * float(np.max(h0)) * float(np.max(slopes)) * ds2 / 1000.0
+    scale = max(abs(e["prime_kwh"]), abs(e["load_served_kwh"]), 1e-12)
+    basis = d_true - d_book
+    return {
+        "r_soc_kwh": r_soc,
+        "quadrature_kwh": quad,
+        "quadrature_bound_kwh": bound,
+        "fade_kwh": fade,
+        "book_basis_kwh": basis,
+        "rest_rel": (r_soc - basis - quad + fade) / scale,
+    }
 
 
 def _port_columns(ts: Any, unit: Any) -> list[np.ndarray]:
@@ -168,4 +255,13 @@ def verify_run(
         problems.append(f"curtailed energy {slack['curtailed']:.3g} kWh")
     if abs(closure) > CLOSURE_TOL:
         problems.append(f"terminal energy closure {closure:.3g} > {CLOSURE_TOL:g}")
+    soc = soc_basis_closure(outputs)
+    report["soc_basis"] = soc
+    if abs(soc["rest_rel"]) > CLOSURE_TOL:
+        problems.append(f"SoC-basis energy closure {soc['rest_rel']:.3g} > {CLOSURE_TOL:g}")
+    if abs(soc["quadrature_kwh"]) > soc["quadrature_bound_kwh"] * (1.0 + 1e-9) + 1e-12:
+        problems.append(
+            f"SoC-basis quadrature {soc['quadrature_kwh']:.3g} kWh above its bound "
+            f"{soc['quadrature_bound_kwh']:.3g} kWh"
+        )
     return problems, report

@@ -89,6 +89,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   rule), `scale_up_eems.yaml` and `scale_up_split_eems.yaml`; results and reasons in
   `docs/verification/wp8_generic_eems.md`. KPIs of all earlier scenarios unchanged (relative
   tolerance 0).
+- Energy closure over all generic scenarios (WP8; `tests/system/test_energy_closure.py`):
+  terminal closure and SoC-basis closure (prime, served, stored energy from the SoC, converter
+  and storage losses, RC capacitor energy, curtailed energy) for every template, example and fixture (fast tier:
+  900-step windows of the long runs; slow tier: full runs). After the series term of the
+  start-of-step OCV booking (computed from the logged SoC) the SoC-basis rest is at most
+  1.02e-9 relative; the series term is split into explicit computed terms: the quadrature of
+  the start-of-step OCV, within its analytical bound (1/2) Q h b_max sum ds^2 (largest 3.5e-5 of
+  the throughput at dt 1 s; 8.2e-4 in the dt = 60 s SoH fixture), the capacity fade (stored
+  energy changing with the SoH at constant SoC; -0.673 kWh in the SoH fixture) and the
+  difference to the book's mean-SoH basis (-0.681 kWh there). `verify_run` reports the terms.
 - EEMS API 1.1 (WP8; additive, plugins written for 1.0 run unchanged): a unit name that is not a
   declared role addresses the unit; `UnitObs.rating_w` (rated active power, the genset PMS
   rating for gensets) and `UnitObs.output_port`.
@@ -483,6 +493,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- `BatteryPack` books the charge-efficiency loss (WP8; closes the WP5 known issue): P_int = OCV
+  i_eff - P_C with i_eff = eta_c i on charge (was OCV i - P_C), so the battery loss includes
+  (1 - eta_c) OCV |i| on charge; new channel `P_eta_c_W`, `P_ocv_W` = OCV i_eff. Only the
+  booking changes: SoC, current, terminal power, temperature, SoH, fuel and every flow are
+  unchanged. Changed KPIs (12 scenarios with charging; 172 keys): battery stage loss, loss
+  total, by-type and shares, loss share of prime, `storage_delta_ocv_kwh` (C2 battery loss
+  +0.9976 kWh, C3 +0.9773, C2 with the generic EEMS +1.8387, scale-up EEMS +1.7643, split
+  +1.7810). The OCV and SoC bases of the stored energy now agree to the quadrature of the
+  start-of-step OCV (C2: 0.9973 kWh before, -3.3e-4 kWh after). `docs/modules/battery_pack.md`,
+  `unit_contract.md`, `kpi_book.md`, deviation No. 1.
 - Overlays: when a base mapping and the overlay mapping both have a `type` key with different
   values, the overlay mapping replaces the base mapping, as a named item that changes `type`
   already did (WP8; `docs/modules/scenario_schema.md`), for example a `supervisor` with another
@@ -721,10 +741,6 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   75 °C) instead of being fixed in the code (WP2).
 
 ### Known issues
-- `BatteryPack` (found in WP5): the charge efficiency eta_c reduces the SoC gain on charge, but
-  the corresponding energy (1 - eta_c) OCV |i| is not booked as a battery loss (P_int = OCV i -
-  P_C), so the unit loss closure and the energy at the OCV terminals exceed the stored energy by
-  it (C2: 0.96 kWh over 6 h). The KPI book counts stored energy on the SoC basis.
 
 Pre-existing in v0.1.
 - `AverageFuelStrategicLoadingPms` evaluates the SFOC curve on the electrical output on the

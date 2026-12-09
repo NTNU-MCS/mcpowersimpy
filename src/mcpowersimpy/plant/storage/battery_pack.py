@@ -7,8 +7,15 @@ start of the step (SoC s, polarization voltage v_p, SoH h, temperature T)
     v_oc(s) = v_min + (v_max - v_min) s        (general linear law, v_min_v, v_max_v), or a CSV
     v_b = v_oc(s) - r0 i - v_p,      p_b = v_b i = (v_oc - v_p) i - r0 i^2
     i   = ((v_oc - v_p) - sqrt((v_oc - v_p)^2 - 4 r0 p_b)) / (2 r0)
-    P_int = v_oc i - P_C,  P_C = v_p (i - v_p / r_p)   (power into the RC capacitor)
-    P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p >= 0
+    i_eff = i (i >= 0, discharge),  eta_c i (i < 0, charge)        (charge reaching the SoC)
+    P_int = v_oc i_eff - P_C,  P_C = v_p (i - v_p / r_p)   (power into the RC capacitor)
+    P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p + (1 - eta_c) v_oc |i| [i < 0] >= 0
+
+The last term (WP8) is the charge-efficiency (coulombic) loss: on charge the SoC rises by
+eta_c of the charge, so only v_oc i_eff enters the chemical store; until WP7 P_int booked
+v_oc i and the closure omitted that part. Only the booking changed: SoC, current, terminal
+power, polarization, temperature (the thermal model keeps the ohmic loss) and SoH are as before.
+Channels ``P_ocv_W`` = v_oc i_eff and ``P_eta_c_W`` = (1 - eta_c) v_oc |i| on charge.
 
 State update (v_p explicit Euler as v0.1; T exact):
 
@@ -210,6 +217,7 @@ BASE_CHANNELS = (
     "P_r0_W",
     "P_rp_W",
     "P_ocv_W",
+    "P_eta_c_W",
     "P_cap_W",
     "c_rate",
     "I_dis_max_A",
@@ -426,7 +434,11 @@ class BatteryPack(PlantUnit):
     ) -> float:
         i = self.current_of_power(-flows["dc"].p_w)
         p_cap = self.vp * (i - self.vp / self._ecm_now().rp_ohm)
-        return self.ocv_v(self.soc) * i - p_cap
+        return self.ocv_v(self.soc) * self.i_eff(i) - p_cap
+
+    def i_eff(self, i: float) -> float:
+        """Current that changes the SoC: i on discharge, eta_c i on charge (WP8 booking)."""
+        return i if i >= 0.0 else self.cfg.eta_c * i
 
     # -- state laws ----------------------------------------------------------------------------
 
@@ -486,7 +498,8 @@ class BatteryPack(PlantUnit):
             "I_b_A": i,
             "P_r0_W": r0 * i * i,
             "P_rp_W": vp0 * vp0 / rp,
-            "P_ocv_W": ocv * i,
+            "P_ocv_W": ocv * self.i_eff(i),
+            "P_eta_c_W": ocv * (self.i_eff(i) - i),
             "P_cap_W": vp0 * (i - vp0 / rp),
             "c_rate": i / c.q_nom_ah,
             "I_dis_max_A": i_dis,

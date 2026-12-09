@@ -70,8 +70,10 @@ Stored energy is counted on the SoC basis, dE = Q_nom SoH times the integral of 
 between the initial and the final SoC (-0.0097 kWh in C2, -0.9979 kWh in C3). The energy at the
 open-circuit-voltage terminals (`storage_delta_ocv_kwh`: +0.95 kWh in C2, +0.07 kWh in C3) is
 larger by the charge-efficiency loss of the battery model (eta_c = 0.98 on the charge: 0.962 kWh
-in C2, 1.071 kWh in C3), which the battery's loss closure does not book as a loss (CHANGELOG,
-Known issues); without charging the two bases agree to 1e-5.
+in C2, 1.071 kWh in C3), which the battery's loss closure did not book as a loss at WP5;
+without charging the two bases agree to 1e-5. Since WP8 the battery books this loss (P_int =
+OCV i_eff - P_C) and the two bases agree to the quadrature of the start-of-step OCV (CHANGELOG
+WP8).
 
 ## Record
 
