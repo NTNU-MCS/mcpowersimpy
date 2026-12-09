@@ -103,9 +103,10 @@ def _lifecycle(out, unit: str) -> list[tuple[float, str]]:
 
 def test_genset_start_stop_by_the_eems(monkeypatch) -> None:
     """``method: eems``: start at 20 s (executed 21 s): engine start 10 s, READY 31 s,
-    synchronisation 5 s, breaker close (RUN) 36 s. Stop at 120 s (executed 121 s): offload 5 s,
-    STOP 126 s, engine stop 30 s, OFF 156 s. Requests while a start or stop is under way, or
-    below n_min, are rejected."""
+    synchronisation 5 s, breaker close (RUN) 36 s. Stop at 120 s (executed 121 s): offload ramp
+    over 5 s from the power P_0 delivered in the last committed row (120 s), so genset2 delivers
+    P_0 (1 - (t - 121) / 5) at 122 to 125 s (WP8); STOP 126 s, engine stop 30 s, OFF 156 s.
+    Requests while a start or stop is under way, or below n_min, are rejected."""
     results, _ = _script(
         monkeypatch,
         {
@@ -137,7 +138,11 @@ def test_genset_start_stop_by_the_eems(monkeypatch) -> None:
     ts = out.timeseries
     t = ts.column("t_s")
     g2 = -ts.column("unit.genset2.ac.P_W")
-    assert np.all(g2[(t >= 122.0) & (t < 126.0)] == pytest.approx(0.0, abs=1e-6))  # offloaded
+    p0 = g2[t == 120.0][0]
+    ramp = (t >= 122.0) & (t < 126.0)
+    assert p0 > 1.0e5
+    assert g2[ramp] == pytest.approx(p0 * (1.0 - (t[ramp] - 121.0) / 5.0), rel=1e-9)  # offload
+    assert np.all(g2[(t >= 126.0) & (t < 156.0)] == pytest.approx(0.0, abs=1e-6))  # open
     assert out.summary["kpis"]["pms"]["gensets"]["main"] == {"starts": 1, "stops": 1}
     assert out.summary["kpis"]["total_unserved_energy_kwh"] == 0.0
 

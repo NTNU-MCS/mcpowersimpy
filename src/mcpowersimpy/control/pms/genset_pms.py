@@ -31,9 +31,19 @@ and one is stopped when a smaller subset of the online set is feasible with the 
 Start and stop of a genset (PowerSysSim Sec. 2.2.6): START (engine start, the unit's
 ``precharge_s``), StartSynch in READY, InSynch after ``sync_s`` (synchronisation as a timer, an
 L1 simplification), Close-breaker = RUN in the unit's configured sharing mode (droop or
-isochronous). Stop: offload for ``offload_s`` (derating 0; the other gensets take the load
-through the load sharing of the network balance), Open-breaker = STOP, then engine stop with the
-unit's ``stopping_s``. One genset starts or stops at a time; ``min_run_s`` and ``min_off_s`` are
+isochronous). Stop: offload before stop (PowerSysSim Sec. 2.2.6) as a ramp of the derating
+factor over ``offload_s`` (WP8): with P_0 the power the genset delivered at the stop decision and
+P_w its delivery window without ramp limits (the base of the derating), the factor is
+
+    q(t) = (P_0 / P_w) (1 - (t - t_0) / offload_s),   t_0 <= t < t_0 + offload_s,
+
+so the other gensets take the load through the load sharing of the network balance in equal
+steps of P_0 T_pms / offload_s per PMS period T_pms (the last one at the breaker opening); the
+offload start and the breaker opening are logged, the ramp steps are not. Then Open-breaker =
+STOP (derating restored to 1) and engine stop with the unit's ``stopping_s``. At build, a warning
+is given when the largest rating of the group divided by ``offload_s`` exceeds the smallest ramp
+rate of a genset that could remain online (the load step per second of the offload would exceed
+what one remaining genset can follow). One genset starts or stops at a time; ``min_run_s`` and ``min_off_s`` are
 dwell times. Loads are read from the last committed step, and the delays count from the time
 stamp of the step in which the condition first holds.
 """
@@ -42,11 +52,13 @@ from __future__ import annotations
 
 import itertools
 import math
+import warnings
 from collections.abc import Mapping
 from typing import Any
 
 from mcpowersimpy.config.schema import DerateAction, GensetGroupSpec, LifecycleAction
 from mcpowersimpy.control.pms.plant_ops import PlantOps
+from mcpowersimpy.core.contract import StepContext
 from mcpowersimpy.core.lifecycle import LifecycleState
 from mcpowersimpy.core.network import Network
 
@@ -71,12 +83,45 @@ class GensetGroup:
         self.t_online: dict[str, float] = {}
         self.t_off: dict[str, float] = {}
         self.offloading: dict[str, float] = {}
+        self.offload_q0: dict[str, float] = {}
+        self.last_row: Mapping[str, float] = {}
         self.since: dict[str, float | None] = {"H": None, "HH": None, "L": None}
         self.n_starts = 0
         self.n_stops = 0
         for n in self.units:  # gensets configured running are online from the start
             if net.units[n].lifecycle.state is LS.RUN:
                 self.t_online[n] = 0.0
+        self._check_offload_ramp()
+
+    def _window_w(self, name: str) -> float:
+        p = self.net.units[name].ratings(self.net.buses).get("p_max_w")
+        return float(p) if isinstance(p, (int, float)) and p > 0.0 else self.rating[name]
+
+    def _static_window_w(self, name: str, t_s: float) -> float:
+        """Delivery window of the output port without ramp limits (the base of the derating
+        factor, ``Unit.limited_capability``)."""
+        u = self.net.units[name]
+        ctx = StepContext(t_s, 1.0, self.net.buses, ramp_free=True)
+        w = -u.capability(ctx)[u.output_port()].p_min_w
+        return w if math.isfinite(w) and w > 0.0 else self._window_w(name)
+
+    def _check_offload_ramp(self) -> None:
+        """Warn when the offload ramp can exceed the ramp of one remaining genset."""
+        off = self.spec.offload_s
+        if off <= 0.0 or len(self.units) < 2:
+            return
+        ramps = []
+        for n in self.units:
+            r = self.net.units[n].ratings(self.net.buses).get("ramp_w_per_s")
+            ramps.append(float(r) if isinstance(r, (int, float)) else math.inf)
+        step = max(self._window_w(n) for n in self.units) / off
+        if step > min(ramps) * (1.0 + _BOUND_RTOL):
+            warnings.warn(
+                f"genset group '{self.spec.name}': offload ramp up to {step:.6g} W/s "
+                f"(largest window / offload_s {off} s) exceeds the smallest genset ramp "
+                f"{min(ramps):.6g} W/s; a single remaining genset may not follow the offload",
+                stacklevel=2,
+            )
 
     # -- helpers ----------------------------------------------------------------------------------
 
@@ -138,6 +183,7 @@ class GensetGroup:
     # -- per PMS tick -----------------------------------------------------------------------------
 
     def tick(self, t_s: float, row: Mapping[str, float]) -> list[dict[str, Any]]:
+        self.last_row = row
         log = self._progress(t_s)
         if self.spec.method == "eems" or not row or self._busy():
             return log  # method eems: start/stop decisions come from the EEMS (``request``)
@@ -163,8 +209,12 @@ class GensetGroup:
             elif st is LS.OFF and n in self.t_online:
                 self.t_online.pop(n, None)
                 self.t_off[n] = t_s
-            if n in self.offloading and t_s - self.offloading[n] >= self.spec.offload_s - _EPS:
+            if n in self.offloading and t_s - self.offloading[n] < self.spec.offload_s - _EPS:
+                frac = 1.0 - (t_s - self.offloading[n]) / self.spec.offload_s
+                self.net.units[n].set_derate(min(1.0, max(0.0, self.offload_q0[n] * frac)))
+            elif n in self.offloading:
                 del self.offloading[n]
+                self.offload_q0.pop(n, None)
                 log.append(self._cmd(n, "STOP", t_s, "open breaker, engine stop"))
                 log.append(
                     self.ops.apply(
@@ -189,13 +239,16 @@ class GensetGroup:
         self._reset_timers()
         if self.spec.offload_s > 0.0:
             self.offloading[name] = t_s
+            p0 = self.delivered_w(name, self.last_row) if self.last_row else 0.0
+            q0 = min(1.0, max(0.0, p0 / self._static_window_w(name, t_s)))
+            self.offload_q0[name] = q0
             return [
                 self.ops.apply(
-                    DerateAction(action="derate", unit=name, factor=0.0),
+                    DerateAction(action="derate", unit=name, factor=q0),
                     t_s,
                     f"pms:gensets:{self.spec.name}",
                 )
-                | {"note": f"offload ({why})"}
+                | {"note": f"offload ramp over {self.spec.offload_s} s ({why})"}
             ]
         self.t_off[name] = t_s
         return [self._cmd(name, "STOP", t_s, f"open breaker, engine stop ({why})")]

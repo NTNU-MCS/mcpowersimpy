@@ -22,9 +22,10 @@ Ties between the sides: MVAC, MVDC and LVDC. Installed: 12.0 MW electrical in fo
 | `scale_up_split.yaml` | all open | Two independent plants |
 | `scale_up_degraded.yaml` | as base; LVDC opened, MVDC closed by the PMS after a fault | AFE B trips at 6600 s (slow steaming); the side-B BESS rides through for 30 s, then the PMS closes the MVDC tie |
 
-Control: genset PMS with the online-set method per side; the AFE holds its MVDC (Vdc); the DABs
-hold LVDC first and the BESS converters after them; fuel cells and thrusters follow the timeline;
-no EEMS. Mission: `scale_up.mission.yaml`, 3 h at 1 s (manoeuvring at 4 kn with the thrusters,
+Control: genset PMS with the online-set method per side (a stopped genset is offloaded by a ramp
+over `offload_s` = 5 s: at most 3.0 MW / 5 s = 0.6 MW/s moves to the remaining genset, whose ramp
+is 1 MW/s); the AFE holds its MVDC (Vdc); the DABs hold LVDC first and the BESS converters after
+them; fuel cells and thrusters follow the timeline; no EEMS. Mission: `scale_up.mission.yaml`, 3 h at 1 s (manoeuvring at 4 kn with the thrusters,
 acceleration, transit at 14 kn, slow steaming at 10 kn, loiter at 2 kn with the thrusters and the
 fuel cells at rating, manoeuvring in), trace `data/generic/load_profiles/scale_up_multimode.csv`.
 
@@ -32,7 +33,7 @@ fuel cells at rating, manoeuvring in), trace `data/generic/load_profiles/scale_u
 
 | KPI | Base | Split | Degraded |
 |---|---|---|---|
-| Fuel (kg) | 3159.10 | 3160.39 | 3158.39 |
+| Fuel (kg) | 3159.18 | 3160.46 | 3158.47 |
 | Peak genset output, total (MW) | 8.48 | 8.48 | 8.48 |
 | Peak AFE A / B (MW) | 4.66 / 3.68 | 4.18 / 4.22 | 4.66 / 3.68 |
 | Peak DAB A / B (MW) | 0.97 / 0 | 0.49 / 0.53 | 0.97 / 0 |

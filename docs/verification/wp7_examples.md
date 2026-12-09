@@ -35,7 +35,9 @@ Results (working tree of WP7 commit c):
 | `templates/unit` | 60 | 1.90 | 1.91e-12 | n/a | none | verified |
 
 Two-sided scale-up exemplar (`tests/system/test_scale_up.py`; 900 s windows in the fast tier,
-the full missions in the slow tier):
+the full missions in the slow tier). Values at WP7 (`d5d42a7`); the WP8 genset offload ramp
+changed the fuel to 3159.18, 3160.46 and 3158.47 kg (closures and unserved energy unchanged;
+CHANGELOG):
 
 | Scenario | Steps | Fuel (kg) | Closure (relative) | Unserved (kWh) | Result |
 |---|---|---|---|---|---|

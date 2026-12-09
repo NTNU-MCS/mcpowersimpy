@@ -340,6 +340,8 @@ class Engine:
             pms_due = Timebase.due(k, self.pms_every)
             eems = self.eems
             if eems is not None and pms_due and eems.queue_pms:
+                for g in self.gensets:  # offload ramp of a requested stop starts from this row
+                    g.last_row = self._last_row
                 self.event_log += eems.run_pms_requests(t)
             if self.sequencer is not None:
                 self.sequencer.advance_ramps(dt)

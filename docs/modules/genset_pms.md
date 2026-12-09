@@ -90,9 +90,26 @@ PowerSysSim Rev. E, Sec. 2.2.6 (generator breaker), on the generic lifecycle:
 | StartSynch | READY: synchronisation starts |
 | InSynch | after `sync_s` in READY (synchronisation as a timer; an L1 simplification, frequency and phase are not states at L1) |
 | Close-breaker | lifecycle RUN: the genset joins the load sharing in its configured mode |
-| Open-breaker | lifecycle STOP after an optional offload of `offload_s` (derating 0, so the other gensets take the load through the load sharing) |
+| Offload (before stop) | ramp of the derating factor over `offload_s` (below; WP8) |
+| Open-breaker | lifecycle STOP at the end of the offload (derating restored to 1) |
 | Stop engine | STOPPING for `stopping_s` (cool-down), then OFF |
 | ForceOpen (trip) | lifecycle TRIP (protection rules, `pms_fsm.md`) |
+
+Offload before stop (WP8). With P_0 the power the genset delivered in the last committed row at
+the stop decision t_0 and P_w its delivery window without ramp limits (the base of the derating
+factor, `docs/modules/unit_contract.md`), the PMS sets at every PMS tick
+
+    q(t) = (P_0 / P_w) (1 - (t - t_0) / offload_s),   t_0 <= t < t_0 + offload_s,
+
+so the other gensets take the load through the load sharing in equal steps of
+P_0 T_pms / offload_s per PMS period T_pms; the breaker opens at t_0 + offload_s with the last
+step. The offload start (derate q(t_0)) and the breaker opening are logged; the ramp steps are
+not. Until WP7 the offload was a step to q = 0, which needs the remaining gensets to take P_0 in
+one step and can exceed their ramp. At build the group warns when the largest output window
+divided by `offload_s` exceeds the smallest genset ramp rate (`ramp_p_pu_per_s` S_base), that is,
+when one remaining genset could not follow the offload of the largest one. Examples: scale-up
+3.0 MW / 5 s = 0.6 MW/s against 1 MW/s per genset; conventional AC fixtures 0.22 MW/s against
+1 MW/s.
 
 One genset starts or stops at a time. Loads are read from the last committed step; the delays
 count from the time stamp of the step in which a condition first holds (as for the interlocks).

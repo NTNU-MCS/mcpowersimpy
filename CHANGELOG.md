@@ -469,6 +469,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Genset PMS offload before stop as a ramp (WP8; PowerSysSim Rev. E Sec. 2.2.6,
+  `docs/modules/genset_pms.md`): the derating factor falls linearly from the genset's present
+  share P_0 / P_w to 0 over `offload_s`, so the other gensets take the load in equal steps per PMS
+  period; until WP7 it stepped to 0 at the stop decision, which needs the remaining gensets to
+  take P_0 in one step and contradicts the meaning of `offload_s` (found with the WP8 scale-up
+  EEMS case: 1.02 MW offloaded against a 1 MW/s genset ramp, 3.3 kW unserved for one step; the
+  base case had 85 kW margin). A requested stop (`method: eems`) starts the ramp from the row of
+  its PMS tick. Build warning when the largest output window / `offload_s` exceeds the smallest
+  genset ramp. KPIs change in the scenarios with PMS genset stops only (scale-up base, split and
+  degraded; conventional AC genset PMS fixtures); WP8 KPI report.
 - Generic examples on the v1 models with public data (WP7; deliberate re-capture,
   `docs/verification/wp7_v0_1_to_v1.md`): SST vessel C1 to C3 and the conventional AC baseline
   use the Sørensen et al. (2017) SFOC as a per-unit shape on a 1.1 MW engine (mechanical basis),
