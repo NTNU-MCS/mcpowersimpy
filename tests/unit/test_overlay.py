@@ -199,3 +199,24 @@ def test_base_document_is_not_mutated() -> None:
         BASE, {"units": [{"name": "l1", "params": {"p_w": 1.0}}, {"name": "s2", "remove": True}]}
     )
     assert BASE == before
+
+
+def test_mapping_with_another_type_replaces_the_base_mapping() -> None:
+    """WP8: a mapping that changes its ``type`` replaces the base mapping (as a named item that
+    changes ``type``); with the same type the mappings merge key by key."""
+    base = {
+        "supervisor": {"type": "A", "units": {"r": "u"}, "config": {"x": 1, "y": {"z": 2}}},
+        "units": [{"name": "c", "type": "T", "params": {"eff": {"type": "k1", "eta": 0.9}}}],
+    }
+    other = merge_documents(base, {"supervisor": {"type": "B", "config": {"w": 3}}})
+    assert other["supervisor"] == {"type": "B", "config": {"w": 3}}
+    same = merge_documents(base, {"supervisor": {"type": "A", "config": {"y": {"q": 4}}}})
+    assert same["supervisor"] == {
+        "type": "A",
+        "units": {"r": "u"},
+        "config": {"x": 1, "y": {"z": 2, "q": 4}},
+    }
+    eff = merge_documents(
+        base, {"units": [{"name": "c", "params": {"eff": {"type": "k2", "file": "f.csv"}}}]}
+    )
+    assert eff["units"][0]["params"]["eff"] == {"type": "k2", "file": "f.csv"}

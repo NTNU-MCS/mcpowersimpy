@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 from mcpowersimpy.config.schema import LifecycleAction, ObjectivesSpec
 from mcpowersimpy.control.eems.api import CommandResult, Observation, RateContract
 from mcpowersimpy.control.eems.forecast import Forecaster
-from mcpowersimpy.control.eems.io import EemsIO, Roles, build_observation
+from mcpowersimpy.control.eems.io import EemsIO, Roles, build_observation, unit_rating_w
 from mcpowersimpy.control.eems.measurement import Measurement
 from mcpowersimpy.control.eems.plugins import resolve_strategy, validate_config
 from mcpowersimpy.control.eems.strategies.baselines import FunctionStrategy
@@ -57,7 +57,8 @@ class EemsRunner:
             step_s=plan.step_s if plan else None,
         )
         self.plan_every = int(round(plan.every_s / dt)) if plan else None
-        self.roles = Roles(dict(spec.units), dict(spec.bus_roles))
+        self.roles = Roles(dict(spec.units), dict(spec.bus_roles), frozenset(self.net.units))
+        self.unit_ratings = {n: unit_rating_w(u, self.net.buses) for n, u in self.net.units.items()}
         self.objectives: ObjectivesSpec = spec.objectives
         seed = int(sc.runtime.seed)
         signals = [*engine.all_channels, *(f"bus.{b}.demand_w" for b in self.net.buses)]

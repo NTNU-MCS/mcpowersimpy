@@ -1,7 +1,9 @@
 # EEMS API and plugins
 
 Modules: `mcpowersimpy.control.eems` (`api`, `io`, `runner`, `measurement`, `forecast`,
-`plugins`, `strategies`), `mcpowersimpy.core.plugins`. API version 1.0 (WP5).
+`plugins`, `strategies`), `mcpowersimpy.core.plugins`. API version 1.1 (WP5; 1.1 in WP8: units
+addressed by name, `UnitObs.rating_w` and `output_port`; additive, plugins written for 1.0 run
+unchanged).
 
 D4.2 Sec. 6.4 defines the EEMS plugin interface `observe(t)`, `set_objectives(obj)`,
 `forecast(h)` and `plan(t, h)` with a timing contract, and Ch. 7 places the EEMS under the PMS:
@@ -58,7 +60,7 @@ commit, measurement update and `achieved` values.
 |---|---|
 | `t_s`, `k`, `age_s` | time and step of the EEMS run; age of the measured data (one step) |
 | `buses[b]` | `v_pu`, `v_v`, `f_hz` (AC), `p_in_w` (sum of the power injected into the bus), `i_a` (p_in / V on DC, p_in / (sqrt(3) V) on AC), `energised`, `residual_pu`, `unserved_w`, `base` |
-| `units[u]` | `type`, `category`, `state` and `state_label` (lifecycle), `mode`, `role` (`balancing`, `following`, `none`: the GFM/GFL role family), `locked` (role locked by the active PMS sequence), `ports[p]` (`bus`, `p_w`, `q_var`, `i_a`), `p_loss_w`, `flags` (all `flag_*`), `soc`, `soh`, `temp_c`, `k_eol`, `fc_state`, `n_starts` (None where the type has none), `capability[p]` ((p_min_w, p_max_w) of the unit's own window), `margins` (`soc_to_min`, `soc_to_max`, `p_headroom_w` at the output port) |
+| `units[u]` | `type`, `category`, `state` and `state_label` (lifecycle), `mode`, `role` (`balancing`, `following`, `none`: the GFM/GFL role family), `locked` (role locked by the active PMS sequence), `ports[p]` (`bus`, `p_w`, `q_var`, `i_a`), `p_loss_w`, `flags` (all `flag_*`), `soc`, `soh`, `temp_c`, `k_eol`, `fc_state`, `n_starts` (None where the type has none), `capability[p]` ((p_min_w, p_max_w) of the unit's own window), `margins` (`soc_to_min`, `soc_to_max`, `p_headroom_w` at the output port); since 1.1 `rating_w` (rated active power, static: `rated_power_w()` where the type defines it, the genset PMS rating; else `p_max_w` of the run-record ratings; else None) and `output_port` (the port of `p_out` and `limit`) |
 | `pms` | state machine state, sequence, step, alarm; connected gensets of the genset groups |
 | `kpis` | `cumulative` and `window` (last `observation.kpi_window_s`): fuel, hydrogen and CO2 mass, prime energy (producer terminal output), unserved and clipped energy |
 | `results` | `CommandResult`s since the previous EEMS run |
@@ -69,6 +71,10 @@ role, lock) and the capability are those of the present step. At k = 0 no step i
 port powers are 0 and the measured unit fields are None.
 
 ## References and command results
+
+The first argument of every reference and PMS request is a role of `supervisor.units`; since 1.1
+a unit name that is not a declared role addresses that unit directly (a declared role wins over a
+unit of the same name), so strategies configured by unit lists need no role map.
 
 | Call | Command (held until the next EEMS run) |
 |---|---|
@@ -92,7 +98,7 @@ for `tap` (None for `i`). The results reach the strategy again in the next obser
 
 | Code | Reason |
 |---|---|
-| `unknown_role` | role not in `supervisor.units` |
+| `unknown_role` | neither a role of `supervisor.units` nor (since 1.1) a unit name |
 | `non_finite` | non-finite value |
 | `not_running` | unit not in RUN |
 | `mode_not_supported` | the type has no mode for the command, or the port is not its reference port |
@@ -235,6 +241,11 @@ as package data without a change in scenario syntax.
 `RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms` and `SocChargePlan` are `FunctionStrategy`
 classes around the unchanged supervisor functions (`docs/modules/supervisors.md`); they read the
 legacy `SupervisorView` (`io.view`) and give bit-identical results to the WP4 engine.
+
+`GensetPeakShaving` (WP8, `docs/modules/genset_peak_shaving.md`) is a native strategy on the API:
+configured by unit lists (groups of watched gensets and the BESS converters they may command), it
+reads only `io.observe()` and issues `p_out` references; the PMS keeps sole authority over genset
+start/stop, breakers and ties.
 
 ## Verification
 

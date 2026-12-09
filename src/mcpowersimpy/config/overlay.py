@@ -3,7 +3,9 @@
 A scenario file may name a base file with ``extends: <path>`` (relative to the file). The base is
 loaded first (recursively; cycles are an error) and the file is merged onto it:
 
-- mappings merge key by key, recursively;
+- mappings merge key by key, recursively; a mapping that changes its ``type`` (for example
+  ``supervisor`` with another strategy, or an ``efficiency`` model of another kind) replaces the
+  base mapping, as a named item that changes ``type`` does (WP8);
 - the top-level lists ``units``, ``buses`` and ``ties`` merge item by item on ``name``:
   an item with a new name is appended; an item with an existing name is deep-merged into it,
   unless it changes ``type``, in which case it replaces the base item; an item
@@ -35,6 +37,8 @@ class OverlayError(ValueError):
 
 def _merge_value(base: Any, over: Any) -> Any:
     if isinstance(base, dict) and isinstance(over, dict):
+        if "type" in over and "type" in base and over["type"] != base["type"]:
+            return copy.deepcopy(over)
         out = dict(base)
         for k, v in over.items():
             out[k] = _merge_value(base[k], v) if k in base else copy.deepcopy(v)

@@ -157,7 +157,13 @@ island joining AC and DC buses (see `docs/modules/network_balance.md`).
 A file may extend a base: `extends: <path>` (relative to the file; chains allowed, cycles
 rejected).
 
-- Mappings merge recursively.
+- Mappings merge recursively, with one exception (WP8): when the base mapping and the overlay
+  mapping both have a `type` key and the values differ, the overlay mapping replaces the base
+  mapping as a whole, as for a named item that changes `type`. Examples: a `supervisor` with
+  another strategy (whose `config` would not merge with the base strategy's), an `efficiency`
+  model of another kind. Mappings without a `type` key, or with the same `type`, merge key by
+  key as before; the rule does not delete keys of mappings without `type` (there is no general
+  replace).
 - `units`, `buses` and `ties` merge item by item on `name`: a new name is appended; an existing
   name is deep-merged (a changed `type` replaces the item); `{name: X, remove: true}` deletes X.
   Removing an unknown name, combining `remove` with other keys, or removing and redefining a name

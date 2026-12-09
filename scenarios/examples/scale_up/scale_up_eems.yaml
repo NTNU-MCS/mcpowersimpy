@@ -1,0 +1,29 @@
+# Scale-up exemplar, base configuration with the generic rule-based EEMS (WP8; D4.2 Ch. 7: the EEMS
+# operates unchanged across scales). Overlay of scale_up.yaml: plant, ties, PMS and timeline are
+# unchanged; only the supervisor is added. GensetPeakShaving watches the four gensets as one group
+# (the MVAC tie is closed, so they share one AC island) and commands both BESS converters in P mode
+# while the DABs hold the tied LVDC. Without a reference the BESS converters return to their
+# configured Vdc backup role. The PMS keeps sole authority over genset start/stop (online set),
+# breakers and ties; hold_off_units releases the BESS converters whenever an AFE leaves RUN, so a
+# ride-through rule of the PMS acts alone. Thresholds are on the online genset rating
+# (p_rated_for_droop_w, 3.0 MW per genset): shaving above 0.75 to 0.72, below the online-set start
+# at gamma 0.8; recharge below 0.55 up to 0.62. README.md in this folder.
+extends: scale_up.yaml
+meta:
+  name: scale_up_eems
+  description: Two-sided scale-up exemplar, base configuration with the generic peak-shaving EEMS
+  operation_case: scale_up_closed_eems
+supervisor:
+  type: GensetPeakShaving
+  every_n_steps: 1
+  config:
+    groups:
+    - name: all
+      gensets: [genset_a1, genset_a2, genset_b1, genset_b2]
+      bess_converters: [bess_conv_a, bess_conv_b]
+    shaving: {start_pu: 0.75, target_pu: 0.72, gain: 0.8}
+    recharge: {enabled: true, below_pu: 0.55, target_pu: 0.62, soc_target: 0.6, p_max_pu: 0.2, k_soc: 10.0}
+    soc: {min_support: 0.30, max_charge: 0.75}
+    share: headroom
+    load_ramp_pu_per_s: 0.05  # release onto the gensets at most 0.05 pu/s of the online rating
+    hold_off_units: [afe_a, afe_b]

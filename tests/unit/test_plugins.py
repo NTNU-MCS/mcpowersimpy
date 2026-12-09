@@ -127,7 +127,7 @@ def test_plugin_errors_name_the_entry_point_and_distribution(fake_eps) -> None:
     fake_eps.clear()
     plugins.clear_cache()
     fake_eps.append(FakeEntryPoint("Future", "plugin_fixtures:FutureApi", GROUP_STRATEGIES))
-    with pytest.raises(PluginError, match="EEMS API 2.0; the core provides 1.0"):
+    with pytest.raises(PluginError, match="EEMS API 2.0; the core provides 1.1"):
         resolve_strategy("Future")
     errors = validate_errors(_doc({"type": "Future"}))
     assert "EEMS API 2.0" in errors

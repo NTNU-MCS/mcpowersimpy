@@ -26,11 +26,11 @@ this catalogue.
 
 | Folder | Scenarios |
 |---|---|
-| `examples/sst_vessel/` | Generic SST vessel (DeWaTra type) C1 to C3, 6 h: no BESS, BESS peak shaving, BESS strategic loading |
+| `examples/sst_vessel/` | Generic SST vessel (DeWaTra type) C1 to C3, 6 h: no BESS, BESS peak shaving, BESS strategic loading; the C2 plant with the generic rule-based EEMS |
 | `examples/conventional_ac/` | Conventional diesel-electric AC baseline, 30 min |
 | `examples/sst_sequences/` | SST chain started and stopped by the PMS in grid-forming and grid-following mode (D4.2 Tables 2 and 3) |
 | `examples/gunnerus/` | R/V Gunnerus transit from an offline mcsimpy shaft power trace |
-| `examples/scale_up/` | Two-sided 10 to 15 MW class exemplar, 3 h multi-mode mission: base (MVAC and LVDC ties closed), split, degraded (AFE trip, MVDC tie closed by the PMS) |
+| `examples/scale_up/` | Two-sided 10 to 15 MW class exemplar, 3 h multi-mode mission: base (MVAC and LVDC ties closed), split, degraded (AFE trip, BESS ride-through, MVDC tie closed by the PMS), base and split with the generic rule-based EEMS |
 
 All examples and templates use the v1 models with public or synthetic data; the data, their
 provenance and the sizing rules are listed in `data/generic/SOURCES.md` (section "v1 generic

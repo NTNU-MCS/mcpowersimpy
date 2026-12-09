@@ -53,13 +53,20 @@ _UNIT_EXTRAS = (("soc", "soc"), ("soh", "soh"), ("temp_c", "T_C"), ("k_eol", "k_
 
 @dataclass(frozen=True)
 class Roles:
-    """Role mappings of the scenario (``supervisor.units`` and ``supervisor.bus_roles``)."""
+    """Role mappings of the scenario (``supervisor.units`` and ``supervisor.bus_roles``).
+
+    API 1.1: a name that is not a declared role but is a unit of the plant (``names``) addresses
+    that unit; a declared role always wins over a unit of the same name."""
 
     units: Mapping[str, str]
     buses: Mapping[str, str]
+    names: frozenset[str] = frozenset()
 
     def unit(self, role: str) -> str | None:
-        return self.units.get(role)
+        name = self.units.get(role)
+        if name is None and role in self.names:
+            return role
+        return name
 
     def bus(self, role: str) -> str | None:
         return self.buses.get(role)
@@ -206,7 +213,7 @@ class EemsIO:
     def __init__(self, rt: EemsRunner) -> None:
         self._rt = rt
         self.spec = rt.spec
-        self.roles = Roles(dict(rt.spec.units), dict(rt.spec.bus_roles))
+        self.roles = rt.roles
         self.bases: Mapping[str, BusBase] = {
             n: BusBase(b.kind.value, b.base.v_base_v, b.base.s_base_va, b.f_base_hz)
             for n, b in rt.net.buses.items()
@@ -259,6 +266,16 @@ class EemsIO:
 
 
 # -- observation builder (used by the runner) ----------------------------------------------------
+
+
+def unit_rating_w(u: Unit, buses: Mapping[str, Any]) -> float | None:
+    """Rated active power of a unit (``UnitObs.rating_w``): ``rated_power_w()`` where defined,
+    else ``p_max_w`` of ``ratings()``, else None."""
+    fn = getattr(u, "rated_power_w", None)
+    p = fn() if callable(fn) else None
+    if p is None:
+        p = u.ratings(buses).get("p_max_w")
+    return float(p) if isinstance(p, (int, float)) else None
 
 
 def build_observation(rt: EemsRunner) -> Observation:
@@ -354,6 +371,8 @@ def build_observation(rt: EemsRunner) -> Observation:
             n_starts,
             cap,
             margins,
+            rt.unit_ratings[u.name],
+            out,
         )
     sq = rt.engine.sequencer
     if sq is not None:

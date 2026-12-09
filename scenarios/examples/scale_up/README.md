@@ -21,6 +21,8 @@ Ties between the sides: MVAC, MVDC and LVDC. Installed: 12.0 MW electrical in fo
 | `scale_up.yaml` | MVAC and LVDC closed, MVDC open | Base: both sides share the gensets and the LVDC |
 | `scale_up_split.yaml` | all open | Two independent plants |
 | `scale_up_degraded.yaml` | as base; LVDC opened, MVDC closed by the PMS after a fault | AFE B trips at 6600 s (slow steaming); the side-B BESS rides through for 30 s, then the PMS closes the MVDC tie |
+| `scale_up_eems.yaml` | as base | Base with the generic rule-based EEMS (WP8): one `GensetPeakShaving` group (four gensets, both BESS converters) |
+| `scale_up_split_eems.yaml` | all open | Split with the generic EEMS, one group per side |
 
 Control: genset PMS with the online-set method per side (a stopped genset is offloaded by a ramp
 over `offload_s` = 5 s: at most 3.0 MW / 5 s = 0.6 MW/s moves to the remaining genset, whose ramp
@@ -74,6 +76,26 @@ DAB A through the tie, carries side B.
   side B over the 30 s (MVDC B 1.790, LVDC B 0.932, LVAC B 0.683 kWh), against 11.207 kWh
   without the ride-through. The limit is reported, not resized: a battery power rating of about 1.9 MW (or
   shedding of the hotel load) would be needed to ride through slow steaming.
+
+**Generic EEMS (WP8).** The same strategy as on the SST vessel, configured by unit lists
+(`docs/modules/genset_peak_shaving.md`): it shaves the online genset load above 0.75 to 0.72 of
+the online rating with the BESS converters in P mode while the DABs hold LVDC, and recharges below
+0.55 up to 0.62 towards SoC 0.6. Without a reference the BESS converters return to their Vdc
+backup role; while an AFE is not in RUN the strategy issues no reference (`hold_off_units`), so
+the degraded ride-through stays a PMS rule. The PMS keeps genset start/stop. Result (3 h): the
+second gensets start 123 s later and run 75 s less each, the peak loading of the online gensets
+rises to 0.910 (base 0.880) because shaving defers the start into the load ramp, fuel +1.07 kg
+(+0.034 %; split +0.67 kg), battery throughput 86.5 kWh per battery (EFC 0.028 against an idle
+battery in the base), SoC 0.572 to 0.6.
+
+`GensetPeakShaving` is a rule-based baseline that demonstrates D4.2 Ch. 7 (the same code on one
+chain and on two sides), not a fuel-saving strategy. Here it costs fuel because the extra genset
+energy of the battery path (+13.6 kWh, +3.07 kg) outweighs the better specific fuel of the
+recharge (-0.14 g/kWh, -2.00 kg), and it raises the peak loading (0.910 against 0.880) because
+the battery holds the load below the PMS start bound until its discharge window (2.66 MW) binds,
+so the second gensets start later, in a steeper part of the load ramp. Savings need genset
+disconnection or optimisation (Miyazaki et al. 2016), the scope of T4.4. Details:
+`docs/verification/wp8_generic_eems.md`.
 
 **Split.** A load change on side B leaves side A unchanged to the solver tolerance (differences
 of at most 0.01 W in the genset and AFE outputs).

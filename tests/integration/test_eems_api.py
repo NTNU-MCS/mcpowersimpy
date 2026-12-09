@@ -131,6 +131,36 @@ def test_observation_equals_the_last_committed_row(monkeypatch) -> None:
     assert seen[3].kpis.window["prime_energy_kwh"] == seen[3].kpis.cumulative["prime_energy_kwh"]
 
 
+def test_api_1_1_unit_names_rating_and_output_port(monkeypatch) -> None:
+    """API 1.1 (WP8): a unit name that is not a declared role addresses the unit; a declared
+    role wins over a unit of the same name; ``UnitObs.output_port`` and ``rating_w``."""
+    results: list[CommandResult] = []
+    seen: list[Observation] = []
+
+    class ByName(EemsStrategy):
+        def step(self, t_s: float) -> Mapping[str, float]:
+            seen.append(self.io.observe())
+            if t_s == 0.0:
+                results.append(self.io.refs.p_out("link", 0.02))  # unit name, no role
+                results.append(self.io.refs.p_out("nobody", 0.02))
+            if t_s == 1.0:
+                results.append(self.io.refs.p_out("src", 0.01))  # role 'src' -> unit 'path'
+            return {}
+
+    _, out = run_with(monkeypatch, ByName, supervisor={"units": {"src": "path"}})
+    assert [(r.unit, r.accepted, r.code) for r in results] == [
+        ("link", True, ""),
+        (None, False, "unknown_role"),
+        ("path", True, ""),
+    ]
+    rows = out.timeseries
+    assert rows[0]["unit.link.b.P_W"] == pytest.approx(-20.0e3, abs=1e-6)
+    assert rows[1]["unit.path.b.P_W"] == pytest.approx(-10.0e3, abs=1e-6)
+    link = seen[1].units["link"]
+    assert (link.output_port, seen[1].units["src"].output_port) == ("b", "dc")
+    assert link.rating_w is None  # the ideal test units declare no rating
+
+
 def test_command_results_rejections_and_achieved(monkeypatch) -> None:
     results: list[CommandResult] = []
     delivered: list[tuple[CommandResult, ...]] = []

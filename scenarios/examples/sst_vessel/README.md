@@ -10,6 +10,7 @@ with the v1 plant models and public data (WP7).
 | `sst_vessel_c1_no_bess.yaml` | C1, no BESS: the genset follows the load | none |
 | `sst_vessel_c2_bess_peak_shaving.yaml` | C2, LVDC BESS, peak shaving and recharge | `RuleBasedPmsEems` |
 | `sst_vessel_c3_bess_strategic_loading.yaml` | C3, as C2 with average-fuel strategic loading (Miyazaki et al. 2016) | `AverageFuelStrategicLoadingPms` |
+| `sst_vessel_c2_generic_eems.yaml` | C2 plant with the generic rule-based EEMS (WP8 cross-check; overlay of C2) | `GensetPeakShaving` |
 
 Mission: 6 h at dt = 1 s (21 601 steps), the DeWaTra profile `dewatra_prop_hotel_profile_6h.csv`
 (propulsion peak 710 kW at the MVDC terminal, hotel peak 235 kW, 3895.12 kWh served). The profile
@@ -37,6 +38,20 @@ inverter. Battery (C2, C3): constant ECM from Tran et al. (2021) at SOH 92 %, 25
 | Battery throughput (kWh) | n/a | 98.79 | 97.84 |
 | SoC min / final | n/a | 0.4596 / 0.5000 | 0.4512 / 0.4990 |
 | Unserved energy (kWh) | 0 | 0 | 0 |
+
+C2 with the generic EEMS (`sst_vessel_c2_generic_eems.yaml`, WP8): the strategy acts on the
+measured genset terminal output, so the genset peak is 780.5 kW (legacy C2: 817.7 kW, which caps
+the load demand without the chain losses); fuel 907.06 kg, battery throughput 182.44 kWh, SoC
+0.4094 to 0.5, EFC 0.0914 against 0.0492 (BESS aging proxy x 1.857 for any weights). C2 and C3
+stay the paired-run reference.
+
+`GensetPeakShaving` is a rule-based baseline that demonstrates D4.2 Ch. 7 (the same code on one
+chain and on two sides), not a fuel-saving strategy. Against the legacy C2 it costs 1.36 kg of fuel
+(+0.15 %): 0.43 kg from 1.94 kWh more genset energy (battery path losses, partly offset by lower
+upstream losses in the peaks) and 0.93 kg from a higher specific fuel (+0.23 g/kWh), because the
+SFOC curve falls monotonically with load and the strategy holds the genset lower in the peaks.
+Savings need genset disconnection or optimisation (Miyazaki et al. 2016), the scope of T4.4.
+Comparison and reasons: `docs/verification/wp8_generic_eems.md`.
 
 Regression snapshot: `tests/regression/reference/sst_vessel_v1.json`. v0.1 values and the
 attribution of the change: `docs/verification/wp7_v0_1_to_v1.md`.

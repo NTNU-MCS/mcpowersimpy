@@ -1,4 +1,4 @@
-"""EEMS plugin API, version 1.0 (WP5; D4.2 Sec. 6.4 and Ch. 7; ``docs/modules/eems_api.md``).
+"""EEMS plugin API, version 1.1 (WP5, WP8; D4.2 Sec. 6.4 and Ch. 7; ``docs/modules/eems_api.md``).
 
 A strategy subclasses ``EemsStrategy``. The engine gives it an ``EemsIO`` (simulator side) and
 calls, in this order:
@@ -18,6 +18,10 @@ and limits return.
 
 Units and buses are addressed by role (``supervisor.units``, ``supervisor.bus_roles``); the
 observation is keyed by unit and bus name (``io.roles`` maps roles to names).
+
+Version 1.1 (WP8) adds, without changing 1.0 behaviour: a unit name that is not a declared role
+addresses that unit directly (strategies configured by unit lists), and ``UnitObs.rating_w``
+(rated active power). Plugins written for 1.0 run unchanged (same major version).
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ from mcpowersimpy.config.schema import ObjectivesSpec
 if TYPE_CHECKING:
     from mcpowersimpy.control.eems.io import EemsIO
 
-API_VERSION = "1.0"
+API_VERSION = "1.1"
 
 Objectives = ObjectivesSpec
 
@@ -94,6 +98,12 @@ class UnitObs:
     Measured quantities (ports, loss, SoC, SoH, temperature, k_eol) come from the last committed
     step through the measurement layer; status (lifecycle state, mode, role, lock) and the
     capability are those of the present step. Fields a type does not have are None.
+
+    ``rating_w`` (API 1.1): rated active power in W, static for the run: ``rated_power_w()``
+    where the type defines it (gensets: ``p_rated_for_droop_w``, else ``s_rating_va``; the
+    rating of the genset PMS), else ``p_max_w`` of the run-record ratings, else None.
+    ``output_port`` (API 1.1): the port of ``p_out`` and ``limit`` (the class output port; None
+    for a unit without one).
     """
 
     name: str
@@ -115,6 +125,8 @@ class UnitObs:
     n_starts: float | None
     capability: Mapping[str, tuple[float, float]]
     margins: Mapping[str, float]
+    rating_w: float | None = None
+    output_port: str | None = None
 
 
 @dataclass(frozen=True)

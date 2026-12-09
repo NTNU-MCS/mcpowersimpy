@@ -1,0 +1,26 @@
+# Scale-up exemplar, split configuration with the generic rule-based EEMS (WP8). Overlay of
+# scale_up_split.yaml (all ties open): one GensetPeakShaving group per side, each watching its two
+# gensets and commanding its own BESS converter, with the thresholds of scale_up_eems.yaml. The PMS
+# keeps sole authority over genset start/stop, breakers and ties. README.md in this folder.
+extends: scale_up_split.yaml
+meta:
+  name: scale_up_split_eems
+  description: Two-sided scale-up exemplar, split configuration with the generic peak-shaving EEMS
+  operation_case: scale_up_split_eems
+supervisor:
+  type: GensetPeakShaving
+  every_n_steps: 1
+  config:
+    groups:
+    - name: side_a
+      gensets: [genset_a1, genset_a2]
+      bess_converters: [bess_conv_a]
+    - name: side_b
+      gensets: [genset_b1, genset_b2]
+      bess_converters: [bess_conv_b]
+    shaving: {start_pu: 0.75, target_pu: 0.72, gain: 0.8}
+    recharge: {enabled: true, below_pu: 0.55, target_pu: 0.62, soc_target: 0.6, p_max_pu: 0.2, k_soc: 10.0}
+    soc: {min_support: 0.30, max_charge: 0.75}
+    share: headroom
+    load_ramp_pu_per_s: 0.05  # release onto the gensets at most 0.05 pu/s of the online rating
+    hold_off_units: [afe_a, afe_b]

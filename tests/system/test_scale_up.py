@@ -11,7 +11,11 @@
 - LVDC tie: two DABs with equal ``balance_priority`` on the tied LVDC are rejected (no sharing
   rule at L1); with priorities A 1, B 2 DAB A carries the tied LVDC;
 - split configuration: the sides are independent (a load change on side B leaves every side-A
-  channel unchanged to the solver tolerance).
+  channel unchanged to the solver tolerance);
+- generic EEMS variants (WP8, ``scale_up_eems``, ``scale_up_split_eems``): verified like the
+  base files; with the EEMS in the degraded configuration the strategy releases the BESS
+  converters while an AFE is not in RUN (``hold_off_units``), so the PMS ride-through acts alone
+  and gives the hand values of the configuration without EEMS.
 """
 
 from __future__ import annotations
@@ -32,7 +36,13 @@ from mcpowersimpy.core.engine import run_scenario_v1
 from mcpowersimpy.core.network import TopologyError
 
 FOLDER = EXAMPLES / "scale_up"
-NAMES = ("scale_up", "scale_up_split", "scale_up_degraded")
+NAMES = (
+    "scale_up",
+    "scale_up_split",
+    "scale_up_degraded",
+    "scale_up_eems",
+    "scale_up_split_eems",
+)
 G = REPO_ROOT / "data" / "generic"
 DELAY_S = 30.0  # interlock delay of scale_up_degraded.yaml
 
@@ -61,14 +71,20 @@ def electrical_w(p_shaft_w: float) -> float:
     return p_motor_in / float(np.interp(p_motor_in / 2.1e6, *INV))
 
 
-def _window(name: str, steps: int, timeline: list | None = None):
+def _window(name: str, steps: int, timeline: list | None = None, supervisor_of: str | None = None):
     sc = load_scenario_v1(FOLDER / f"{name}.yaml")
     upd: dict = {"runtime": sc.runtime.model_copy(update={"steps": steps, "duration_s": None})}
-    if timeline is not None:
+    if timeline is not None or supervisor_of is not None:
         doc = sc.model_dump(mode="json", by_alias=True, exclude_none=True)
         doc["runtime"] = {**doc["runtime"], "steps": steps}
         doc["runtime"].pop("duration_s", None)
-        doc["timeline"] = timeline
+        if timeline is not None:
+            doc["timeline"] = timeline
+        if supervisor_of is not None:
+            other = load_scenario_v1(FOLDER / f"{supervisor_of}.yaml")
+            doc["supervisor"] = other.model_dump(mode="json", by_alias=True, exclude_none=True)[
+                "supervisor"
+            ]
         sc = validate_scenario(doc, base_dir=REPO_ROOT)
     else:
         sc = sc.model_copy(update=upd)
@@ -82,13 +98,14 @@ def test_window_is_verified(name: str) -> None:
     assert problems == [] and abs(rep["closure_rel"]) <= CLOSURE_TOL
 
 
-def test_degraded_ride_through_hand_values_in_manoeuvring() -> None:
+@pytest.mark.parametrize("eems", [False, True], ids=["pms", "pms_and_eems"])
+def test_degraded_ride_through_hand_values_in_manoeuvring(eems: bool) -> None:
     """AFE B trip at 600 s (manoeuvring at 4 kn, thruster B at 600 kW). Over [600, 630) DAB B
     delivers the MVDC B load L = 2 P_e(b) + 600 kW from LVDC B (reverse Chen curve at its LVDC
     power), the BESS converter supplies DAB B, the LV inverter (Ghimire, hotel from the log) less
     the fuel cell, and the battery delivers that through the boost curve; nothing is unserved."""
     trip = [{"at_s": 600.0, "action": "lifecycle", "unit": "afe_b", "command": "TRIP", "code": "t"}]
-    sc, out = _window("scale_up_degraded", 900, trip)
+    sc, out = _window("scale_up_degraded", 900, trip, "scale_up_eems" if eems else None)
     problems, rep = verify_run(sc, out)  # unserved and curtailed must be zero
     assert problems == []
     ts = out.timeseries
@@ -119,6 +136,9 @@ def test_degraded_ride_through_hand_values_in_manoeuvring() -> None:
     assert np.all(col("unit.dab_b.mv.P_W")[630:] == 0.0)
     assert np.all(col("tie.mvdc_tie.p_w")[630:] != 0.0)
     assert np.all(col("system.unserved_power_w") <= 1e-6)
+    if eems:  # released from the trip on (AFE B stays in FAULT): the PMS rules act alone
+        assert np.all(col("supervisor.all.mode")[600:] == 0.0)
+        assert out.summary["kpis"]["eems"]["rejected"] == 0
 
 
 def test_lvdc_tie_needs_distinct_priorities() -> None:
@@ -166,6 +186,13 @@ def test_split_sides_are_independent() -> None:
 def test_full_mission_is_verified(name: str) -> None:
     sc, out = run_in_memory(FOLDER / f"{name}.yaml")
     problems, rep = verify_run(sc, out, check_unserved=(name != "scale_up_degraded"))
+    if name.endswith("_eems"):  # the EEMS acts: discharge and recharge both used
+        modes = np.asarray(
+            out.timeseries.column(
+                f"supervisor.{'all' if name == 'scale_up_eems' else 'side_a'}.mode"
+            )
+        )
+        assert (modes > 0).any() and (modes < 0).any()
     assert problems == [] and abs(rep["closure_rel"]) <= CLOSURE_TOL
     ts = out.timeseries
     shed = sum(np.sum(ts.column(f"unit.thruster_{s}.P_shed_W")) for s in "ab")

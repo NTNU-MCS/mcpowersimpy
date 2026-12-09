@@ -73,6 +73,9 @@ decision logic of v0.1. Their outputs changed from parameter writes to commands:
 | bus demand of the literal buses `LVDC`, `LVAC` | `demand_w` of the bus roles `lvdc`, `lvac` |
 | v0.1 default unit names when a role is missing | no default: a missing role disables the action |
 
+`GensetPeakShaving` (WP8) is not a supervisor function: it is a native EEMS API strategy
+configured by unit lists (`docs/modules/genset_peak_shaving.md`).
+
 `SocChargePlan` applies the charge command every run with the settings `soc_ref`, `k_charge`
 and `p_charge_max_pu` (migrated v0.1 battery charging plans).
 

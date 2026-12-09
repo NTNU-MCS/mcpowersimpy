@@ -3,7 +3,7 @@
 Every example and template passes ``verification.verify_run``: the D4.2 Ch. 8 "verified" list
 (residual, losses, numerics, sequences, limits, stage efficiencies) and terminal energy closure
 within 1e-8 (target 1e-9; results in ``docs/verification/wp7_examples.md``). The 6 h SST vessel
-cases C1 to C3 run in the slow tier (their KPIs are also fixed by
+cases C1 to C3 and the C2 plant with the generic EEMS (WP8) run in the slow tier (their KPIs are also fixed by
 ``tests/regression/test_sst_vessel.py``).
 """
 
@@ -22,10 +22,13 @@ SST_VESSEL = frozenset(
         "sst_vessel_c1_no_bess",
         "sst_vessel_c2_bess_peak_shaving",
         "sst_vessel_c3_bess_strategic_loading",
+        "sst_vessel_c2_generic_eems",
     }
 )
 # The scale-up exemplar is verified in tests/system/test_scale_up.py (windows fast, 3 h slow).
-SCALE_UP = frozenset({"scale_up", "scale_up_split", "scale_up_degraded"})
+SCALE_UP = frozenset(
+    {"scale_up", "scale_up_split", "scale_up_degraded", "scale_up_eems", "scale_up_split_eems"}
+)
 PARAMS = scenario_params(EXAMPLES, KNOWN_ISSUES, exclude=SST_VESSEL | SCALE_UP, recursive=True)
 PARAMS += scenario_params(TEMPLATES, KNOWN_ISSUES, recursive=True)
 SLOW_PARAMS = [p for p in sorted((EXAMPLES / "sst_vessel").glob("*.yaml")) if p.stem in SST_VESSEL]
