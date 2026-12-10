@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 import math
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -209,7 +209,7 @@ class KpiBook:
     def _energy(self, by_cat):
         sources: dict[str, dict[str, float]] = {}
         p_out: dict[str, np.ndarray] = {}
-        prime = 0.0
+        prime_parts: list[float] = []  # totals over units: math.fsum (order-free, WP8)
         for cat in ("producer", "storage"):
             for u in by_cat.get(cat, []):
                 p = self._p_out(u)
@@ -219,40 +219,45 @@ class KpiBook:
                 e_out, e_in = self._e(np.maximum(p, 0.0)), self._e(np.maximum(-p, 0.0))
                 sources[u["name"]] = {"out_kwh": e_out, "in_kwh": e_in}
                 if cat == "producer":
-                    prime += e_out
+                    prime_parts.append(e_out)
+        prime = math.fsum(prime_parts)
         for u in by_cat.get("converter", []) + by_cat.get("consumer", []):
             p = self._p_out(u)
             if p is not None:
                 p_out[u["name"]] = p
-        d_ocv = 0.0
-        d_soc = 0.0
+        d_ocv_parts: list[float] = []
+        d_soc_parts: list[float] = []
         soc_known = False
         for u in by_cat.get("storage", []):
             ocv = self.col(f"unit.{u['name']}.P_ocv_W")
             if ocv is not None:
-                d_ocv -= self._e(ocv)  # P_ocv = OCV i, i > 0 discharging
+                d_ocv_parts.append(-self._e(ocv))  # P_ocv = OCV i_eff, i > 0 discharging
             r = u.get("ratings", {})
             soc = self.col(f"unit.{u['name']}.soc")
             if soc is not None and (r.get("ocv_points") or r.get("e_nom_wh")):
-                d_soc += _stored_kwh(
-                    r,
-                    float(r.get("soc_init", soc[0])),
-                    float(soc[-1]),
-                    self.col(f"unit.{u['name']}.soh"),
+                d_soc_parts.append(
+                    _stored_kwh(
+                        r,
+                        float(r.get("soc_init", soc[0])),
+                        float(soc[-1]),
+                        self.col(f"unit.{u['name']}.soh"),
+                    )
                 )
                 soc_known = True
+        d_ocv, d_soc = math.fsum(d_ocv_parts), math.fsum(d_soc_parts)
         d_store = d_soc if soc_known else d_ocv
         # Consumer flows include the demand of loads on an island without a source (dead bus,
         # saturated balancing set), which the balance books as unserved power at the island;
         # shedding and limits reduce a load's own flow (P_unserved_W).
-        flows = 0.0
-        shortfall = 0.0
+        flow_parts: list[float] = []
+        short_parts: list[float] = []
         for u in by_cat.get("consumer", []):
             if u["name"] in p_out:
-                flows += self._e(-p_out[u["name"]])
+                flow_parts.append(self._e(-p_out[u["name"]]))
             x = self.col(f"unit.{u['name']}.P_unserved_W")
             if x is not None:
-                shortfall += self._e(x)
+                short_parts.append(self._e(x))
+        flows, shortfall = math.fsum(flow_parts), math.fsum(short_parts)
         island = self.col("system.unserved_power_w")
         island_kwh = self._e(island) if island is not None else 0.0
         served = flows - island_kwh
@@ -291,11 +296,11 @@ class KpiBook:
 
     def _fuel(self, by_cat, energy):
         per: dict[str, dict[str, Any]] = {}
-        by_fuel: Counter[str] = Counter()
-        fuel_energy = 0.0
+        by_fuel_parts: dict[str, list[float]] = defaultdict(list)
+        fe_parts: list[float] = []
         lhv_known = False
-        co2 = 0.0
-        nox = 0.0
+        co2_parts: list[float] = []
+        nox_parts: list[float] = []
         has_nox = False
         for u in by_cat.get("producer", []):
             name = u["name"]
@@ -311,20 +316,20 @@ class KpiBook:
                 "kg": kg,
                 "sfoc_mean_g_per_kwh": 1000.0 * kg / e_out if e_out > 0.0 else None,
             }
-            by_fuel[fname] += kg
+            by_fuel_parts[fname].append(kg)
             lhv = info.get("lhv_mj_per_kg")
             if lhv:
-                fuel_energy += kg * lhv / 3.6
+                fe_parts.append(kg * lhv / 3.6)
                 lhv_known = True
             c = self.col(f"unit.{name}.co2_flow_kg_s")
             if c is not None:
-                co2 += float(np.sum(c)) * self.dt_s
+                co2_parts.append(float(np.sum(c)) * self.dt_s)
             n = self.col(f"unit.{name}.nox_flow_kg_s")
             if n is not None:
                 has_nox = True
-                nox += float(np.sum(n)) * self.dt_s
+                nox_parts.append(float(np.sum(n)) * self.dt_s)
         h2: dict[str, Any] = {}
-        h2_total = 0.0
+        h2_parts: list[float] = []
         for u in by_cat.get("producer", []):
             if u["type"] not in FC_TYPES:
                 continue
@@ -333,17 +338,24 @@ class KpiBook:
                 continue
             kg = float(np.sum(m)) * self.dt_s
             h2[u["name"]] = {"kg": kg}
-            h2_total += kg
+            h2_parts.append(kg)
             lhv = u.get("ratings", {}).get("lhv_kwh_per_kg")
             if lhv:
-                fuel_energy += kg * lhv
+                fe_parts.append(kg * lhv)
                 lhv_known = True
-        shore = 0.0
+        shore_parts: list[float] = []
         for u in by_cat.get("producer", []):
             g = u.get("ratings", {}).get("co2_g_per_kwh")
             if g:
-                shore += energy["sources"].get(u["name"], {}).get("out_kwh", 0.0) * g / 1000.0
-        co2 += shore
+                shore_parts.append(
+                    energy["sources"].get(u["name"], {}).get("out_kwh", 0.0) * g / 1000.0
+                )
+        shore = math.fsum(shore_parts)
+        co2 = math.fsum([*co2_parts, *shore_parts])
+        nox = math.fsum(nox_parts)
+        h2_total = math.fsum(h2_parts)
+        fuel_energy = math.fsum(fe_parts)
+        by_fuel = {f: math.fsum(v) for f, v in by_fuel_parts.items()}
         served = energy["load_served_kwh"]
         emissions: dict[str, Any] = {
             "co2": {
@@ -357,14 +369,14 @@ class KpiBook:
         fuel = {
             "units": per,
             "by_fuel": dict(sorted(by_fuel.items())),
-            "total_kg": float(sum(by_fuel.values())),
+            "total_kg": math.fsum([kg for v in by_fuel_parts.values() for kg in v]),
             "energy_kwh": fuel_energy if lhv_known else None,  # needs a fuel with its LHV
         }
         return fuel, {"units": h2, "total_kg": h2_total}, emissions
 
     def _losses(self, prime: float):
         stages: dict[str, dict[str, Any]] = {}
-        by_type: Counter[str] = Counter()
+        by_type_parts: dict[str, list[float]] = defaultdict(list)
         for u in self.units:
             name = u["name"]
             loss = self.col(f"unit.{name}.P_loss_W")
@@ -391,8 +403,9 @@ class KpiBook:
                     if p_int is not None and e_in > 0.0:
                         entry["eta"] = self._e(-p_int) / e_in
             stages[name] = entry
-            by_type[u["type"]] += kwh
-        total = float(sum(e["kwh"] for e in stages.values()))
+            by_type_parts[u["type"]].append(kwh)
+        by_type = {t: math.fsum(v) for t, v in by_type_parts.items()}
+        total = math.fsum(e["kwh"] for e in stages.values())
         for e in stages.values():
             e["share"] = e["kwh"] / total if total > 0.0 else None
         return {
@@ -651,16 +664,16 @@ class KpiBook:
         if not pr:
             return None
         fuel_prices = pr.get("fuel_per_kg") or {}
-        c_fuel = sum(kg * fuel_prices.get(f, 0.0) for f, kg in out["fuel"]["by_fuel"].items())
+        c_fuel = math.fsum(kg * fuel_prices.get(f, 0.0) for f, kg in out["fuel"]["by_fuel"].items())
         c_h2 = out["h2"]["total_kg"] * fuel_prices.get("hydrogen", 0.0)
         c_fc = 0.0
         if pr.get("fc_cost"):
-            c_fc = sum(
+            c_fc = math.fsum(
                 pr["fc_cost"] * (e.get("k_eol_used") or 0.0) for e in out["fuel_cells"].values()
             )
         c_bat = 0.0
         if pr.get("bess_cost"):
-            c_bat = sum(
+            c_bat = math.fsum(
                 pr["bess_cost"] * (e.get("dsoh") or 0.0) / (1.0 - pr.get("soh_eol", 0.8))
                 for e in out["storage"].values()
             )

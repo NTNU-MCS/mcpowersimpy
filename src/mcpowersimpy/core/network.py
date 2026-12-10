@@ -141,7 +141,14 @@ def role(unit: Unit) -> str:
 
 
 class Network:
-    """Buses, units and ties of one system; builds the topology of the present state."""
+    """Buses, units and ties of one system; builds the topology of the present state.
+
+    Canonical unit order (WP8): ``units`` holds the units in name order, so the network
+    balance, the commit and every sum over units run in an order independent of the order in
+    the scenario file (results are bit-identical under any permutation of the units list).
+    ``declared_order`` keeps the scenario order for the outputs (time-series columns, unit
+    information, report tables).
+    """
 
     def __init__(
         self, buses: Iterable[BusState], units: Iterable[Unit], ties: Iterable[Tie] = ()
@@ -152,10 +159,12 @@ class Network:
                 raise TopologyError(f"duplicate bus '{b.name}'")
             self.buses[b.name] = b
         self.units: dict[str, Unit] = {}
+        declared: list[str] = []
         for u in units:
             if u.name in self.units:
                 raise TopologyError(f"duplicate unit '{u.name}'")
             self.units[u.name] = u
+            declared.append(u.name)
             for spec in u.ports:
                 bus = u.port_buses[spec.name]
                 if bus not in self.buses:
@@ -165,6 +174,8 @@ class Network:
                         f"unit '{u.name}' port '{spec.name}' ({spec.kind.value}) on "
                         f"{self.buses[bus].kind.value} bus '{bus}'"
                     )
+        self.units = {n: self.units[n] for n in sorted(self.units)}
+        self.declared_order: tuple[str, ...] = tuple(declared)
         self.ties: dict[str, Tie] = {}
         for t in ties:
             if t.name in self.ties:

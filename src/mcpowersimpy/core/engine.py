@@ -58,7 +58,7 @@ from mcpowersimpy.control.pms.guards import PlantView, signal_channels
 from mcpowersimpy.control.pms.interlocks import Interlocks
 from mcpowersimpy.control.pms.plant_ops import PlantOps
 from mcpowersimpy.control.pms.sequencer import STATE_CODE, Sequencer, check_sequences
-from mcpowersimpy.core.contract import Category, Mode, PortFlow, PortKind, StepContext
+from mcpowersimpy.core.contract import Category, Mode, PortFlow, PortKind, StepContext, Unit
 from mcpowersimpy.core.lifecycle import LifecycleState
 from mcpowersimpy.core.network import TopologyError
 from mcpowersimpy.core.registry import UnitRegistry
@@ -103,8 +103,8 @@ class Engine:
         self.sup_every = sup.every_n_steps if sup is not None else 1
         self.steady_state_init = rt.initialization == "steady_state"
         self.decimation = scenario.logging.decimation
-        self.unit_info = [  # configured
-            self._unit_info(u, self.net.buses) for u in self.net.units.values()
+        self.unit_info = [  # configured; outputs in the scenario's declared order
+            self._unit_info(u, self.net.buses) for u in self._declared_units()
         ]
         self.bus_info = {
             name: {
@@ -182,10 +182,15 @@ class Engine:
             self.all_channels,
         )
 
+    def _declared_units(self) -> list[Unit]:
+        """Units in the scenario's declared order (outputs); computation uses the canonical
+        name order of ``net.units`` (WP8)."""
+        return [self.net.units[n] for n in self.net.declared_order]
+
     def declared_channels(self) -> list[str]:
         """All channels of a row except the supervisor metrics, in log order."""
         out = ["k", "t_s"]
-        for u in self.net.units.values():
+        for u in self._declared_units():
             out += [f"unit.{u.name}.{c}" for c in u.channels()]
             out.append(f"unit.{u.name}.lc_state")
             out.append(f"unit.{u.name}.flag_limiting")
@@ -472,7 +477,7 @@ class Engine:
     def _summary(self, acc: _Accumulator) -> dict[str, Any]:
         sc = self.scenario
         provenance: list[dict[str, Any]] = []
-        for u in self.net.units.values():
+        for u in self._declared_units():
             provenance += [{"unit": u.name, **p} for p in u.provenance]
         return {
             "scenario": sc.meta.name,
@@ -483,7 +488,7 @@ class Engine:
             "seed": int(sc.runtime.seed),
             "buses": list(self.net.buses),
             "bus_info": self.bus_info,
-            "units": list(self.net.units),
+            "units": list(self.net.declared_order),
             "unit_info": self.unit_info,
             "note": ENGINE_NOTE,
             "provenance": provenance,
@@ -491,7 +496,7 @@ class Engine:
             "pms_events": self.sequencer.events if self.sequencer is not None else [],
             "lifecycle_events": [
                 self._lifecycle_entry(u, e)
-                for u in self.net.units.values()
+                for u in self._declared_units()
                 for e in u.lifecycle.events
             ],
             "kpis": self._kpis(acc),
@@ -519,7 +524,7 @@ class Engine:
                     "sequence_codes": dict(sq.codes),
                 }
             )
-        units = {u.name: k for u in self.net.units.values() if (k := u.summary_kpis())}
+        units = {u.name: k for u in self._declared_units() if (k := u.summary_kpis())}
         if units:
             out["units"] = units
         if self.eems is not None:

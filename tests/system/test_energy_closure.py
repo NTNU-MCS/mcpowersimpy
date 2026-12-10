@@ -14,19 +14,26 @@ Every runnable scenario under ``scenarios/templates``, ``scenarios/examples`` an
   and the difference between the true stored-energy change and the book's mean-SoH basis; after
   them the rest is <= 1e-8 relative.
 
+Permutation invariance (WP8): every scenario with its units list reversed and permuted (fixed
+seed) gives the same KPIs and event log bit for bit (300-step windows), since the network uses a
+canonical unit order (name) for the balance, the commit and all sums.
+
 Fast tier: runs of more than ``LONG`` steps are cut to ``WINDOW`` steps (events after the window
 do not fire); slow tier: every scenario in full.
 """
 
 from __future__ import annotations
 
+import copy
+import random
 from pathlib import Path
 
 import pytest
 from scenario_discovery import REPO_ROOT, all_scenarios
 from verification import CLOSURE_TOL, verify_run
 
-from mcpowersimpy.config.overlay import load_scenario_v1
+from mcpowersimpy.config.overlay import load_document, load_scenario_v1
+from mcpowersimpy.config.schema import validate_scenario
 from mcpowersimpy.core.engine import run_scenario_v1
 
 LONG = 3600
@@ -69,3 +76,51 @@ def test_energy_closure_window(path: Path) -> None:
 )
 def test_energy_closure_full(path: Path) -> None:
     _check(path, window=False)
+
+
+# -- permutation invariance (WP8) -----------------------------------------------------------------
+
+PERM_WINDOW = 300
+PERM_SEED = 20261210
+
+
+def _flat(x: object, prefix: str = "") -> dict[str, object]:
+    out: dict[str, object] = {}
+    if isinstance(x, dict):
+        for k, v in x.items():
+            out.update(_flat(v, f"{prefix}{k}."))
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            out.update(_flat(v, f"{prefix[:-1]}[{i}]."))
+    else:
+        out[prefix[:-1]] = x
+    return out
+
+
+def _run_order(doc: dict, base_dir: Path, units: list) -> tuple[dict, list]:
+    d = copy.deepcopy(doc)
+    d["units"] = copy.deepcopy(units)
+    steps = validate_scenario(copy.deepcopy(doc), base_dir=base_dir).runtime.steps
+    d["runtime"] = {**d["runtime"], "steps": min(steps, PERM_WINDOW)}
+    d["runtime"].pop("duration_s", None)
+    d["timeline"] = [
+        e for e in d.get("timeline", []) if e["at_s"] < PERM_WINDOW * d["runtime"]["dt_s"]
+    ]
+    out = run_scenario_v1(validate_scenario(d, base_dir=base_dir))
+    return _flat(out.summary["kpis"]), out.summary["events"]
+
+
+@pytest.mark.parametrize("path", PATHS, ids=_id)
+def test_results_do_not_depend_on_the_units_order(path: Path) -> None:
+    """Canonical unit order (WP8): the units list reversed and permuted (fixed seed) gives the
+    same KPIs and event log bit for bit (300-step windows)."""
+    doc = load_document(path)
+    units = doc["units"]
+    perm = list(units)
+    random.Random(PERM_SEED).shuffle(perm)
+    base, ev = _run_order(doc, path.parent, units)
+    for other in (list(reversed(units)), perm):
+        kpis, ev2 = _run_order(doc, path.parent, other)
+        diff = sorted(k for k in set(base) | set(kpis) if base.get(k) != kpis.get(k))
+        assert diff == [], diff[:10]
+        assert ev2 == ev

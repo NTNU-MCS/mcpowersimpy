@@ -20,6 +20,17 @@ Sharing rule of a balancing set: `single` (one unit), `priority` (all units have
 `balance_priority`; lower first), `droop` (all units in `droop` mode with a `Droop` law). The rule
 is `none` for an island without balancing units.
 
+Canonical unit order (WP8). The network holds its units in name order, and the balance, the
+commit and every sum over units run in that order; the KPI book forms its totals over units with
+`math.fsum` (exactly rounded, independent of the order). Every tie between units is resolved by
+priority and name or rejected (equal `balance_priority` in one balancing set), so the results do
+not depend on the order of the units list in the scenario file: any permutation gives the same
+KPIs and event log bit for bit (`tests/system/test_energy_closure.py`, all generic scenarios,
+reversed and permuted). Outputs (time-series columns, `unit_info`, report tables, the book's
+per-unit entries) keep the declared order. Until WP7 the network iterated in declared order and
+a permutation changed results at round-off (largest physical KPI change 4.2e-9 relative; event
+logs equal).
+
 Droop sharing solves sum_u clip(p0_u + k_u delta, lo_u, hi_u) = x for the common per-unit
 deviation delta (for gensets delta = (f_ref - f) / f_ref). Isochronous units
 (`Unit.isochronous`, for example a genset with `governor: isochronous`, p0 = 0 and k = rating, so

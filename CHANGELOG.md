@@ -493,6 +493,22 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Canonical unit order (WP8; `docs/modules/network_balance.md`): the network holds its units in
+  name order, and the balance, the commit and every sum over units run in that order; the KPI
+  book forms its totals over units with `math.fsum`. Results no longer depend on the order of the
+  units list in the scenario file: any permutation gives the same KPIs and event log bit for bit
+  (new permutation-invariance test over all generic scenarios, units reversed and permuted with a
+  fixed seed, 300-step windows). Every tie between units was already resolved by priority and
+  name or rejected; until now a permutation changed results at round-off through the summation
+  order. Outputs keep the declared order (time-series columns, `unit_info`, report tables, the
+  book's per-unit entries, lifecycle events). KPI report of this cause: 23 scenarios, 517 keys;
+  largest change of a physical KPI 3.1e-9 relative (conventional AC genset PMS fixtures; most
+  1e-12 to 1e-16), residual statistics below the solver tolerance (at most 3.1e-4 W), one solver
+  iteration count (`fuel_cell_system_cr`, by 1). Event logs: times, actions, units, order and
+  counts identical in all 48 scenarios; the derate `factor` logged at the start of a genset
+  offload (the measured share P_0 / P_w) differs at round-off in four scenarios (at most
+  2.4e-10 relative). Run time within 1 % (interleaved runs: C1 +0.6 %, C3 -1.5 %, scale-up
+  -0.3 %, best of four pairs).
 - `BatteryPack` books the charge-efficiency loss (WP8; closes the WP5 known issue): P_int = OCV
   i_eff - P_C with i_eff = eta_c i on charge (was OCV i - P_C), so the battery loss includes
   (1 - eta_c) OCV |i| on charge; new channel `P_eta_c_W`, `P_ocv_W` = OCV i_eff. Only the
