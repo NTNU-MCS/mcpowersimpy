@@ -9,7 +9,6 @@ starts a cycle every 300 s, so its candidate selection runs several times.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -24,12 +23,16 @@ SMALL = FIXTURES / "units" / "dc_link_converter.yaml"
 WINDOW = 1800
 
 
+def _extends(base: Path) -> str:
+    """``extends`` line with the absolute base path (the temporary folder may be on another drive
+    than the checkout, e.g. on Windows CI runners, so no relative path exists)."""
+    return f'extends: "{base.resolve().as_posix()}"\n'
+
+
 def _window(tmp: Path, name: str) -> Path:
     path = tmp / f"{name}.yaml"
-    base = os.path.relpath(SST / f"{name}.yaml", tmp).replace("\\", "/")
-    path.write_text(
-        f"extends: {base}\nruntime: {{steps: {WINDOW}}}\n", encoding="utf-8", newline="\n"
-    )
+    text = _extends(SST / f"{name}.yaml") + f"runtime: {{steps: {WINDOW}}}\n"
+    path.write_text(text, encoding="utf-8", newline="\n")
     return path
 
 
@@ -124,8 +127,7 @@ def test_sweep_in_process(tmp_path: Path) -> None:
 
 def test_verify_needs_the_standard_profile(tmp_path: Path) -> None:
     path = tmp_path / "kpi.yaml"
-    base = os.path.relpath(SMALL, tmp_path).replace("\\", "/")
-    path.write_text(f"extends: {base}\nlogging: {{profile: kpi}}\n", encoding="utf-8")
+    path.write_text(_extends(SMALL) + "logging: {profile: kpi}\n", encoding="utf-8")
     assert main(["run", str(path), "--out", str(tmp_path / "r")]) == 0
     with pytest.raises(ValueError, match="profile standard or full"):
         verify_run_dir(tmp_path / "r")
