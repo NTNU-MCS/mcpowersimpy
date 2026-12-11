@@ -39,6 +39,7 @@ _BUS_TIER = {
     "p_residual_pu": "kpi",
     "unserved_w": "kpi",
     "curtailed_w": "kpi",
+    "dead": "kpi",
     "v_pu": "standard",
     "f_pu": "standard",
     "p_residual_w": "full",

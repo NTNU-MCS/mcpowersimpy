@@ -6,8 +6,10 @@ chain) and on the two-sided scale-up exemplar, configured only by unit lists in 
 ratings differ"). This page compares each EEMS case with its base and states the reasons for the
 differences, each backed by the numbers of the runs. All runs: dt = 1 s, verified
 (`verify_run`: no unserved or curtailed energy, residual <= 1e-3 pu, terminal closure <= 1e-8),
-no rejected EEMS command. Values at the WP8 commit (a) working tree, before the battery
-charge-loss booking of WP8 commit (b).
+no rejected EEMS command. Values at the WP8 close (regenerated after the battery charge-loss
+booking and the canonical unit order of WP8): the loss totals include the charge-efficiency loss
+of the battery; fuel, energies, SoC and loading are unchanged by those two changes at the
+precision shown.
 
 **What the strategy is and is not.** `GensetPeakShaving` is a rule-based baseline. It
 demonstrates D4.2 Ch. 7: the same code runs on one chain and on two sides, configured by unit
@@ -72,10 +74,11 @@ Reasons for the differences (generic minus legacy):
 2. **More battery energy.** Shaving 0.037 pu deeper needs 41.2 kWh more discharge and 42.4 kWh
    more charge; the SoC falls to 0.409 instead of 0.460.
 3. **Energy (+1.938 kWh at the genset terminals, +0.430 kg).** The BESS path costs more (DC/DC
-   converter +1.813 kWh, battery ohmic loss +0.564 kWh, and the charge-efficiency loss
-   (1 - eta_c), not yet booked as a loss: +0.841 kWh, from the gap between the OCV and SoC bases of
-   the stored energy, item 2 of WP8). Lower peaks reduce the quadratic losses upstream (generator
-   -1.141, transformer -0.371, AFE -0.734 kWh). Net: +1.938 kWh at the terminals.
+   converter +1.813 kWh; battery +1.405 kWh, of which ohmic 0.564 kWh and the charge-efficiency
+   loss (1 - eta_c) 0.841 kWh, booked as a battery loss since WP8). Lower peaks reduce the
+   quadratic losses upstream (generator -1.141, transformer -0.371, AFE -0.734 kWh). All-stage
+   losses: 725.028 (legacy) and 726.021 kWh (generic), +0.993 kWh; net +1.938 kWh at the
+   terminals with the stored-energy difference.
 4. **Specific fuel (+0.228 g/kWh, +0.930 kg).** The SFOC curve of record (Sørensen et al. 2017,
    per-unit shape) falls monotonically up to the engine rating (206.6 g/kWh at 0.75 pu, 202.3 at
    0.875 pu of the 1.1 MW engine). Lowering the genset in the peaks and raising it during the
@@ -104,7 +107,7 @@ up to 0.62 towards SoC 0.6 (the initial SoC), support down to 0.30, charge up to
 | Difference | | +1.0688 (+0.034 %) | | +0.6743 (+0.021 %) |
 | Genset terminal energy (kWh) | 13961.938 | 13975.522 | 13967.547 | 13979.211 |
 | Specific fuel (g/kWh) | 226.2706 | 226.1272 | 226.2720 | 226.1314 |
-| Losses, all stages (kWh) | 2280.39 | 2292.45 | 2286.25 | 2296.26 |
+| Losses, all stages (kWh) | 2280.39 | 2294.22 | 2286.25 | 2298.04 |
 | SoC-corrected prime energy (kWh) | 14924.05 | 14937.67 | 14929.65 | 14941.36 |
 | Second genset per side: start (s) | 1656 | 1779 | 1658 / 1655 | 1783 / 1777 |
 | Second genset per side: stop (s) | 5696 | 5744 | 5701 / 5692 | 5750 / 5736 |
@@ -142,8 +145,8 @@ Behaviour and reasons:
    back to SoC 0.6; the stop of the second gensets comes 48 s later (5744 s) because the
    recharge raises the delivered genset power.
 4. **Fuel (+1.0688 kg in the base).** Energy: +13.584 kWh at the genset terminals x 226.27 g/kWh
-   = +3.074 kg (BESS path and DAB reverse losses; all-stage losses +12.06 kWh; the unbooked charge
-   loss of item 2 about 1.76 kWh); specific fuel: -0.1434 g/kWh x 13975.5 kWh = -2.004 kg (the
+   = +3.074 kg (BESS path and DAB reverse losses; all-stage losses +13.82 kWh, of which the
+   battery charge-efficiency loss 1.76 kWh); specific fuel: -0.1434 g/kWh x 13975.5 kWh = -2.004 kg (the
    recharge raises the load of the single genset per side from below 0.55 to 0.62 on the falling
    SFOC curve, and two gensets run 75 s less). Split: +2.639 kg and -1.966 kg, net +0.674 kg.
 5. **Same strategy, other plant.** The only differences between the SST vessel and the scale-up

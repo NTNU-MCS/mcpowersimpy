@@ -148,6 +148,7 @@ class KpiBook:
             )
         for b in self.buses:
             cols += [f"bus.{b}.v_pu", f"bus.{b}.p_residual_pu", f"bus.{b}.unserved_w"]
+            cols += [f"bus.{b}.dead"]
         cols += list(_SYSTEM)
         self.cols = [c for c in cols if c in avail]
         self.idx = {c: i for i, c in enumerate(self.cols)}
@@ -430,28 +431,46 @@ class KpiBook:
         if uns is not None:
             out["unserved_kwh"] = self._e(uns)
             out["max_unserved_w"] = float(np.max(uns))
+        # Unserved power by condition (WP8): blackout = a dead island (running units, no
+        # balancing unit; bus.<b>.dead), saturation = an energised island whose balancing set
+        # cannot cover its demand. Runs written before WP8 have no dead flag: all unserved power
+        # then counts as blackout (``basis``).
         any_mask = np.zeros(self.n, dtype=bool)
-        by_bus: dict[str, dict[str, float]] = {}
-        events = 0
-        longest = 0
+        masks = {
+            "blackout": np.zeros(self.n, dtype=bool),
+            "saturation": np.zeros(self.n, dtype=bool),
+        }
+        by_bus: dict[str, dict[str, dict[str, float]]] = {"blackout": {}, "saturation": {}}
+        has_flag = False
         for b, info in self.buses.items():
             x = self.col(f"bus.{b}.unserved_w")
             if x is None:
                 continue
+            d = self.col(f"bus.{b}.dead")
+            has_flag = has_flag or d is not None
+            dead = d > 0.5 if d is not None else np.ones(self.n, dtype=bool)
             mask = x > self.cfg.slack_tol_pu * info["s_base_va"]
             any_mask |= mask
-            n_ev, run = self._runs(mask)
-            if n_ev:
-                by_bus[b] = {"kwh": self._e(x), "events": n_ev, "max_duration_s": run * self.dt_s}
-            events += n_ev
-            longest = max(longest, run)
-        n_any, run_any = self._runs(any_mask)
+            for cond, sel in (("blackout", dead), ("saturation", ~dead)):
+                m = mask & sel
+                masks[cond] |= m
+                n_ev, run = self._runs(m)
+                if n_ev:
+                    by_bus[cond][b] = {
+                        "kwh": self._e(np.where(sel, x, 0.0)),
+                        "events": n_ev,
+                        "max_duration_s": run * self.dt_s,
+                    }
         out["unserved_duration_s"] = float(np.sum(any_mask)) * self.dt_s
-        out["blackout"] = {
-            "events": n_any,
-            "max_duration_s": run_any * self.dt_s,
-            "by_bus": by_bus,
-        }
+        for cond in ("blackout", "saturation"):
+            n_ev, run = self._runs(masks[cond])
+            out[cond] = {
+                "events": n_ev,
+                "max_duration_s": run * self.dt_s,
+                "duration_s": float(np.sum(masks[cond])) * self.dt_s,
+                "by_bus": by_bus[cond],
+            }
+        out["blackout"]["basis"] = "dead islands" if has_flag else "all unserved (no dead flag)"
         loads = {}
         for u in by_cat.get("consumer", []):
             x = self.col(f"unit.{u['name']}.P_unserved_W")

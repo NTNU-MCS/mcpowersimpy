@@ -37,6 +37,7 @@ class RunFolderOutputs:
             **rec,
             "dt": rec["runtime"]["dt_s"],
             "unit_info": rec["units"],
+            "bus_info": rec.get("buses") or {},
             "logging": rec.get("logging") or {},
         }
         self.timeseries = _Frame(df)

@@ -30,7 +30,11 @@ positive):
     closure = (E_src - E_load - E_conv + E_uns - E_curt) / max(E_src, E_load)
 
 Target |closure| <= 1e-9, tolerance ``CLOSURE_TOL`` = 1e-8. Energies are rectangle sums of the
-logged rows (dt times the log decimation) with ``math.fsum``.
+logged rows (dt times the log decimation) with ``math.fsum``. The closure residual equals minus
+the integral of the solver's bus residuals (each step at most ``tol_pu`` S_base per island; a
+residual of consistent sign accumulates over a run): ``bus_residual_kwh`` and
+``closure_net_of_residual_rel`` are reported (WP8: ``templates/system`` closes to -1.02e-9, net
+of the integrated residual to 5e-17; 900 steps of up to 0.999 mW on a 1 MVA base).
 
 SoC-basis closure (item 2; ``soc_basis_closure``), from the KPI book with the stored energy on
 the SoC basis (dE_book = Q_nom mean(SoH) [I(s_N) - I(s_0)], I(s) = int_0^s OCV ds):
@@ -299,6 +303,15 @@ def verify_run(
     scale = max(abs(src), abs(load), 1e-12)
     residual = src - load - conv + slack["unserved"] - slack["curtailed"]
     closure = residual / scale
+    # The closure residual is the integral of the solver's bus residuals (<= tol_pu S_base per
+    # island and step); reported so that the closure net of it shows round-off (WP8).
+    bases = summary.get("bus_info") or summary.get("buses") or {}
+    res_parts: list[float] = []
+    for bus, info in bases.items():
+        ch = f"bus.{bus}.p_residual_pu"
+        if ch in ts.names:
+            res_parts += (np.asarray(ts.column(ch)) * float(info["s_base_va"]) * dt).tolist()
+    e_res = math.fsum(res_parts) / 3.6e6
     report.update(
         {
             "e_src_kwh": src,
@@ -308,6 +321,8 @@ def verify_run(
             "e_curtailed_kwh": slack["curtailed"],
             "closure_rel": closure,
             "closure_kwh": residual,
+            "bus_residual_kwh": e_res,
+            "closure_net_of_residual_rel": (residual + e_res) / scale,
             "stage_eta_range": eta_range,
             "standby_kwh": {k: v for k, v in standby.items() if v > 0.0},
         }

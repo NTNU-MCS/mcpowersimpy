@@ -43,8 +43,9 @@ power sources), "storage" the energy storage units.
 | `losses.by_type.<T>.kwh`, `losses.total_kwh`, `losses.share_of_prime` | by unit type; total; total / E_prime | kWh, - |
 | `supply.unserved_kwh`, `.max_unserved_w` | from `system.unserved_power_w` | kWh, W |
 | `supply.unserved_duration_s` | time with unserved power above `slack_tol_pu` S_base on any bus | s |
-| `supply.blackout.events`, `.max_duration_s`, `.by_bus` | intervals of that condition (blackout KPI: loads keep their demand on a dead bus, WP4) | -, s |
-| `supply.loads.<u>.unserved_kwh`, `supply.clipped_kwh`, `.curtailed_kwh`, `.clipped.<u>.kwh` | flow reduction per load (`P_unserved_W`; the unserved power of a dead bus is in `supply.unserved_kwh` and `blackout.by_bus`); transfer clip and curtailment | kWh |
+| `supply.blackout.events`, `.max_duration_s`, `.duration_s`, `.by_bus`, `.basis` | intervals of unserved power on a dead island (running units, no balancing unit; bus channel `bus.<b>.dead`; loads keep their demand on a dead bus, WP4). Runs logged before WP8 have no dead flag: `basis` "all unserved (no dead flag)" | -, s |
+| `supply.saturation.events`, `.max_duration_s`, `.duration_s`, `.by_bus` | intervals of unserved power on an energised island whose balancing set cannot cover the demand (WP8; until WP8 counted as blackout) | -, s |
+| `supply.loads.<u>.unserved_kwh`, `supply.clipped_kwh`, `.curtailed_kwh`, `.clipped.<u>.kwh` | flow reduction per load (`P_unserved_W`; the unserved power of an island is booked at its root bus, in `supply.unserved_kwh` and `blackout.by_bus` or `saturation.by_bus`, and is not attributed to single loads; the report lists the loads on each affected bus); transfer clip and curtailment | kWh |
 | `grid.max_abs_residual_pu`, `.by_bus.<b>` | maximum bus residual (D4.2 target <= 1e-3 pu) | pu |
 | `grid.dc.<b>.max_abs_v_dev_pu`, `.time_outside_tol_s` | for DC links (DC buses with a converter port and no producer or storage port; a stack or battery bus follows its source): max abs(v_pu - 1); time with abs(v_pu - 1) > `kpi.dc_link_tol_pu` | pu, s |
 | `compliance.limits.<u>.<flag>_s` | time with each `flag_*` set | s |

@@ -6,6 +6,21 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP8 (verification) is complete: a generic rule-based EEMS (`GensetPeakShaving`) configured by unit
+lists runs unchanged on the SST vessel and on both sides of the scale-up exemplar (D4.2 Ch. 7;
+a baseline, not a fuel-saving strategy: `docs/verification/wp8_generic_eems.md`); the genset
+PMS offloads by a ramp; the battery books its charge-efficiency loss; every generic scenario
+closes its energy balance on the terminal and the SoC basis and gives the same results under
+any order of its units list (canonical unit order); `mcpowersimpy verify` forms the D4.2 Ch. 8
+verdicts per item with fit evidence (item 4) and a time-step study (item 5), and a CI recipe
+regenerates the KPI reports of the curated examples (D4.2 Conclusion); the KPI book separates
+blackouts of dead islands from saturated islands. Acceptance: every example and template
+verified (`docs/verification/wp8_verification.md`), closure and permutation tests over all
+generic scenarios, all curated examples within the dt-study bounds
+(`docs/verification/dt_study.md`), compare, sweep and the C3 strategy in the fast tier, local case
+pack verified. Every KPI change is reported by cause in its commit. Deviation No. 27 added
+(`docs/d42_deviations.md`); case-pack repository design note `docs/case_packs.md`.
+
 WP7 (scenario packs) is complete: the scenarios are split into annotated templates, curated
 examples and test fixtures with one discovery rule; the generic examples (SST vessel C1 to C3,
 conventional AC baseline, SST GFM/GFL sequences) run on the v1 models with public data, with one
@@ -78,6 +93,21 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Strategic loading (C3 strategy) options (WP8; `docs/modules/supervisors.md`): memo of the
+  fuel-rate function per operating point (results unchanged, every KPI at relative tolerance 0),
+  `fuel_basis: legacy | plant` (default `legacy`; `plant` = the genset's own `fuel_rate_at`) and
+  `bound_candidates_to_sfoc_range` (default false: unbounded). A fast-tier test runs a full
+  strategic-loading cycle on a convex SFOC curve with each combination (strategy coverage in that
+  test 76 %).
+- Closure report terms (WP8, `verification/checks.py`): `bus_residual_kwh` and
+  `closure_net_of_residual_rel`. The terminal closure of a run equals minus the integrated
+  solver bus residual (`templates/system`: -1.02e-9, net 5e-17); all generic scenarios close to
+  1e-12 net of it (test).
+- Bus channel `bus.<b>.dead` (WP8; KPI profile): 1 while the bus belongs to an island with running
+  units but no balancing unit (the dead island the engine accepts under the bus-loss interlock).
+- Deviation No. 27 (relative case vessel pack not in D4.4; generic SST vessel as the vessel-level
+  case; RV NorthStar with T7.2 / D4.5) and `docs/case_packs.md` (design note for project case
+  packs in a separate repository, WP9).
 - `mcpowersimpy verify RUN_DIR` (WP8; `docs/modules/verification.md`, D4.2 Ch. 8 "verified"
   list): one verdict per item (1 sequences, 2 conservation, 3 limits, 4 loss maps, 5 numerics,
   6 KPI targets; PASS, FAIL, PASS (flagged), N/A with reasons), `verify.json` and `verify.md`
@@ -517,6 +547,18 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- KPI book `supply` (WP8; `docs/modules/kpi_book.md`): `blackout` counts unserved power on dead
+  islands only; new `saturation` (events, longest and total duration, by bus) counts unserved
+  power on energised islands whose balancing set cannot cover the demand; both with
+  `duration_s`, `blackout.basis` states the basis (runs without the dead flag: all unserved). The
+  report labels both and lists the loads on each affected bus; island shortfalls are not
+  attributed to single loads (per-load values are flow reductions of sheddable loads). The
+  degraded scale-up (BESS power limit during the ride-through) is now saturation, not blackout.
+- Split-side independence documented (`docs/modules/network_balance.md`): one Newton iteration
+  solves all islands jointly, so decoupled islands agree to the solver tolerance (at most 0.009 W
+  in the split scale-up); a per-island convergence test is planned for v1.1.
+- `data/generic/SOURCES.md`: the Ghimire drive chain noted as conservative for MW-class drives;
+  the scale-up genset ramp also in genset per unit (0.29 pu/s of 3.5 MVA).
 - Canonical unit order (WP8; `docs/modules/network_balance.md`): the network holds its units in
   name order, and the balance, the commit and every sum over units run in that order; the KPI
   book forms its totals over units with `math.fsum`. Results no longer depend on the order of the

@@ -86,7 +86,11 @@ tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ ho
 | `tests/regression` | Behaviour snapshot of the SST vessel examples C1 to C3 (0.1 % tolerance) |
 
 Every scenario test checks that all logged channels are finite, every bus residual is at most
-1e-3 pu, every unit loss is non-negative and no load is left unserved. Markers: `slow` (long
+1e-3 pu, every unit loss is non-negative and no load is left unserved, except where a scenario
+declares an intended shortfall, trip or timeout (its `verification` block, or the test states
+the expected value). Every generic scenario closes its energy balance on the terminal and the
+SoC basis and gives the same results under any order of its units list. The examples and
+templates pass `mcpowersimpy verify` (D4.2 Ch. 8 "verified" list). Markers: `slow` (long
 missions, a few minutes in total) and `case_pack` (tests that need project data kept outside
 the public repository; skipped when absent).
 

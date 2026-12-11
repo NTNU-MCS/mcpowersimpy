@@ -79,6 +79,18 @@ configured by unit lists (`docs/modules/genset_peak_shaving.md`).
 `SocChargePlan` applies the charge command every run with the settings `soc_ref`, `k_charge`
 and `p_charge_max_pu` (migrated v0.1 battery charging plans).
 
+Strategic-loading fuel rate (WP8). `AverageFuelStrategicLoadingPms` evaluates the fuel rate of
+its candidates with a memo per operating point (the candidate grid evaluates each point once;
+results unchanged). Two opt-in settings in `average_fuel_strategy` (defaults keep C3 unchanged):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `fuel_basis` | `legacy` | `legacy`: SFOC on the electrical output on `s_rating_va`, no generator loss (the v0.1 mapping); `plant`: the genset's own `fuel_rate_at` (losses, `fuel_power_basis`, `engine_rated_power_w`), the mapping the plant books its fuel with |
+| `bound_candidates_to_sfoc_range` | `false` | `false`: candidates unbounded (as before); `true`: charge and discharge points whose SFOC argument lies outside the curve's data points are skipped (no decision on an extrapolated curve) |
+
+Test: `tests/integration/test_average_fuel_options.py` (a 600 s window of C3 on a convex SFOC
+curve runs a full strategic-loading cycle with each combination; memo and plant basis by hand).
+
 ## Charge command
 
 For a battery on bus B, charged through a converter between B (input port) and the network bus

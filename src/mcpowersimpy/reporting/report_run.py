@@ -558,8 +558,12 @@ def write_kpi_report(
         ["Unserved energy (kWh)", sup.get("unserved_kwh")],
         ["Unserved duration (s)", sup.get("unserved_duration_s")],
         [
-            "Blackout events, longest (s)",
+            "Blackout (dead island) events, longest (s)",
             f"{sup.get('blackout', {}).get('events')}, {_fmt(sup.get('blackout', {}).get('max_duration_s'))}",
+        ],
+        [
+            "Saturation (energised, balancing set saturated) events, longest (s)",
+            f"{sup.get('saturation', {}).get('events')}, {_fmt(sup.get('saturation', {}).get('max_duration_s'))}",
         ],
         ["Clipped energy (kWh)", sup.get("clipped_kwh")],
         ["Curtailed energy (kWh)", sup.get("curtailed_kwh")],
@@ -583,6 +587,33 @@ def write_kpi_report(
                 ]
             )
     L += _table(["KPI", "Value"], rows, 9)
+    short = [
+        [cond, b, v["kwh"], v["events"], v["max_duration_s"]]
+        for cond in ("blackout", "saturation")
+        for b, v in (sup.get(cond, {}).get("by_bus") or {}).items()
+    ]
+    if short:
+        loads = {
+            u["name"]: set((u.get("ports") or {}).values())
+            for u in rec.get("units", [])
+            if u.get("category") == "consumer"
+        }
+        L += [
+            "",
+            "Unserved energy by condition, booked at the island's root bus (blackout: dead "
+            "island; saturation: energised island whose balancing set cannot cover the demand). "
+            "Island shortfalls are not attributed to single loads; the per-load values in the "
+            "KPI book are the flow reductions of sheddable loads (`P_unserved_W`).",
+            "",
+        ]
+        L += _table(
+            ["Condition", "Bus (island root)", "kWh", "Events", "Longest (s)", "Loads on the bus"],
+            [
+                [*r, ", ".join(sorted(n for n, bs in loads.items() if r[1] in bs)) or "-"]
+                for r in short
+            ],
+            9,
+        )
     lim = [[n, k, v] for n, d in comp.get("limits", {}).items() for k, v in d.items() if v > 0]
     if lim:
         L += ["", "Time with active limit flags:", ""] + _table(["Unit", "Flag", "Time (s)"], lim)

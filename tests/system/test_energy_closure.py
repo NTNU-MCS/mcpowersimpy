@@ -52,6 +52,8 @@ def _check(path: Path, window: bool) -> None:
         sc = sc.model_copy(update={"runtime": rt})
     _, rep = verify_run(sc, run_scenario_v1(sc), check_unserved=False, check_curtailed=False)
     assert abs(rep["closure_rel"]) <= CLOSURE_TOL, rep["closure_rel"]
+    # The closure residual is the integrated solver residual (WP8, item 8): net of it, round-off.
+    assert abs(rep["closure_net_of_residual_rel"]) <= 1e-12, rep["closure_net_of_residual_rel"]
     soc = rep["soc_basis"]
     assert abs(soc["rest_rel"]) <= CLOSURE_TOL, soc
     assert abs(soc["quadrature_kwh"]) <= soc["quadrature_bound_kwh"] * (1 + 1e-9) + 1e-12, soc

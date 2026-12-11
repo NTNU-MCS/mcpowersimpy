@@ -20,6 +20,16 @@ Sharing rule of a balancing set: `single` (one unit), `priority` (all units have
 `balance_priority`; lower first), `droop` (all units in `droop` mode with a `Droop` law). The rule
 is `none` for an island without balancing units.
 
+Joint iteration (WP8 note). One Newton iteration solves the variables of all islands together
+and stops when the largest island residual is within `tol_pu`; the Jacobian reuse is also
+decided on that error. Islands without a coupling unit are therefore independent only to the
+solver tolerance: in the split scale-up (all ties open) a load change on side B changes the side-A
+results by at most 0.009 W (6 of 600 steps; 1e-9 pu of the 10 MVA base is 0.01 W). A per-island
+convergence test (block-wise Newton) would make them independent bit for bit but changes the
+iteration path, and with it the KPIs, of every multi-island scenario; it is planned for v1.1.
+The terminal energy closure of a run equals minus the integrated bus residual
+(`verification/checks.py`; `templates/system`: -1.02e-9 relative, net of the residual 5e-17).
+
 Canonical unit order (WP8). The network holds its units in name order, and the balance, the
 commit and every sum over units run in that order; the KPI book forms its totals over units with
 `math.fsum` (exactly rounded, independent of the order). Every tie between units is resolved by

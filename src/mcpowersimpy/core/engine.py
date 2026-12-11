@@ -103,6 +103,7 @@ class Engine:
         self.sup_every = sup.every_n_steps if sup is not None else 1
         self.steady_state_init = rt.initialization == "steady_state"
         self.decimation = scenario.logging.decimation
+        self._dead_buses: set[str] = set()
         self.unit_info = [  # configured; outputs in the scenario's declared order
             self._unit_info(u, self.net.buses) for u in self._declared_units()
         ]
@@ -206,7 +207,7 @@ class Engine:
                 out.append(f"bus.{name}.f_pu")
             out += [
                 f"bus.{name}.{c}"
-                for c in ("p_residual_w", "p_residual_pu", "unserved_w", "curtailed_w")
+                for c in ("p_residual_w", "p_residual_pu", "unserved_w", "curtailed_w", "dead")
             ]
         out += [f"tie.{t}.p_w" for t in self.net.ties]
         if self._has_fsm:
@@ -369,6 +370,11 @@ class Engine:
             problems = self._topology_problems(topo)
             if problems:
                 raise TopologyError(f"t = {t} s: " + "; ".join(problems))
+            # Dead buses (WP8, logged as bus.<b>.dead): islands with running units but no
+            # balancing unit, accepted above as a dead island (bus-loss interlock).
+            self._dead_buses = {
+                b for isl in topo.islands if isl.energised and not isl.balancing for b in isl.buses
+            }
             ramp_free = k == 0 and self.steady_state_init
             sol = self.solver.solve(t, dt, ramp_free)
             row = self._commit(k, t, dt, sol, ramp_free)
@@ -440,6 +446,7 @@ class Engine:
             row[f"bus.{name}.p_residual_pu"] = sol.bus_residual_pu[name]
             row[f"bus.{name}.unserved_w"] = unserved_at[name]
             row[f"bus.{name}.curtailed_w"] = curtailed_at[name]
+            row[f"bus.{name}.dead"] = 1.0 if name in self._dead_buses else 0.0
         for name, p in sol.tie_flows_w.items():
             row[f"tie.{name}.p_w"] = p
         if self.sequencer is not None:

@@ -174,8 +174,10 @@ def test_split_sides_are_independent() -> None:
     assert len(a_cols) > 50
     side_b = np.asarray(changed.timeseries.column("unit.thruster_b.terminal.P_W"))
     assert side_b[150] == 200.0e3  # the change took effect on side B
-    # Independent to the solver tolerance (1e-9 pu of the 10 MVA base = 0.01 W): the genset and
-    # AFE outputs of side A differ by at most 0.0086 W at 3 of 600 steps, the rest is identical.
+    # Independent to the solver tolerance (1e-9 pu of the 10 MVA base = 0.01 W): one Newton
+    # iteration solves all islands jointly and stops on the largest island residual, so a change
+    # on side B can change the iterations of side A (docs/modules/network_balance.md). Side A
+    # differs by at most 0.009 W (genset air-gap power) at 6 of 600 steps, the rest is identical.
     for n in a_cols:
         a, b = base.timeseries.column(n), changed.timeseries.column(n)
         assert np.allclose(a, b, rtol=1e-8, atol=1e-2), n
@@ -211,6 +213,10 @@ def test_full_mission_is_verified(name: str) -> None:
     limiting = np.asarray(ts.column("unit.battery_b.flag_limiting"))[6600:6630]
     assert np.all(limiting == 1.0)  # power limit, then also the 1 C current limit
     assert rep["e_unserved_kwh"] == pytest.approx(3.4043692, rel=1e-6)  # measured, see README
+    # Energised islands with a saturated balancing set (BESS power limit), not a blackout (WP8).
+    sup = out.summary["kpis"]["book"]["supply"]
+    assert sup["blackout"]["events"] == 0 and sup["saturation"]["events"] == 1
+    assert sup["saturation"]["max_duration_s"] == 30.0
     assert rep["e_unserved_kwh"] < DELAY_S * 2.0 * electrical_w(shaft_per_propulsor_w(10.0)) / 3.6e6
     afe_a = -np.asarray(ts.column("unit.afe_a.dc.P_W"))[6630:8100]
     assert afe_a.max() < 6.0e6  # within its rating after the tie closes

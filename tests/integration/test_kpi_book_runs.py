@@ -260,4 +260,6 @@ def test_dead_bus_demand_is_not_served() -> None:
     assert b["supply"]["unserved_kwh"] == pytest.approx(unserved, rel=1e-12)
     assert b["energy"]["load_served_kwh"] == pytest.approx(flows - unserved, rel=1e-12)
     assert b["energy"]["load_demand_kwh"] == pytest.approx(flows, rel=1e-12)
-    assert b["supply"]["blackout"]["events"] >= 1
+    assert b["supply"]["blackout"]["events"] >= 1  # a dead island (WP8: blackout vs saturation)
+    assert b["supply"]["blackout"]["basis"] == "dead islands"
+    assert b["supply"]["saturation"]["events"] == 0

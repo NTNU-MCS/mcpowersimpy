@@ -105,18 +105,35 @@ def _fuel_rate_kg_h(
     genset: Unit | None,
     genset_base_w: float,
     p_load_pu_on_genset_base: float,
+    basis: str = "legacy",
 ) -> float:
     """
     Estimate generator fuel-rate FOC [kg/h].
 
-    FOC(P) = SFOC(P) * P / 1000,
+    ``legacy`` (default): FOC(P) = SFOC(P / S_rating) * P / 1000 with P the electrical output
+    in kW (the v0.1 mapping: no generator loss, electrical basis). ``plant`` (WP8, opt-in): the
+    genset's own mapping ``fuel_rate_at`` (losses, fuel power basis, engine rating), the same
+    function the plant books its fuel with. The final fuel consumption is always computed by the
+    plant model; this function is only used by the strategy.
 
-    where SFOC is [g/kWh] and P is [kW]. The final fuel consumption in the
-    simulation is still computed by the plant model; this function is only used
-    by the PMS optimizer.
+    Memo (WP8): the value is a pure function of (basis, base, P) during a run and is kept on the
+    genset object, so the candidate grid evaluates each operating point once (results unchanged).
     """
     if genset is None:
         return 0.0
+    key = (basis, float(genset_base_w), float(p_load_pu_on_genset_base))
+    memo = genset.__dict__.setdefault("_strategy_foc_memo", {})
+    if key not in memo:
+        memo[key] = _fuel_rate_eval(genset, genset_base_w, p_load_pu_on_genset_base, basis)
+    return memo[key]
+
+
+def _fuel_rate_eval(
+    genset: Unit, genset_base_w: float, p_load_pu_on_genset_base: float, basis: str
+) -> float:
+    if basis == "plant":
+        p_w = max(0.0, float(p_load_pu_on_genset_base)) * max(float(genset_base_w), 1.0e-9)
+        return max(0.0, float(genset.fuel_rate_at(p_w)) * 3600.0)  # type: ignore[attr-defined]
 
     p_load_pu_on_genset_base = max(0.0, float(p_load_pu_on_genset_base))
     p_w = p_load_pu_on_genset_base * max(float(genset_base_w), 1.0e-9)
@@ -140,6 +157,42 @@ def _fuel_rate_kg_h(
     return max(0.0, sfoc_g_per_kwh * p_kw / 1000.0)
 
 
+def _sfoc_argument(genset: Unit, genset_base_w: float, p_pu: float, basis: str) -> float:
+    """Argument of the SFOC curve (its axis: load pu or kW) at the electrical output p_pu."""
+    p_w = max(0.0, float(p_pu)) * max(float(genset_base_w), 1.0e-9)
+    curve = genset._sfoc  # type: ignore[attr-defined]
+    if basis == "plant":
+        from mcpowersimpy.core.contract import StepContext
+
+        c = genset.cfg  # type: ignore[attr-defined]
+        ctx = StepContext(0.0, 1.0, genset._buses)  # type: ignore[attr-defined]
+        stator, fixed, gen = genset.losses_w(ctx, p_w, 0.0, on=True)  # type: ignore[attr-defined]
+        x = (
+            p_w + stator + fixed + gen
+            if c.fuel_power_basis in ("p_internal", "mechanical")
+            else p_w
+        )
+        base = (
+            c.engine_rated_power_w
+            if c.fuel_power_basis == "mechanical" and c.engine_rated_power_w is not None
+            else genset.s_rating(ctx)  # type: ignore[attr-defined]
+        )
+    else:
+        x = p_w
+        s_rating = genset.params.get("s_rating_va")
+        base = float(genset_base_w if s_rating is None else s_rating)
+    return x / max(base, 1.0e-9) if curve.axis == "load_pu" else x / 1000.0
+
+
+def _in_sfoc_range(genset: Unit, genset_base_w: float, p_pu: float, basis: str) -> bool:
+    """The operating point lies within the SFOC data points (no extrapolation; WP8 option)."""
+    curve = getattr(genset, "_sfoc", None)
+    if curve is None or len(curve.xs) < 2:
+        return True
+    x = _sfoc_argument(genset, genset_base_w, p_pu, basis)
+    return curve.xs[0] - 1e-12 <= x <= curve.xs[-1] + 1e-12
+
+
 def _linspace(lo: float, hi: float, n: int) -> list[float]:
     if n <= 1:
         return [0.5 * (lo + hi)]
@@ -155,6 +208,7 @@ def _evaluate_paper_candidate(
     p_d_pu: float,
     eta_c: float,
     eta_d: float,
+    basis: str = "legacy",
 ) -> dict[str, float] | None:
     """
     Evaluate one strategic-loading candidate using Miyazaki et al. Eq. (5).
@@ -182,9 +236,9 @@ def _evaluate_paper_candidate(
     eta_d = _clamp(eta_d, 1.0e-3, 1.0)
     eta = eta_c * eta_d
 
-    foc_direct = _fuel_rate_kg_h(genset, genset_base_w, p_l_pu)
-    foc_c = _fuel_rate_kg_h(genset, genset_base_w, p_c_pu)
-    foc_d = _fuel_rate_kg_h(genset, genset_base_w, p_d_pu)
+    foc_direct = _fuel_rate_kg_h(genset, genset_base_w, p_l_pu, basis)
+    foc_c = _fuel_rate_kg_h(genset, genset_base_w, p_c_pu, basis)
+    foc_d = _fuel_rate_kg_h(genset, genset_base_w, p_d_pu, basis)
 
     den = delta_d + delta_c * eta
     if den <= 1.0e-12 or foc_direct <= 1.0e-12:
@@ -236,9 +290,13 @@ def _select_paper_strategic_pair(
     min_discharge_delta_pu: float,
     min_alpha_c: float,
     max_alpha_c: float,
+    basis: str = "legacy",
+    bound_to_sfoc_range: bool = False,
 ) -> dict[str, float] | None:
     """
-    Linear-grid version of the paper's numerical solution.
+    Linear-grid version of the paper's numerical solution. With ``bound_to_sfoc_range`` (WP8,
+    opt-in) candidates whose charge or discharge point lies outside the SFOC data points are
+    skipped (no decision on an extrapolated curve).
 
     The paper notes that with linear interpolation the optimum is found by
     inspecting candidate PC and PD points. Here we use a bounded grid because
@@ -265,7 +323,11 @@ def _select_paper_strategic_pair(
 
     best: dict[str, float] | None = None
     for p_c in _linspace(pc_lo, pc_hi, candidate_count):
+        if bound_to_sfoc_range and not _in_sfoc_range(genset, genset_base_w, p_c, basis):
+            continue
         for p_d in _linspace(pd_lo, pd_hi, candidate_count):
+            if bound_to_sfoc_range and not _in_sfoc_range(genset, genset_base_w, p_d, basis):
+                continue
             result = _evaluate_paper_candidate(
                 genset=genset,
                 genset_base_w=genset_base_w,
@@ -274,6 +336,7 @@ def _select_paper_strategic_pair(
                 p_d_pu=p_d,
                 eta_c=eta_c,
                 eta_d=eta_d,
+                basis=basis,
             )
             if result is None:
                 continue
@@ -756,6 +819,12 @@ def apply_average_fuel_strategic_loading_pms(
     cycle_period_s = max(1.0, float(avg_cfg.get("cycle_period_s", 300.0)))
     candidate_count = max(3, int(avg_cfg.get("candidate_count", 31)))
     min_expected_saving_pct = float(avg_cfg.get("min_expected_saving_pct", 0.1))
+    fuel_basis = str(avg_cfg.get("fuel_basis", "legacy"))
+    if fuel_basis not in ("legacy", "plant"):
+        raise ValueError(
+            f"average_fuel_strategy.fuel_basis must be legacy or plant ({fuel_basis!r})"
+        )
+    bound_to_sfoc_range = bool(avg_cfg.get("bound_candidates_to_sfoc_range", False))
 
     p_c_min_pu = float(avg_cfg.get("p_c_min_pu", avg_cfg.get("p_high_min_pu", 0.65)))
     p_c_max_pu = float(avg_cfg.get("p_c_max_pu", avg_cfg.get("p_high_max_pu", 0.82)))
@@ -955,7 +1024,11 @@ def apply_average_fuel_strategic_loading_pms(
     p_c_pu = 0.0
     p_d_pu = 0.0
     p_l_pu = p_l_mean_pu
-    foc_direct = _fuel_rate_kg_h(genset, genset_base_w, p_l_mean_pu) if genset is not None else 0.0
+    foc_direct = (
+        _fuel_rate_kg_h(genset, genset_base_w, p_l_mean_pu, fuel_basis)
+        if genset is not None
+        else 0.0
+    )
     foc_avg = foc_direct
     saving_pct = 0.0
     alpha_c = 0.0
@@ -1020,6 +1093,8 @@ def apply_average_fuel_strategic_loading_pms(
                     min_discharge_delta_pu=min_discharge_delta_pu,
                     min_alpha_c=min_alpha_c,
                     max_alpha_c=max_alpha_c,
+                    basis=fuel_basis,
+                    bound_to_sfoc_range=bound_to_sfoc_range,
                 )
 
                 if plan is None:
