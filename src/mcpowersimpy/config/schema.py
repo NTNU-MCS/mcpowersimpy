@@ -885,6 +885,23 @@ class LoggingSpec(Strict):
     channels: list[str] = Field(default_factory=list)
 
 
+class VerificationSpec(Strict):
+    """Declared outcomes for ``mcpowersimpy verify`` (WP8; D4.2 Ch. 8 "verified" list).
+
+    A scenario with an intended trip, timeout or physical shortfall declares it here, so that the
+    check compares against the declaration instead of zero: ``expected_alarms`` and
+    ``expected_timeouts`` (PMS counts), ``expected_unserved_kwh`` and ``expected_curtailed_kwh``
+    (None: must be zero; a value: must equal it within ``rel_tol``). ``note`` states the reason.
+    """
+
+    expected_alarms: NonNegInt = 0
+    expected_timeouts: NonNegInt = 0
+    expected_unserved_kwh: float | None = Field(None, ge=0.0)
+    expected_curtailed_kwh: float | None = Field(None, ge=0.0)
+    rel_tol: float = Field(1.0e-6, gt=0.0)
+    note: str = ""
+
+
 class Scenario(Strict):
     schema_version: Literal[1]
     meta: Meta = Field(default_factory=Meta)
@@ -897,6 +914,7 @@ class Scenario(Strict):
     pms: PmsSpec | None = None
     kpi: KpiSpec = Field(default_factory=KpiSpec)
     logging: LoggingSpec = Field(default_factory=LoggingSpec)
+    verification: VerificationSpec | None = None
 
     @model_validator(mode="before")
     @classmethod

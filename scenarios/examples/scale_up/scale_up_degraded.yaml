@@ -13,6 +13,10 @@ meta:
   name: scale_up_degraded
   description: Two-sided scale-up exemplar, AFE B trip in slow steaming, BESS ride-through, MVDC tie closed after 30 s
   operation_case: scale_up_degraded
+verification:  # declared outcome for `mcpowersimpy verify` (WP8)
+  expected_unserved_kwh: 3.4043692
+  rel_tol: 1.0e-6
+  note: AFE B trip in slow steaming; the 1.5 MW battery power limit binds during the 30 s ride-through (README)
 pms:
   interlocks:
   - name: bess_ride_through_on_afe_b_trip

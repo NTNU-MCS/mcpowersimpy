@@ -58,6 +58,7 @@ types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
 | `timeline` | time-triggered commands |
 | `kpi` | settings of the KPI book (`dc_link_tol_pu`, `soc_ref`, `reserve_target_w`, `weights`, `prices`; `docs/modules/kpi_book.md`) |
 | `logging` | output profile |
+| `verification` | declared outcomes for `mcpowersimpy verify` (WP8): `expected_alarms`, `expected_timeouts`, `expected_unserved_kwh`, `expected_curtailed_kwh` (None: must be zero), `rel_tol` (1e-6), `note`; `docs/modules/verification.md` |
 
 ## Buses and ties
 

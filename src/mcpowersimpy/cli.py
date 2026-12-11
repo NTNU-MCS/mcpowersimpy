@@ -2,6 +2,8 @@
 
     mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
     mcpowersimpy report RUN_DIR [--recompute-book]
+    mcpowersimpy verify RUN_DIR [--scenario FILE] [--fit-evidence FILE ...] [--dt-study FILE]
+                        [--strict]
     mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
     mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
                        [--jobs N] [--format parquet|csv]
@@ -19,7 +21,7 @@ import sys
 import time
 from pathlib import Path
 
-COMMANDS = ("run", "report", "compare", "sweep", "trace")
+COMMANDS = ("run", "report", "verify", "compare", "sweep", "trace")
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -44,6 +46,20 @@ def _report(args: argparse.Namespace) -> int:
     report = generate_report(Path(args.run_dir), args.recompute_book)
     print(f"[mcpowersimpy] Report written to: {report}")
     return 0
+
+
+def _verify(args: argparse.Namespace) -> int:
+    from mcpowersimpy.verification.folder import verify_run_dir
+    from mcpowersimpy.verification.verdict import ITEM_TITLES
+
+    ev = [Path(p) for p in args.fit_evidence] if args.fit_evidence else None
+    dt = [Path(args.dt_study)] if args.dt_study else None
+    res = verify_run_dir(Path(args.run_dir), args.scenario, ev, dt)
+    for k, it in res["items"].items():
+        print(f"  {k} {ITEM_TITLES[k]:<13s} {it['verdict']}")
+    state = "verified" if res["verified"] else "NOT verified"
+    print(f"[mcpowersimpy] {res['scenario']}: {state} -> {Path(args.run_dir) / 'verify.md'}")
+    return 1 if args.strict and not res["verified"] else 0
 
 
 def _compare(args: argparse.Namespace) -> int:
@@ -116,6 +132,15 @@ def _parser() -> argparse.ArgumentParser:
     rp.add_argument("run_dir")
     rp.add_argument("--recompute-book", action="store_true")
     rp.set_defaults(fn=_report)
+    v = sub.add_parser("verify", help="D4.2 Ch. 8 verdicts of a run folder (verify.json, .md)")
+    v.add_argument("run_dir")
+    v.add_argument("--scenario", default=None, help="scenario file (default: the recorded one)")
+    v.add_argument(
+        "--fit-evidence", action="append", default=None, help="fit evidence JSON (repeatable)"
+    )
+    v.add_argument("--dt-study", default=None, help="dt-study record JSON")
+    v.add_argument("--strict", action="store_true", help="exit code 1 if not verified")
+    v.set_defaults(fn=_verify)
     c = sub.add_parser("compare", help="paired-run comparison (D4.2 Ch. 8 gains)")
     c.add_argument("base", help="baseline run folder")
     c.add_argument("opt", help="optimised run folder")

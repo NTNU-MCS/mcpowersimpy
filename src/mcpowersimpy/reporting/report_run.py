@@ -433,6 +433,21 @@ def write_kpi_report(
     status = "PASS" if all(r[2] == "PASS" for r in checks) else "CHECK"
     L += ["", f"## Checks (D4.2 Ch. 8): {status}", ""]
     L += _table(["Check", "Value", "Result"], checks, 9)
+    vpath = path.parent.parent / "verify.json"
+    if vpath.exists():  # written by `mcpowersimpy verify` (WP8)
+        from mcpowersimpy.verification.verdict import ITEM_TITLES
+
+        ver = json.loads(vpath.read_text(encoding="utf-8"))
+        state = "verified" if ver.get("verified") else "NOT verified"
+        L += ["", f"## Verification (D4.2 Ch. 8 'verified' list): {state}", ""]
+        L += _table(
+            ["Item", "Verdict", "Basis"],
+            [
+                [f"{k} {ITEM_TITLES.get(k, '')}", it["verdict"], "; ".join(it["reasons"])]
+                for k, it in ver["items"].items()
+            ],
+        )
+        L += ["", "Per-unit loss-map verdicts: `verify.md` in the run folder."]
     e, f, h2, em = (
         book.get("energy", {}),
         book.get("fuel", {}),

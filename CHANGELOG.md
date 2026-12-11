@@ -78,6 +78,30 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- `mcpowersimpy verify RUN_DIR` (WP8; `docs/modules/verification.md`, D4.2 Ch. 8 "verified"
+  list): one verdict per item (1 sequences, 2 conservation, 3 limits, 4 loss maps, 5 numerics,
+  6 KPI targets; PASS, FAIL, PASS (flagged), N/A with reasons), `verify.json` and `verify.md`
+  in the run folder and a verification section in `kpi_report.md`. The scenario is reloaded from
+  the recorded chain (LF SHA-256 checked). Item 4 classifies every loss-model source against the
+  new fit evidence `data/generic/efficiency/fit_evidence.json` (`tools/fit_loss.py`): published
+  curves within +-0.3 % PASS (flag `scaled` for per-unit curves), proxies (diode-rectifier curve
+  as AFE efficiency, Ghimire drive chain outside its class) and synthetic data N/A; item 5 reads
+  the dt-study record by scenario fingerprint; item 6 with a rule-based EEMS is N/A (targets
+  assessed with optimised strategies in T4.4). Declared outcomes in a new optional scenario
+  block `verification` (`scale_up_degraded` declares its 3.4043692 kWh unserved). The checks of
+  `tests/system/verification.py` moved into `mcpowersimpy.verification` (tests re-export them).
+- Time-step study `tools/dt_study.py` (WP8; `docs/verification/dt_study.md`, `dt_study.json`):
+  every curated example at dt = 0.25, 0.5, 1 and 2 s over a common horizon, supervisor and PMS
+  periods held in seconds; all 13 within the bounds (fuel, H2 and specific fuel 0.5 %, losses
+  1 %, SoC 0.005, closures 1e-8); largest specific-fuel deviation 0.046 % (scale-up, stochastic
+  hotel load), SST vessel cases below 2e-4 %.
+- CI recipe `.github/workflows/kpi-reports.yml` with `tools/ci_reports.py` (WP8; D4.2
+  Conclusion): run, verify and report of every curated example and template, paired
+  comparisons, verdict summary and artifact; dt study on manual dispatch. Local result: all 17
+  verified (`docs/verification/wp8_verification.md`).
+- In-process command-line tests (WP8; `tests/system/test_cli_inprocess.py`): C2 and C3 windows
+  through `run`, `verify`, `report` and `compare` (gains equal to the books), `sweep`, so that the
+  C3 strategy and `compare` run in the fast tier on every OS and Python version.
 - Generic rule-based EEMS `GensetPeakShaving` (WP8; `docs/modules/genset_peak_shaving.md`): genset
   peak shaving and low-load recharge by BESS converters, configured by unit lists (groups of
   watched gensets and the converters they may command) instead of role names, so the same

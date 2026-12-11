@@ -1,11 +1,12 @@
 # Command line
 
 Module: `mcpowersimpy.cli` (with `reporting.report_run`, `reporting.compare`, `config.sweep`,
-`loads.mission`, `loads.mcsimpy_bridge`). WP5; `trace` WP6.
+`loads.mission`, `loads.mcsimpy_bridge`, `verification`). WP5; `trace` WP6; `verify` WP8.
 
 ```
 mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
 mcpowersimpy report RUN_DIR [--recompute-book]
+mcpowersimpy verify RUN_DIR [--scenario FILE] [--fit-evidence FILE ...] [--dt-study FILE] [--strict]
 mcpowersimpy compare BASE_RUN OPT_RUN [--out DIR] [--weights FILE] [--strict]
 mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--out DIR]
                    [--jobs N] [--format parquet|csv]
@@ -21,6 +22,19 @@ before; `mcpowersimpy-run` and `mcpowersimpy-report` remain as aliases of `run` 
 Validates and runs a schema v1 scenario and writes the run folder: `run.json` (run record with
 the KPI book, bus bases, unit ratings and the event logs; `docs/modules/logging.md`) and the time
 series (`timeseries.parquet` or `.csv`).
+
+## verify
+
+Forms the verdicts of the D4.2 Ch. 8 "verified" list for a run folder (WP8,
+`docs/modules/verification.md`): items 1 sequences, 2 conservation, 3 limits, 4 loss maps,
+5 numerics, 6 KPI targets, each PASS, FAIL, PASS (flagged) or N/A with the reasons. Writes
+`RUN_DIR/verify.json` and `verify.md`; `report` then adds a verification section. The scenario
+is reloaded from the recorded file chain (its LF SHA-256 must equal the run record) or from
+`--scenario`; declared outcomes come from its `verification` block. Item 4 reads the fit
+evidence (default `data/generic/efficiency/fit_evidence.json`; case packs pass their own with
+`--fit-evidence`), item 5 the dt-study record (default `docs/verification/dt_study.json`).
+Needs the logging profile `standard` or `full` at decimation 1. `--strict`: exit code 1 if the
+run is not verified.
 
 ## report
 

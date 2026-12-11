@@ -9,12 +9,16 @@ cases C1 to C3 and the C2 plant with the generic EEMS (WP8) run in the slow tier
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pytest
-from helpers import EXAMPLES, TEMPLATES, run_in_memory, scenario_params
+from helpers import EXAMPLES, REPO_ROOT, TEMPLATES, run_in_memory, scenario_params
+from scenario_discovery import discover_scenarios
 from verification import CLOSURE_TOL, verify_run
+
+from mcpowersimpy.verification.verdict import chain_fingerprint, verify
 
 KNOWN_ISSUES: dict[str, str] = {}
 SST_VESSEL = frozenset(
@@ -40,7 +44,21 @@ def _verified(path: Path):
     problems, report = verify_run(scenario, outputs)
     assert problems == []
     assert abs(report["closure_rel"]) <= CLOSURE_TOL
+    # D4.2 Ch. 8 verdicts (WP8): no FAIL; item 5 PASS for the curated examples (dt study).
+    res = verify(scenario, outputs, fingerprint_sha=chain_fingerprint(path))
+    assert res["verified"], {k: v["verdict"] for k, v in res["items"].items()}
+    if path.is_relative_to(EXAMPLES):
+        assert res["items"]["5"]["verdict"] == "PASS"
     return outputs, report
+
+
+def test_dt_study_covers_every_curated_example() -> None:
+    """The dt-study record holds every curated example with its current fingerprint (rerun
+    ``tools/dt_study.py`` after editing an example), and all are within the bounds."""
+    rec = json.loads((REPO_ROOT / "docs/verification/dt_study.json").read_text(encoding="utf-8"))
+    fps = {r["sha256"]: r["verdict"] for r in rec["scenarios"].values()}
+    for p in discover_scenarios(EXAMPLES, recursive=True):
+        assert fps.get(chain_fingerprint(p)) == "PASS", p
 
 
 @pytest.mark.parametrize("path", PARAMS)

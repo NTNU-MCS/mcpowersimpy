@@ -28,7 +28,10 @@ pytest -q -m "not slow"
 # timeseries.parquet (--format csv for CSV; v0.1 scenario files: tools/migrate_v01.py)
 mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml --out outputs/c1
 
-# Report (KPI book, power flow, event log, plots) of that run folder
+# D4.2 Ch. 8 verdicts (items 1 to 6) of that run folder: verify.json, verify.md
+mcpowersimpy verify outputs/c1
+
+# Report (KPI book, power flow, event log, plots, verification) of that run folder
 mcpowersimpy report outputs/c1
 
 # Paired runs (D4.2 Ch. 8): baseline vs compared strategy, gains and fairness checks

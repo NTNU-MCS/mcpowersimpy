@@ -1,0 +1,77 @@
+name: KPI reports
+
+# Regenerates the KPI reports of the curated examples and templates (D4.2 Conclusion:
+# "continuous-integration recipes that regenerate KPI reports"): run, verify (D4.2 Ch. 8
+# items 1 to 6), report and paired comparisons; the reports are kept as an artifact. The
+# time-step study is long (about 20 min on four cores) and runs on manual dispatch only.
+
+on:
+  push:
+    branches: [v1-dev]
+    paths:
+      - "src/**"
+      - "scenarios/**"
+      - "data/generic/**"
+      - "tools/ci_reports.py"
+      - "tools/dt_study.py"
+      - ".github/workflows/kpi-reports.yml"
+  workflow_dispatch:
+    inputs:
+      dt_study:
+        description: "Also run the time-step study (tools/dt_study.py)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kpi-reports-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MPLBACKEND: Agg
+
+jobs:
+  reports:
+    name: KPI reports (ubuntu / Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run, verify and report the curated examples and templates
+        run: python tools/ci_reports.py --out outputs/ci_reports --jobs 2
+
+      - name: Time-step study
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dt_study }}
+        run: |
+          python tools/dt_study.py --jobs 2
+          cp docs/verification/dt_study.md docs/verification/dt_study.json outputs/ci_reports/
+
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kpi-reports
+          path: |
+            outputs/ci_reports/**/run.json
+            outputs/ci_reports/**/verify.json
+            outputs/ci_reports/**/verify.md
+            outputs/ci_reports/**/report/**
+            outputs/ci_reports/**/compare.*
+            outputs/ci_reports/summary.md
+            outputs/ci_reports/dt_study.*
+          retention-days: 14
+          if-no-files-found: warn
