@@ -88,9 +88,39 @@ def test_sources_by_file_and_coefficients() -> None:
     assert out["t"][0]["verdict"] == "N/A" and "standard" in out["t"][0]["reason"]
 
 
+def _evidence_diff(a: object, b: object, path: str = "") -> list[str]:
+    """Differences between two evidence documents: structure, strings, hashes and flags exact,
+    floats within 1e-9 absolute (fit errors are fractions against a 3e-3 target; least-squares
+    round-off differs in the last digits between numpy releases)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        if set(a) != set(b):
+            return [f"{path}: keys {sorted(set(a) ^ set(b))}"]
+        return [d for k in a for d in _evidence_diff(a[k], b[k], f"{path}.{k}")]
+    if isinstance(a, list) and isinstance(b, list):
+        if len(a) != len(b):
+            return [f"{path}: length {len(a)} != {len(b)}"]
+        return [
+            d for i, (u, v) in enumerate(zip(a, b)) for d in _evidence_diff(u, v, f"{path}[{i}]")
+        ]
+    if isinstance(a, float) and isinstance(b, float):
+        return [] if abs(a - b) <= 1e-9 else [f"{path}: {a} != {b}"]
+    return [] if a == b and type(a) is type(b) else [f"{path}: {a!r} != {b!r}"]
+
+
 def test_tracked_fit_evidence_is_current() -> None:
     text = (REPO_ROOT / "data/generic/efficiency/fit_evidence.json").read_text(encoding="utf-8")
-    assert json.loads(text) == json.loads(ev.dump(ev.build_fit_evidence(REPO_ROOT)))
+    fresh = json.loads(ev.dump(ev.build_fit_evidence(REPO_ROOT)))
+    assert _evidence_diff(json.loads(text), fresh) == []
+
+
+def test_evidence_diff_tolerates_round_off_only() -> None:
+    a = {"files": [{"sha256": "x", "err": 4.86560287e-4, "passes": True}]}
+    assert (
+        _evidence_diff(a, {"files": [{"sha256": "x", "err": 4.86560288e-4, "passes": True}]}) == []
+    )
+    assert _evidence_diff(a, {"files": [{"sha256": "x", "err": 4.9e-4, "passes": True}]})
+    assert _evidence_diff(a, {"files": [{"sha256": "y", "err": 4.86560287e-4, "passes": True}]})
+    assert _evidence_diff(a, {"files": [{"sha256": "x", "err": 4.86560287e-4, "passes": 1}]})
 
 
 def test_declared_outcomes_and_dt_record(tmp_path: Path) -> None:

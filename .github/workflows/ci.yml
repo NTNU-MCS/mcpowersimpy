@@ -20,7 +20,8 @@ jobs:
   test:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # Full suite: about 15 min locally, about twice that on a hosted runner.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:

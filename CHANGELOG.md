@@ -785,6 +785,10 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Duplicate and superseded scenario variants.
 
 ### Fixed
+- CI (WP8): the check of the tracked fit evidence compares floats within 1e-9 absolute (structure,
+  hashes and flags exact); least-squares round-off differs between numpy releases by up to 2e-12
+  and failed every CI job on the first push. The test job timeout is 60 min (full suite about
+  15 min locally, about twice that on a hosted runner).
 - Trace writer (WP7): the sidecar `<stem>.meta.json` is written with LF line endings on every
   platform (was CRLF on Windows), as the CSV.
 - README and `docs/modules/cli.md` (WP7): line continuation of the `trace` examples.
