@@ -2,7 +2,7 @@
 # ideal source. Reference steps 20 -> 95 -> 50 kW with the 0.1 pu/s ramp (95 kW lies in the
 # high-power decay regime, p > 0.9), then a stop at 300 s
 # (one start/stop increment of the voltage decay). Public data, provenance in
-# data/generic/SOURCES.md:
+# share/data/generic/SOURCES.md:
 #   polarization: Reddy et al. 2024, Table III (linear form; 120.4 kW at I_max, rated 100 kW so
 #                 that the rating stays reachable at the end of life, docs/modules/fuel_cell.md)
 #   efficiency:   Najjaran and Skjetne 2025, Fig. 2 (net efficiency vs load, BoP lumped)
@@ -52,7 +52,7 @@ units:
     bop: {type: lumped}
     fuel:
       basis: sfc
-      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
       quantity: eta
       power_col: p_pu
       power_unit: pu

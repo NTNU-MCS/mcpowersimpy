@@ -92,7 +92,7 @@ below the minimum draw in RUN).
 unit field `v_ref_pu`. Defaults reproduce the reference model.
 
 Converter curve of record for generic option-A data: the boost DC/DC model of Ghimire et al.
-(2022, Table VIII, quadratic loss fit; `data/generic/SOURCES.md`). Reddy et al. (2024) also model
+(2022, Table VIII, quadratic loss fit; `share/data/generic/SOURCES.md`). Reddy et al. (2024) also model
 the fuel-cell converter as a unidirectional boost.
 
 ## Notation and equation differences

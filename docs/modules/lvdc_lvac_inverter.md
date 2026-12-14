@@ -48,7 +48,7 @@ reproduce the reference model.
 
 Generic public data for the 2-D map: CEC inverter test data (efficiency at six load levels and
 three DC voltages), used as a PV central-inverter proxy for a generic DC/AC stage
-(`data/generic/SOURCES.md`, WP2 commit d).
+(`share/data/generic/SOURCES.md`, WP2 commit d).
 
 ## Tests
 

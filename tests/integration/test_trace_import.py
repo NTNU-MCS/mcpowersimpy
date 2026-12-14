@@ -19,8 +19,11 @@ from helpers import REPO_ROOT, run_clean_problems
 from mcpowersimpy.config.overlay import load_scenario_v1
 from mcpowersimpy.core.engine import run_scenario_v1
 
-MOTOR = REPO_ROOT / "data/generic/drive/ghimire2022_motor_eta_vs_load.csv"
-INVERTER = REPO_ROOT / "data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+MOTOR = REPO_ROOT / "src/mcpowersimpy/share/data/generic/drive/ghimire2022_motor_eta_vs_load.csv"
+INVERTER = (
+    REPO_ROOT
+    / "src/mcpowersimpy/share/data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+)
 RATING = 500e3
 DT = 1.0
 STEPS = 600

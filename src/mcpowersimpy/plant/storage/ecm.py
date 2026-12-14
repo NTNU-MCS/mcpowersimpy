@@ -16,7 +16,7 @@ with n_s cells in series and n_p strings in parallel:
 
 The coefficients come from a CSV file (columns ``parameter``, ``unit``, ``b0``,
 ``b1_per_soh_pct``, ``b2_per_degc``, ``b3_per_soc_pct``; units ``ohm``, ``milli_ohm``,
-``micro_ohm``, ``farad``), for example ``data/generic/battery/tran2021_lfp_ecm_coefficients.csv``,
+``micro_ohm``, ``farad``), for example ``@generic/battery/tran2021_lfp_ecm_coefficients.csv``,
 or inline (``coefficients``, ohm and F). A law that gives a non-positive value inside the clamp
 ranges is rejected at the first evaluation (error).
 """

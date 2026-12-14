@@ -2,8 +2,8 @@
 
     python tools/gen_chen2023.py
 
-Reads data/generic/converters/dab_chen2023_4kv1kv.csv (both directions, signed power) and writes
-data/generic/converters/dab_chen2023_forward_pu.csv and dab_chen2023_reverse_pu.csv with the
+Reads share/data/generic/converters/dab_chen2023_4kv1kv.csv (both directions, signed power) and writes
+share/data/generic/converters/dab_chen2023_forward_pu.csv and dab_chen2023_reverse_pu.csv with the
 columns ``load_pu`` (|power| in pu of the 200 kW prototype rating, ascending) and ``eta``, for
 the ``forward`` and ``reverse`` parts of a ``directional`` efficiency (``pwl_csv_1d``; give
 ``rating_w`` for a converter of another size). Values are copied, not refitted. Forward is
@@ -16,7 +16,18 @@ import csv
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-CONV = ROOT / "data" / "generic" / "converters"
+CONV = (
+    ROOT
+    / "src"
+    / "mcpowersimpy"
+    / "share"
+    / "src"
+    / "mcpowersimpy"
+    / "share"
+    / "data"
+    / "generic"
+    / "converters"
+)
 SOURCE = CONV / "dab_chen2023_4kv1kv.csv"
 DIRECTIONS = {"forward": "forward_mv_to_lv", "reverse": "reverse_lv_to_mv"}
 

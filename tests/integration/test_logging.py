@@ -137,7 +137,7 @@ def test_run_record(tmp_path: Path) -> None:
     assert rec["software"]["mcpowersimpy"]
     assert rec["git"] is None or len(rec["git"]["commit"]) == 40
     for entry in rec["provenance"]:  # relative when below the working directory
-        assert entry["path"].startswith("data/generic/")
+        assert entry["path"].startswith("src/mcpowersimpy/share/data/generic/")
 
 
 def test_report_on_a_v1_run(tmp_path: Path) -> None:

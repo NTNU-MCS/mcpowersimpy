@@ -3,7 +3,7 @@
 
     python tools/ci_reports.py [--out outputs/ci_reports] [--jobs 2] [--page FILE] [--only NAME ...]
 
-For every scenario under ``scenarios/examples`` and ``scenarios/templates``: ``mcpowersimpy run``
+For every scenario under ``share/examples`` and ``share/templates``: ``mcpowersimpy run``
 (run folder), ``mcpowersimpy verify`` (``verify.json``, ``verify.md``; D4.2 Ch. 8 items 1 to 6)
 and ``mcpowersimpy report``; then ``mcpowersimpy compare`` for the paired runs in ``PAIRS``. Writes
 ``summary.md`` (verdict table, also appended to ``$GITHUB_STEP_SUMMARY`` when set) and, with
@@ -168,10 +168,10 @@ def main() -> int:
             "3. limits: battery SoC inside [soc_min, soc_max], DC links within tolerance, unserved "
             "and curtailed energy zero or as declared;",
             "4. loss maps: stage efficiency in (0, 1] at every step with through power, each "
-            "loss-model source against the fit evidence (`data/generic/efficiency/"
+            "loss-model source against the fit evidence (`@generic/efficiency/"
             "fit_evidence.json`, +-0.3 % absolute; proxies N/A);",
             "5. numerics: all channels finite, solver converged, time-step sensitivity from "
-            "`docs/verification/dt_study.json`;",
+            "`@mcpowersimpy/verification/dt_study.json` (page `docs/verification/dt_study.md`);",
             "6. KPI targets: assessed with optimised strategies in T4.4 "
             "(`docs/verification/generic_eems.md`).",
             "",

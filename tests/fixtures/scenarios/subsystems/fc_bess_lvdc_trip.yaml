@@ -11,7 +11,7 @@
 # Stack data as in units/fuel_cell_pr.yaml; FC converter: Ghimire et al. 2022 boost quadratic
 # loss fit on 100 kW (units/fuel_cell_system_cr.yaml). BESS: synthetic 100 kWh (125 Ah at the
 # 800 V mid-point of the generic linear OCV), constant 97 % converter. Provenance in
-# data/generic/SOURCES.md.
+# share/data/generic/SOURCES.md.
 schema_version: 1
 meta:
   name: fc_bess_lvdc_trip
@@ -46,7 +46,7 @@ units:
     bop: {type: lumped}
     fuel:
       basis: sfc
-      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
       quantity: eta
       power_col: p_pu
       power_unit: pu
@@ -91,7 +91,7 @@ units:
   mode: Vdc
   params:
     q_nom_ah: 125.0
-    ocv: {type: csv, file: data/generic/battery/ocv_linear.csv}
+    ocv: {type: csv, file: "@generic/battery/ocv_linear.csv"}
     soc_init: 0.6
     soc_min: 0.2
     soc_max: 0.8

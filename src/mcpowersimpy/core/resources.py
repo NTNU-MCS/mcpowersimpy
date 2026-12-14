@@ -15,19 +15,28 @@ def find_repo_root(start: Path) -> Path:
     return start
 
 
-BUILTIN_DATA_ROOTS = ("generic",)
+# Package data shipped with mcpowersimpy (wheel and checkout alike): curated examples, templates,
+# generic data and the verification records read by ``mcpowersimpy verify``.
+SHARE = Path(__file__).resolve().parents[1] / "share"
+BUILTIN_DATA_ROOTS = ("mcpowersimpy", "generic")
 
 
 def data_root(name: str) -> Path:
     """Directory of the named data root (``@<name>/<path>`` in scenario files).
 
-    Built-in: ``generic`` = ``data/generic`` of the repository checkout. Other roots come from
-    the entry-point group ``mcpowersimpy.data_roots`` (a callable returning a directory). All
-    roots pass through this function, so the generic data can later be served as package data
-    (``importlib.resources``) without a change in scenario syntax (package review S1, WP9).
+    Built-in roots, both inside the installed package (``mcpowersimpy/share``):
+
+    - ``mcpowersimpy``: ``share/`` with ``examples/``, ``templates/``, ``data/generic/`` and
+      ``verification/``, for example ``@mcpowersimpy/examples/sst_vessel/sst_vessel.yaml``;
+    - ``generic``: ``share/data/generic`` (short form for the generic data).
+
+    Other roots come from the entry-point group ``mcpowersimpy.data_roots`` (a callable
+    returning a directory), for example the data root of a case pack.
     """
+    if name == "mcpowersimpy":
+        return SHARE
     if name == "generic":
-        return find_repo_root(Path(__file__).resolve().parent) / "data" / "generic"
+        return SHARE / "data" / "generic"
     from mcpowersimpy.core.plugins import GROUP_DATA_ROOTS, load_group
 
     plugins = load_group(GROUP_DATA_ROOTS, BUILTIN_DATA_ROOTS)
@@ -44,9 +53,9 @@ def resolve_data_path(path_str: str, base_dir: Path) -> Path:
       0) ``@<root>/<path>``: relative to the named data root (``data_root``)
       1) absolute path
       2) relative to scenario base_dir
-      3) relative to repo root (pyproject.toml) above base_dir
-      4) relative to the checkout holding the package (WP5: an overlay outside the repository
-         that extends a repository scenario keeps its ``data/generic/...`` paths)
+      3) relative to the project root (pyproject.toml) above base_dir
+      4) relative to the checkout holding the package (development: an overlay outside the
+         repository that extends a test fixture keeps its ``tests/fixtures/data/...`` paths)
     """
     if path_str.startswith("@"):
         name, _, rel = path_str[1:].partition("/")

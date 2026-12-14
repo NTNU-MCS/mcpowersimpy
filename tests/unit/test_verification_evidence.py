@@ -11,6 +11,7 @@ import pytest
 from helpers import FIXTURES, REPO_ROOT, run_in_memory
 
 from mcpowersimpy.config.schema import VerificationSpec
+from mcpowersimpy.core.resources import data_root
 from mcpowersimpy.verification import evidence as ev
 from mcpowersimpy.verification.checks import verify_run
 from mcpowersimpy.verification.verdict import chain_fingerprint, verify
@@ -108,8 +109,10 @@ def _evidence_diff(a: object, b: object, path: str = "") -> list[str]:
 
 
 def test_tracked_fit_evidence_is_current() -> None:
-    text = (REPO_ROOT / "data/generic/efficiency/fit_evidence.json").read_text(encoding="utf-8")
-    fresh = json.loads(ev.dump(ev.build_fit_evidence(REPO_ROOT)))
+    text = (
+        REPO_ROOT / "src/mcpowersimpy/share/data/generic/efficiency/fit_evidence.json"
+    ).read_text(encoding="utf-8")
+    fresh = json.loads(ev.dump(ev.build_fit_evidence(data_root("mcpowersimpy"))))
     assert _evidence_diff(json.loads(text), fresh) == []
 
 

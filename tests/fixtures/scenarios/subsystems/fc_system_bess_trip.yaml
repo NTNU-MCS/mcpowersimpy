@@ -6,7 +6,7 @@
 #   120 s   FC trip (one event: the converter is part of the unit): the BESS takes the full load
 # Stack and converter data as in units/fuel_cell_system_cr.yaml (the same 100 kW stack and
 # boost converter as option A; fuel and decay on the stack net power); BESS as in
-# fc_bess_lvdc_trip.yaml. Provenance in data/generic/SOURCES.md.
+# fc_bess_lvdc_trip.yaml. Provenance in share/data/generic/SOURCES.md.
 schema_version: 1
 meta:
   name: fc_system_bess_trip
@@ -42,7 +42,7 @@ units:
       efficiency: {type: quadratic_loss, a0_w: 42.8558, a1: 0.00242875, a2_per_w: 8.38259e-7}
     fuel:
       basis: sfc
-      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
       quantity: eta
       power_col: p_pu
       power_unit: pu
@@ -73,7 +73,7 @@ units:
   mode: Vdc
   params:
     q_nom_ah: 125.0
-    ocv: {type: csv, file: data/generic/battery/ocv_linear.csv}
+    ocv: {type: csv, file: "@generic/battery/ocv_linear.csv"}
     soc_init: 0.6
     soc_min: 0.2
     soc_max: 0.8

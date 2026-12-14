@@ -1,7 +1,7 @@
 """Shared pytest configuration.
 
 - Every test runs with the repository root as working directory, so scenario data paths
-  such as ``data/generic/...`` resolve identically on all platforms.
+  such as ``share/data/generic/...`` resolve identically on all platforms.
 - Markers (registered in pyproject.toml): ``slow`` (long scenario runs, e.g. 6 h missions)
   and ``case_pack`` (needs the git-ignored project folders; skipped when they are absent).
 """

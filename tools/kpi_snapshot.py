@@ -13,7 +13,7 @@ Usage (from the repository root)::
                                          [--map OLD_PATH=NEW_PATH ...]
 
 ``capture`` runs every scenario (default: every runnable file found by
-``tests/scenario_discovery.py`` below ``scenarios/templates/``, ``scenarios/examples/`` and
+``tests/scenario_discovery.py`` below ``share/templates/``, ``share/examples/`` and
 ``tests/fixtures/scenarios/``, recursively; mission-generator specs ``*.mission.yaml`` are inputs,
 not scenarios, and are skipped; ``--glob`` replaces the default) in a process pool and stores the flattened run KPIs (``summary["kpis"]``: dotted keys, list items as ``[i]``). For the
 regression scenarios of ``tests/regression/_kpis.CASE_SETS`` it adds their regression KPIs under
@@ -149,7 +149,7 @@ def scenario_files(globs: list[str] | None, include_local: bool) -> list[str]:
 
 def capture(out: Path | None, globs: list[str] | None, jobs: int, include_local: bool) -> Path:
     commit = _git("rev-parse", "--short", "HEAD") or "unknown"
-    dirty = bool(_git("status", "--porcelain", "--", "src", "scenarios", "data"))
+    dirty = bool(_git("status", "--porcelain", "--", "src", "tests/fixtures"))
     if out is None:
         out = REPO / "outputs" / "kpi_snapshots" / f"{commit}{'-dirty' if dirty else ''}.json"
     if include_local:

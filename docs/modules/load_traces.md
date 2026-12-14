@@ -100,7 +100,7 @@ Stage j maps its input power P_j to its output power P_{j+1}:
     basis output:  P_j     = P_{j+1} / eta_j(P_{j+1})  explicit inverse
 
 Use `output` for curves referred to the output power, such as the Ghimire et al. 2022 motor and
-inverter curves in `data/generic/` ("x = load in % of rated power, taken as output power").
+inverter curves in `share/data/generic/` ("x = load in % of rated power, taken as output power").
 eta is clamped at its end values (Najjaran and Skjetne 2025 hold the efficiency below 5 % load;
 the Ghimire tables start at 0.05 pu); there is no standby loss, so P(0) = 0.
 
@@ -146,7 +146,7 @@ bit for bit, sidecar keys, energy, rejected input).
 - P. Ghimire, M. Zadeh, J. Thorstensen, E. Pedersen, "Data-driven efficiency modeling and
   analysis of all-electric ship powertrain: a comparison of power system architectures", IEEE
   Trans. Transp. Electrific. 8(2) (2022) 1930-1943, Table VIII (motor and inverter models;
-  `data/generic/SOURCES.md`).
+  `share/data/generic/SOURCES.md`).
 - S. Najjaran, R. Skjetne, "Nested optimal energy scheduling and power allocation for
   zero-emission high-speed passenger vessels", Ocean Engineering 322 (2025) 120223, Sec. 2.3.5
   (inverter and motor efficiency, constant below 5 % load).

@@ -38,12 +38,12 @@ The equations of the energy closures are in the docstring of `verification/check
 A scenario with an intended trip, timeout or physical shortfall declares it in its
 `verification` block (`config.schema.VerificationSpec`): `expected_alarms`,
 `expected_timeouts`, `expected_unserved_kwh`, `expected_curtailed_kwh` (None: must be zero),
-`rel_tol`, `note`. Example: `scenarios/examples/scale_up/scale_up_degraded.yaml` declares the
+`rel_tol`, `note`. Example: `share/examples/scale_up/scale_up_degraded.yaml` declares the
 3.4043692 kWh unserved during the BESS ride-through in slow steaming.
 
 ## Fit evidence (item 4)
 
-`data/generic/efficiency/fit_evidence.json` (`tools/fit_loss.py`; test: equal to a fresh
+`share/data/generic/efficiency/fit_evidence.json` (`tools/fit_loss.py`; test: equal to a fresh
 regeneration) lists per efficiency data file the dataset, source, kind (`published` or
 `synthetic`), whether the curve is on its own per-unit base (`per_unit`), the error of the table
 model and of the quadratic fit at the supplied points, and the uses in which the curve is a proxy;

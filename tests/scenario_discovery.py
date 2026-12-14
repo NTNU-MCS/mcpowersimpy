@@ -1,6 +1,6 @@
 """Discovery of runnable scenario files (shared by the test tiers and ``tools/kpi_snapshot.py``).
 
-Layout: ``scenarios/templates/`` and ``scenarios/examples/`` hold the user-facing scenarios,
+Layout: ``share/templates/`` and ``share/examples/`` hold the user-facing scenarios,
 ``tests/fixtures/scenarios/`` the development scenarios used by the tests. A scenario is any
 ``*.yaml`` file below these roots except mission-generator specifications (``*.mission.yaml``),
 which are inputs to ``mcpowersimpy trace`` and are not run. Standard library only, so the
@@ -12,8 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-TEMPLATES = REPO_ROOT / "scenarios" / "templates"
-EXAMPLES = REPO_ROOT / "scenarios" / "examples"
+TEMPLATES = REPO_ROOT / "src" / "mcpowersimpy" / "share" / "templates"
+EXAMPLES = REPO_ROOT / "src" / "mcpowersimpy" / "share" / "examples"
 FIXTURES = REPO_ROOT / "tests" / "fixtures" / "scenarios"
 SCENARIO_ROOTS = (TEMPLATES, EXAMPLES, FIXTURES)
 MISSION_SUFFIX = ".mission.yaml"

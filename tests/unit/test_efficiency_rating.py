@@ -18,7 +18,9 @@ from mcpowersimpy.core.efficiency import (
 from mcpowersimpy.plant.drive_chain import DriveStage
 
 REPO = Path(__file__).resolve().parents[2]
-INVERTER = "data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+INVERTER = (
+    "src/mcpowersimpy/share/data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+)
 PTS = [[0.05, 0.90], [0.5, 0.97], [1.0, 0.96]]
 
 

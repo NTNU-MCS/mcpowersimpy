@@ -51,7 +51,7 @@ converter's rating, independent of the bus base. The end hold of the `pwl` curve
 rescaled axis, so a Ghimire curve keeps its 5 % value below 5 % of `rating_w` (the lower validity
 limit of the source). `quadratic_loss_pu` is the per-unit form of `quadratic_loss` (equal to it
 with a0_w = a0_pu S_r and a2_per_w = a2_pu / S_r), for fits such as
-`data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv`; its a0 is a standby loss, an
+`share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv`; its a0 is a standby loss, an
 addition of this repository to sources that assume zero no-load loss. The 5 % lower validity
 limit of the Ghimire data therefore has two forms: a hold for the `pwl` curves (eta held at its
 5 % value) and, for the quadratic fits (`quadratic_loss`, `quadratic_loss_pu`, the genset

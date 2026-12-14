@@ -48,9 +48,9 @@ def test_scenarios_are_schema_v1_named_by_their_stem_and_unique() -> None:
 
 
 def test_no_scenario_outside_the_roots() -> None:
-    allowed = (TEMPLATES, EXAMPLES, REPO_ROOT / "scenarios" / "STEESMAT")
-    for path in (REPO_ROOT / "scenarios").rglob("*.yaml"):
-        assert any(path.is_relative_to(a) for a in allowed), path
+    share = REPO_ROOT / "src" / "mcpowersimpy" / "share"
+    for path in share.rglob("*.yaml"):
+        assert path.is_relative_to(TEMPLATES) or path.is_relative_to(EXAMPLES), path
 
 
 def test_fixture_tiers_are_flat() -> None:

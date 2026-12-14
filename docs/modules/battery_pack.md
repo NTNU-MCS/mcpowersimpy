@@ -61,7 +61,7 @@ SoH law (optional `soh_model: {type: wang2011}`), the generalised life model of 
 
 A(r) is interpolated in `a_points` or read from `a_points_file` (CSV columns `c_rate`, `a_pu`;
 exactly one is required; per unit, the published percent values / 100; generic data set
-`data/generic/battery/wang2011_lfp_life_model.csv` from Table 3 of the source),
+`share/data/generic/battery/wang2011_lfp_life_model.csv` from Table 3 of the source),
 E_a = 31 700 J/mol, b = 370.3 J/(mol C-rate), z = 0.55, C_cell = 2 Ah (the cell of the source,
 as recommended in the HES note), T from the thermal state or `temperature_c`. Charging does not
 age the cell in this law. **The constants are for LiFePO4 (graphite/LFP) cells and must be
@@ -89,11 +89,11 @@ and temperature (thermal state; else `soh_model.temperature_c`; else 25 degC), a
 above uses these values; a non-positive value inside the clamp ranges is an error. Channels (only
 with a law): `r0_ohm`, `rp_ohm`, `tau_p_s`, `ecm_clamped` (1 when an input was clamped). The run
 record holds `ratings.ecm` (type, n_s, n_p, initial values). Example dataset:
-`data/generic/battery/tran2021_lfp_ecm_coefficients.csv` (20 Ah LFP cells; clamp SOH 65 to 100 %,
+`share/data/generic/battery/tran2021_lfp_ecm_coefficients.csv` (20 Ah LFP cells; clamp SOH 65 to 100 %,
 T 5 to 45 degC, SOC 10 to 90 %; SOH above 92 % is an extrapolation). Cross-check: the
 steady-state pack efficiency through the hook agrees with the Ghimire et al. (2022) battery
 models within 1.6 % abs at SOH 100 % and 1.8 % at SOH 92 % (0.5 to 2 C, SoC 30 to 80 %;
-`data/generic/SOURCES.md`).
+`share/data/generic/SOURCES.md`).
 
 ## Limits
 
@@ -147,7 +147,7 @@ nominal capacity (see Changes).
   per unit (316.30, 216.81, 129.34, 155.12). Here it is A(r) (`a_points`) and b is the C-rate
   coefficient of the exponent (370.3 J/(mol C-rate)). The HES note's 189.34 at 6C is a typo
   (checked against Table 3). No A(r) table is built into the code; the generic values with
-  provenance are in `data/generic/battery/wang2011_lfp_life_model.csv`.
+  provenance are in `share/data/generic/battery/wang2011_lfp_life_model.csv`.
 - A(r) is not monotonic in the C-rate (A(10 C) > A(6 C)). It is interpolated linearly between
   the table points without any monotonicity assumption and held constant outside the table.
 - Source definition of the throughput: Ah = cycle number x DOD x full cell capacity, with the
@@ -185,6 +185,6 @@ differ only for soh_init < 1.
   cell R0, R1, C1 vs SOH, T and SOC; example dataset of `ecm: linear_cell`;
   `plant/storage/ecm_reference.py` evaluates the cell law).
 - Ghimire et al. (2022) battery efficiency vs SoC and C-rate: cross-check only
-  (`data/generic/SOURCES.md`, with the cross-check table).
+  (`share/data/generic/SOURCES.md`, with the cross-check table).
 - J. Wang et al., "Cycle-life model for graphite-LiFePO4 cells", Journal of Power Sources 196
   (2011) 3942-3948, doi:10.1016/j.jpowsour.2010.11.134.

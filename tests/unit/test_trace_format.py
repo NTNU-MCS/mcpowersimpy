@@ -15,7 +15,7 @@ from mcpowersimpy.io.traces import meta_path, read_trace, sha256_file
 from mcpowersimpy.loads.mission import MissionSpec, load_mission_spec, mission_trace, write_mission
 from mcpowersimpy.loads.trace_format import PARQUET_META_KEY, write_trace
 
-EXAMPLE = REPO_ROOT / "scenarios/templates/load_profile.mission.yaml"
+EXAMPLE = REPO_ROOT / "src/mcpowersimpy/share/templates/load_profile.mission.yaml"
 INFO = {"quantity": "shaft_power", "unit": "W", "sample": "zoh"}
 
 

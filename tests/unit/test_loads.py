@@ -202,7 +202,7 @@ def _v1_demand(path, cols, interp, hold_b, hold_a, t):
 @pytest.mark.parametrize("interp", ["previous", "linear"])
 @pytest.mark.parametrize("holds", [(True, True), (False, False)])
 def test_default_import_is_the_v1_reader_bit_for_bit(name, cols, interp, holds) -> None:
-    folder = "tests/fixtures/data" if name in TEST_DATA else "data/generic"
+    folder = "tests/fixtures/data" if name in TEST_DATA else "src/mcpowersimpy/share/data/generic"
     path = f"{folder}/load_profiles/{name}"
     u = load(
         "TimeSeriesLoad",

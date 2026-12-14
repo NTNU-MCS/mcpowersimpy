@@ -88,7 +88,7 @@ power. With the `sfc` basis the efficiency loss enters through k_eol; with `fara
 through the higher current for the same power (k_eol is not applied again). The transient rate is
 per per-unit power change: a rate per kW of a reference stack of rating P_ref [kW] converts as
 r_tr [µV per pu] = r [µV/kW] P_ref. No rate has a default; generic values are data
-(`data/generic/SOURCES.md`).
+(`share/data/generic/SOURCES.md`).
 
 Lifetime KPI inputs (D4.2 Ch. 8): Q_through = sum |i| dt / 3600 [Ah]; V_decay = dV / Q_through;
 Phi_J = (1/T) sum dt over steps with |i| / A_act >= J_thr (needs `a_act_cm2`, `j_thr_a_cm2`; 0
@@ -216,13 +216,13 @@ the last value) to fuel `sfc`, `lifetime_curve` (`Load [%]`, `Expected stack lif
 
 The generic 100 kW fuel cell (`tests/fixtures/scenarios/units/fuel_cell_pr.yaml`,
 `tests/fixtures/scenarios/subsystems/fc_bess_lvdc_trip.yaml`; option B: `fuel_cell_system.md`) uses public data only
-(provenance in `data/generic/SOURCES.md`):
+(provenance in `share/data/generic/SOURCES.md`):
 
 | Item | Value | Source |
 |---|---|---|
 | Polarization (`linear`) | E_oc 900 V, V_max 800 V, V_min 430 V, I_min 20 A, I_max 280 A | Reddy et al. 2024, Table III |
 | Cells, current slew | 900 cells; 28 A/s (0.1 I_max per s) | Reddy et al. 2024, Sec. II-B and eq. 31 |
-| Net efficiency vs load (`fuel` `sfc`, quantity `eta`, BoP `lumped`) | `data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv`: peak 0.61 at 15 %, 0.47 at 100 % | Najjaran and Skjetne 2025, Fig. 2 |
+| Net efficiency vs load (`fuel` `sfc`, quantity `eta`, BoP `lumped`) | `share/data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv`: peak 0.61 at 15 %, 0.47 at 100 % | Najjaran and Skjetne 2025, Fig. 2 |
 | Minimum load, ramp, LHV | 10 %, 0.1 pu/s, 33.33 kWh/kg | Najjaran and Skjetne 2025, Table 2 and Sec. 2.3.1 |
 | Voltage decay (`constant`, per cell) | 10.17 µV/h, 11.74 µV/h, 0.21168 µV per pu, 23.91 µV per stop | Fletcher et al. 2016, Table 2 |
 

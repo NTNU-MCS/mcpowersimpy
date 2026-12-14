@@ -109,6 +109,12 @@ def test_default_scenarios_follow_discovery() -> None:
     files = kpi_snapshot.default_scenarios()
     assert files and all(not f.endswith(".mission.yaml") for f in files)
     assert all(
-        f.startswith(("scenarios/templates/", "scenarios/examples/", "tests/fixtures/scenarios/"))
+        f.startswith(
+            (
+                "src/mcpowersimpy/share/templates/",
+                "src/mcpowersimpy/share/examples/",
+                "tests/fixtures/scenarios/",
+            )
+        )
         for f in files
     )

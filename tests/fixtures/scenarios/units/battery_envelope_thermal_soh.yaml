@@ -1,5 +1,5 @@
 # WP2: battery with the PWL C-rate envelope, thermal state, terminal-voltage window and the
-# Wang et al. (2011) capacity-fade law (LiFePO4 constants, Table 3; see data/generic/SOURCES.md).
+# Wang et al. (2011) capacity-fade law (LiFePO4 constants, Table 3; see share/data/generic/SOURCES.md).
 # Battery and load data are synthetic.
 schema_version: 1
 meta:
@@ -48,4 +48,4 @@ units:
     v_term_max_v: 920.0
     thermal: {c_th_j_per_k: 2.0e6, r_th_k_per_w: 0.005, t_amb_c: 25.0,
               derating: [[45.0, 1.0], [60.0, 0.5]]}
-    soh_model: {type: wang2011, a_points_file: data/generic/battery/wang2011_lfp_life_model.csv}
+    soh_model: {type: wang2011, a_points_file: "@generic/battery/wang2011_lfp_life_model.csv"}

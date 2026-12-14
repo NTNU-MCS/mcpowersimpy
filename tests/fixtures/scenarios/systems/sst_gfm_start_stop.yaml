@@ -8,7 +8,7 @@
 #   80 s    FC converter request 60 kW at LVDC
 #   150 s   pms stop: Table 2 stop sequence
 # Ratings and data as in systems/full_chain_bess.yaml and subsystems/fc_bess_lvdc_trip.yaml
-# (generic, provenance in data/generic/SOURCES.md). Lifecycle timers (precharge, warm-up,
+# (generic, provenance in share/data/generic/SOURCES.md). Lifecycle timers (precharge, warm-up,
 # discharge) and step timeouts are synthetic illustrative values. The LVDC hub has two sections
 # joined by the EBL (tie ``ebl``).
 schema_version: 1
@@ -51,7 +51,7 @@ units:
     c_charge_max: 0.6
     p_max_pu: 0.6
     p_min_pu: -0.6
-    ocv: {type: csv, file: data/generic/battery/ocv_linear.csv}
+    ocv: {type: csv, file: "@generic/battery/ocv_linear.csv"}
 - name: bess_conv
   type: DcDcConverter
   ports: {dc_in: ESS, dc_out: LVDC_A}
@@ -72,7 +72,7 @@ units:
     bop: {type: lumped}
     fuel:
       basis: sfc
-      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
       quantity: eta
       power_col: p_pu
       power_unit: pu

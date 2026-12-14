@@ -1,7 +1,7 @@
 """Write the loss-fit report (quadratic fits against the +-0.3 % absolute target).
 
     python tools/fit_loss.py                       # generic data -> docs/verification/fit_report.md
-                                                   # and data/generic/efficiency/fit_evidence.json
+                                                   # and @generic/efficiency/fit_evidence.json
     python tools/fit_loss.py --manifest M.yaml --out R.md [--pass-fail] [--evidence E.json]
 
 A manifest is a YAML list of datasets (keys of ``mcpowersimpy.reporting.fit_report.Dataset``;
@@ -18,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from mcpowersimpy.core.resources import data_root
 from mcpowersimpy.reporting.fit_report import (
     datasets_from_manifest,
     fit_dataset,
@@ -26,7 +27,8 @@ from mcpowersimpy.reporting.fit_report import (
 )
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERIC_EVIDENCE = ROOT / "data/generic/efficiency/fit_evidence.json"
+SHARE = data_root("mcpowersimpy")  # holds data/generic (the paths of the generic datasets)
+GENERIC_EVIDENCE = data_root("generic") / "efficiency" / "fit_evidence.json"
 
 
 def main() -> None:
@@ -40,7 +42,7 @@ def main() -> None:
         type=Path,
         default=None,
         help="fit evidence for `mcpowersimpy verify` (default for the generic data: "
-        "data/generic/efficiency/fit_evidence.json; with --manifest only when given)",
+        "@generic/efficiency/fit_evidence.json; with --manifest only when given)",
     )
     args = ap.parse_args()
     notes = None
@@ -53,14 +55,15 @@ def main() -> None:
         datasets = datasets_from_manifest(entries)
     else:
         datasets = generic_datasets()
-    fits = [fit_dataset(d, ROOT) for d in datasets]
+    root = ROOT if args.manifest is not None else SHARE
+    fits = [fit_dataset(d, root) for d in datasets]
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(render_markdown(fits, args.title, not args.pass_fail), encoding="utf-8")
     from mcpowersimpy.verification.evidence import build_fit_evidence, dump
 
     if args.manifest is None:
         out = args.evidence or GENERIC_EVIDENCE
-        out.write_text(dump(build_fit_evidence(ROOT)), encoding="utf-8", newline="\n")
+        out.write_text(dump(build_fit_evidence(SHARE)), encoding="utf-8", newline="\n")
     elif args.evidence is not None:
         evidence = build_fit_evidence(ROOT, datasets, notes, coefficient_file=None)
         args.evidence.write_text(dump(evidence), encoding="utf-8", newline="\n")

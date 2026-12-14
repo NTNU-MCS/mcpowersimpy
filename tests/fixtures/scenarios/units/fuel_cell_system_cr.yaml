@@ -3,11 +3,11 @@
 # 10 s reference filter (tau_ref_s, Najjaran and Skjetne 2024, Sec. 4.1: EMS reference-filter
 # constant, not a plant limit) and the current slew 0.1 I_max per s. Stack as in
 # units/fuel_cell_pr.yaml; converter: Ghimire et al. 2022 boost quadratic loss fit
-# (data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv) on the 100 kW rating:
+# (share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv) on the 100 kW rating:
 # a0 = 0.000428558 pu, a1 = 0.00242875, a2 = 0.0838259 pu. The efficiency curve is the FC net
 # efficiency before the converter (fuel.power_ref default `stack` with a converter), so it is
 # applied to the stack net power on the 100 kW stack rating, as in option A; p_rated_w is the
-# LVDC output at that stack rating. Provenance in data/generic/SOURCES.md.
+# LVDC output at that stack rating. Provenance in share/data/generic/SOURCES.md.
 schema_version: 1
 meta:
   name: fuel_cell_system_cr
@@ -50,7 +50,7 @@ units:
       efficiency: {type: quadratic_loss, a0_w: 42.8558, a1: 0.00242875, a2_per_w: 8.38259e-7}
     fuel:
       basis: sfc
-      file: data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
       quantity: eta
       power_col: p_pu
       power_unit: pu

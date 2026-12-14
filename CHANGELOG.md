@@ -101,6 +101,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Package data (WP9): the curated examples and templates, the generic data and the dt-study
+  record ship in the wheel under `mcpowersimpy/share/` (`src/mcpowersimpy/share/`: `examples/`,
+  `templates/`, `data/generic/`, `verification/`); built-in data root `@mcpowersimpy/` next to
+  `@generic/`; root-qualified `extends` (`extends: "@mcpowersimpy/examples/..."`, also for case
+  packs); `run`, `sweep`, `trace` and `verify --scenario` accept `@<root>/<path>`; new command
+  `mcpowersimpy examples [--copy DIR]`. Every packaged and fixture scenario names the generic data
+  as `"@generic/..."`, so it runs from any folder. `mcpowersimpy verify` reads the packaged fit
+  evidence and dt-study record from an installed package. The editable install and a built wheel
+  resolve the same files (same KPIs and data-file hashes); the sdist and wheel contain only the
+  package. KPIs unchanged; dt study regenerated for the new scenario fingerprints (all PASS).
 - EEMS API released as version 1.0 (WP9; `docs/modules/eems_api.md`). The development steps 1.1
   (WP8: units addressed by name, `UnitObs.rating_w` and `output_port`) and 1.2 (WP9) were
   internal and are not published; from 1.0 on the API version changes only with the strategy

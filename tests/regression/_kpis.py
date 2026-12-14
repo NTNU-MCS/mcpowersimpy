@@ -2,7 +2,7 @@
 
 ``reference/sst_vessel.json`` is a behaviour snapshot of the curated SST vessel examples
 ``sst_vessel`` (no BESS, no EEMS) and ``sst_vessel_eems`` (LVDC BESS, ``GensetPeakShaving``)
-(``scenarios/examples/sst_vessel/``), captured with ``capture_reference.py`` from the files with
+(``share/examples/sst_vessel/``), captured with ``capture_reference.py`` from the files with
 the recorded SHA-256. It is re-captured with a CHANGELOG entry whenever a deliberate physics
 change shifts its KPIs or its scenarios change.
 
@@ -34,8 +34,8 @@ CASE_SETS: dict[str, tuple[str, dict[str, str]]] = {
     "sst_vessel": (
         "sst_vessel.json",
         {
-            "sst_vessel": "scenarios/examples/sst_vessel/sst_vessel.yaml",
-            "sst_vessel_eems": "scenarios/examples/sst_vessel/sst_vessel_eems.yaml",
+            "sst_vessel": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel.yaml",
+            "sst_vessel_eems": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel_eems.yaml",
         },
     ),
 }

@@ -100,9 +100,9 @@ for discharge) and `supervisor.<group>.mode` (1 shaving or release, -1 recharge,
 
 ## Examples
 
-- `scenarios/examples/sst_vessel/sst_vessel_eems.yaml`: the generic SST vessel with an LVDC BESS
+- `share/examples/sst_vessel/sst_vessel_eems.yaml`: the generic SST vessel with an LVDC BESS
   and this strategy (paired run against `sst_vessel.yaml`).
-- `scenarios/examples/scale_up/scale_up_eems.yaml` (one group, four gensets, both BESS converters)
+- `share/examples/scale_up/scale_up_eems.yaml` (one group, four gensets, both BESS converters)
   and `scale_up_split_eems.yaml` (one group per side).
 
 ## Verification

@@ -9,7 +9,7 @@ A strategy that distributes load over gensets by minimising the sum of their fue
 LP or convex program over a horizon, assumes that the fuel rate F(P) of each genset is convex in
 its output P. Convexity concerns F(P) = SFOC(P) P / 3.6e9 (kg/s with P in W and SFOC in g/kWh),
 not SFOC(P). Measured curves need not give a convex F: the Sørensen et al. (2017)
-variable-speed curve (`data/generic/genset/sfoc_sorensen2017_hml400kw_variable_speed.csv`) has
+variable-speed curve (`share/data/generic/genset/sfoc_sorensen2017_hml400kw_variable_speed.csv`) has
 two shallow local minima of SFOC (about 110 to 125 kW and 325 kW) and its lowest value at 400 kW.
 The plant model keeps the curve as measured; a convex strategy uses a convexified or smoothed
 model of it.
@@ -80,6 +80,6 @@ mechanical basis; `EemsIO.fuel_model` cached and rejected for a non-genset role.
   Electrification Magazine 5(3): 68-73, 2017, doi:10.1109/MELE.2017.2718861, Fig. 7(b).
 - B. Zahedi, L. E. Norum and K. B. Ludvigsen, "Optimized efficiency of all-electric ships by dc
   hybrid power systems", Journal of Power Sources 255: 341-354, 2014 (quadratic fuel-rate form;
-  `data/generic/SOURCES.md`).
+  `share/data/generic/SOURCES.md`).
 - A. M. Andrew, "Another efficient algorithm for convex hulls in two dimensions", Information
   Processing Letters 9(5): 216-219, 1979.

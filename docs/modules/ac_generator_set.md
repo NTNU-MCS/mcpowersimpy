@@ -28,9 +28,9 @@ an engine (shaft) SFOC curve through the generator efficiency. x is both the SFO
 and the fuel-flow multiplier. Curves on power in kW use x directly. Curves on load in pu use
 x / P_base: with `mechanical`, P_base = `engine_rated_power_w`, which validation requires (no
 fallback to the generator rating); with `electrical`, P_base = S_r. Engine data
-sheets and the generic SFOC data of `data/generic/genset/` (Sørensen et al. 2017, Perkins
+sheets and the generic SFOC data of `share/data/generic/genset/` (Sørensen et al. 2017, Perkins
 4008TAG1A, Zahedi et al. 2014 Table A.1) are on the mechanical basis; Zahedi et al. Table A.2
-is on the electrical basis (`data/generic/SOURCES.md`).
+is on the electrical basis (`share/data/generic/SOURCES.md`).
 
 ## Generator loss model `generator_loss` (WP7)
 
@@ -47,7 +47,7 @@ With the `mechanical` fuel power basis the engine shaft power is P_int. Channel 
 (only with the model).
 
 With the Ghimire et al. (2022) generator fit (a0 0.00726255, a1 0.0310426, a2 0.0282513 pu;
-`data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv`, within 0.02 % of the source model
+`share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv`, within 0.02 % of the source model
 over 5 to 100 % load):
 
 | D / S_g | 0.05 | 0.25 | 0.5 | 0.75 | 1.0 |
@@ -115,7 +115,7 @@ extrapolation at either end. Default without a curve: 200 g/kWh.
 `p_min_pu`, `p_max_pu`, `enforce_p_min_when_running`, `q_ref_pu`, `q_min_pu`, `q_max_pu`,
 `ramp_p_pu_per_s`, `ramp_q_pu_per_s`, `s_rating_va`, `i_ac_max_a`, `rs_pu`, `p_fixed_loss_w`,
 `generator_loss`, `sfoc`, `fuel_power_basis`, `engine_rated_power_w`, `co2_kg_per_kg_fuel` (None: C_F of `fuel`,
-else 0), `fuel` (name in `data/generic/fuels/fuels.csv`), `lhv_mj_per_kg` (override of the fuel's
+else 0), `fuel` (name in `share/data/generic/fuels/fuels.csv`), `lhv_mj_per_kg` (override of the fuel's
 LHV), `emission_basis` (`tank_to_wake`, `well_to_wake`, `other`), `nox` (SFOC spec kinds, g/kWh;
 adds the channels `nox_flow_kg_s`, `nox_kg`), `f_ref_hz`, `f_no_load_hz`,
 `speed_droop_percent`, `governor` (`droop`, `isochronous`), `p_rated_for_droop_w`,
@@ -161,7 +161,7 @@ models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
 - P. Ghimire, M. Zadeh, J. Thorstensen, E. Pedersen, "Data-driven efficiency modeling and
   analysis of all-electric ship powertrain: a comparison of power system architectures", IEEE
   Trans. Transp. Electrific. 8(2) (2022) 1930-1943, doi:10.1109/TTE.2021.3123886, Table VIII
-  (generator efficiency model; fit in `data/generic/SOURCES.md`).
+  (generator efficiency model; fit in `share/data/generic/SOURCES.md`).
 
 - Not specified in D4.2 Ch. 4; generator model of the generic SST vessel examples.
 - T. I. Bø et al., "Marine vessel and power plant system simulator", IEEE Access 3 (2015)

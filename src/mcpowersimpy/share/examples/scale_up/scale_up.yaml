@@ -1,0 +1,344 @@
+# Two-sided scale-up exemplar (WP7; D4.2 Sec. 2.2): a 10 to 15 MW class hybrid vessel with two
+# symmetric sides A and B. Per side: two diesel gensets on a 3.3 kV MVAC bus, an AFE to a 5 kV MVDC
+# bus with two 2.0 MW propulsion drives and a 0.8 MW thruster, a DAB to an 1100 V LVDC bus with a
+# BESS (1.5 MWh) on a DC/DC converter, a 400 kW fuel cell on an isolated DC/DC converter, and an LV
+# inverter to the 690 V hotel bus. Ties: MVAC (closed), MVDC (open), LVDC (closed) in this base
+# configuration; overlays scale_up_split.yaml (all open) and scale_up_degraded.yaml (AFE B trip).
+# Topology is generic; every rating is a sizing rule or a source listed in share/data/generic/SOURCES.md
+# (section "Scale-up exemplar"). Mission: scale_up.mission.yaml, 3 h multi-mode, trace
+# share/data/generic/load_profiles/scale_up_multimode.csv. Control: genset PMS (online-set method) per
+# side, AFE holds MVDC, DAB holds LVDC (priority 1) with the BESS converter (priority 2), fuel cells
+# and thrusters by the timeline; no EEMS. README.md in this folder.
+schema_version: 1
+meta:
+  name: scale_up
+  description: Two-sided scale-up exemplar, base configuration (MVAC and LVDC ties closed, MVDC tie open)
+  operation_case: scale_up_closed
+runtime:
+  dt_s: 1.0
+  duration_s: 10800.0
+  seed: 7
+  initialization: steady_state  # start from the balanced operating point (no ramp from zero)
+buses:
+- {name: MVAC_A, kind: AC, v_base_v: 3300.0, s_base_va: 10000000.0, f_base_hz: 50.0}
+- {name: MVAC_B, kind: AC, v_base_v: 3300.0, s_base_va: 10000000.0, f_base_hz: 50.0}
+- {name: MVDC_A, kind: DC, v_base_v: 5000.0, s_base_va: 10000000.0}
+- {name: MVDC_B, kind: DC, v_base_v: 5000.0, s_base_va: 10000000.0}
+- {name: LVDC_A, kind: DC, v_base_v: 1100.0, s_base_va: 2000000.0}  # >= sqrt(2) x 690 V = 976 V
+- {name: LVDC_B, kind: DC, v_base_v: 1100.0, s_base_va: 2000000.0}
+- {name: ESS_A, kind: DC, v_base_v: 800.0, s_base_va: 2000000.0}
+- {name: ESS_B, kind: DC, v_base_v: 800.0, s_base_va: 2000000.0}
+- {name: STACK_A, kind: DC, v_base_v: 800.0, s_base_va: 500000.0}
+- {name: STACK_B, kind: DC, v_base_v: 800.0, s_base_va: 500000.0}
+- {name: LVAC_A, kind: AC, v_base_v: 690.0, s_base_va: 1000000.0, f_base_hz: 50.0}
+- {name: LVAC_B, kind: AC, v_base_v: 690.0, s_base_va: 1000000.0, f_base_hz: 50.0}
+ties:
+- {name: mvac_tie, bus_a: MVAC_A, bus_b: MVAC_B, closed: true}
+- {name: mvdc_tie, bus_a: MVDC_A, bus_b: MVDC_B, closed: false}
+- {name: lvdc_tie, bus_a: LVDC_A, bus_b: LVDC_B, closed: true}
+units:
+# -- gensets: generator 3.5 MVA, P_gen,rated 3.0 MW, engine 3.2 MW (rule: >= 3.0 + 0.191 MW) ----
+- name: genset_a1
+  type: ACGeneratorSet
+  bus: MVAC_A
+  mode: droop
+  params: &genset
+    p_min_pu: 0.0
+    p_max_pu: 0.3  # 3.0 MW on the 10 MVA bus base (P_gen,rated)
+    q_ref_pu: 0.0
+    q_min_pu: -0.15
+    q_max_pu: 0.15
+    ramp_p_pu_per_s: 0.1  # 1 MW/s per genset (synthetic)
+    ramp_q_pu_per_s: 1.0
+    s_rating_va: 3500000.0
+    p_rated_for_droop_w: 3000000.0
+    i_ac_max_a: 612.0  # 3.5 MVA at 3.3 kV
+    rs_pu: 0.0
+    generator_loss: {type: quadratic_loss_pu, a0_pu: 0.00726255, a1: 0.0310426, a2_pu: 0.0282513}
+    sfoc:  # Sørensen et al. (2017) 400 kW curve as a per-unit shape on the engine rating
+      type: load_pu_csv
+      file: "@generic/genset/sfoc_sorensen2017_hml400kw_fixed1500rpm.csv"
+      load_col: power_kw
+      load_scale: 0.0025
+      extrapolate_below_min: true
+    fuel_power_basis: mechanical
+    engine_rated_power_w: 3200000.0  # rule: 3.0 MW + 0.191 MW generator loss, rounded up
+    fuel: diesel
+    f_ref_hz: 50.0
+    f_no_load_hz: 52.0
+    speed_droop_percent: 4.0  # HES note: 3 to 5 %
+    voltage_droop_percent: 2.5
+- name: genset_a2
+  type: ACGeneratorSet
+  bus: MVAC_A
+  mode: droop
+  lifecycle: {initial: "OFF", precharge_s: 10.0, stopping_s: 30.0}  # start, stop (synthetic)
+  params: *genset
+- name: genset_b1
+  type: ACGeneratorSet
+  bus: MVAC_B
+  mode: droop
+  params: *genset
+- name: genset_b2
+  type: ACGeneratorSet
+  bus: MVAC_B
+  mode: droop
+  lifecycle: {initial: "OFF", precharge_s: 10.0, stopping_s: 30.0}
+  params: *genset
+# -- AFEs: 6 MW (2 x 3.0 MW gensets), 150 % for 60 s per 600 s; hold MVDC -----------------------
+- name: afe_a
+  type: AFEMvacMvdcConverter
+  ports: {ac: MVAC_A, dc: MVDC_A}
+  mode: Vdc
+  params: &afe
+    p_min_pu: 0.0
+    p_max_pu: 0.6  # 6 MW on the 10 MVA MVDC base
+    q_ref_pu: 0.0
+    q_min_pu: -0.2
+    q_max_pu: 0.2
+    ramp_p_pu_per_s: 1.0
+    vdc_min_pu: 0.95
+    vdc_max_pu: 1.05
+    i_ac_max_a: 1575.0  # 150 % of 1050 A (6 MW at 3.3 kV); the overload budget limits the time
+    ac_voltage_ll_v_nom: 3300.0
+    overload: {factor: 1.5, t_on_s: 60.0, t_period_s: 600.0}
+    efficiency:  # AFE efficiency: proxy from Ghimire 2022 diode-rectifier data (SOURCES)
+      type: pwl_csv_1d
+      file: "@generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv"
+      rating_w: 6000000.0
+- name: afe_b
+  type: AFEMvacMvdcConverter
+  ports: {ac: MVAC_B, dc: MVDC_B}
+  mode: Vdc
+  params: *afe
+# -- propulsion: 4 x 2.0 MW shaft, shaft power trace through inverter (2.1 MW) and motor (2.0 MW) -
+- name: prop_a1
+  type: TimeSeriesLoad
+  bus: MVDC_A
+  params: &prop
+    file: "@generic/load_profiles/scale_up_multimode.csv"
+    quantity: shaft_power
+    p_col: p_shaft_w_a1
+    interpolation: previous
+    resample: step_mean
+    coverage: error
+    drive_chain:
+    - label: inverter
+      basis: output
+      rating_w: 2100000.0
+      efficiency: {type: pwl_csv_1d, file: "@generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"}
+    - label: motor
+      basis: output
+      rating_w: 2000000.0
+      efficiency: {type: pwl_csv_1d, file: "@generic/drive/ghimire2022_motor_eta_vs_load.csv"}
+- name: prop_a2
+  type: TimeSeriesLoad
+  bus: MVDC_A
+  params: {<<: *prop, p_col: p_shaft_w_a2}
+- name: prop_b1
+  type: TimeSeriesLoad
+  bus: MVDC_B
+  params: {<<: *prop, p_col: p_shaft_w_b1}
+- name: prop_b2
+  type: TimeSeriesLoad
+  bus: MVDC_B
+  params: {<<: *prop, p_col: p_shaft_w_b2}
+# -- thrusters: 0.8 MW per side, manoeuvring and loiter by the timeline, shed first --------------
+- name: thruster_a
+  type: ConstantPowerLoad
+  bus: MVDC_A
+  shed_priority: 1
+  params: {p_w: 600000.0}  # manoeuvring out
+- name: thruster_b
+  type: ConstantPowerLoad
+  bus: MVDC_B
+  shed_priority: 1
+  params: {p_w: 600000.0}
+# -- DABs: 5 kV / 1.1 kV, 1.5 MW; hold LVDC first (A before B on the tied LVDC) ------------------
+- name: dab_a
+  type: DABMvdcLvdcConverter
+  ports: {mv: MVDC_A, lv: LVDC_A}
+  mode: Vdc
+  balance_priority: 1
+  params: &dab
+    p_min_pu: -0.75  # 1.5 MW on the 2 MVA LVDC base, both directions
+    p_max_pu: 0.75
+    k_l: 1.35
+    delta_max_rad: 1.2
+    ramp_delta_rad_per_s: 20.0
+    ramp_p_pu_per_s: 1.0
+    v_mv_min_pu: 0.95
+    v_mv_max_pu: 1.05
+    v_lv_min_pu: 0.95
+    v_lv_max_pu: 1.05
+    i_mv_max_a: 330.0  # 1.5 MW at 5 kV plus 10 %
+    i_lv_max_a: 1500.0  # 1.5 MW at 1.1 kV plus 10 %
+    efficiency:  # Chen et al. (2023) MV DAB per direction, on the 1.5 MW rating
+      type: directional
+      forward: {type: pwl_csv_1d, file: "@generic/converters/dab_chen2023_forward_pu.csv", rating_w: 1500000.0}
+      reverse: {type: pwl_csv_1d, file: "@generic/converters/dab_chen2023_reverse_pu.csv", rating_w: 1500000.0}
+- name: dab_b
+  type: DABMvdcLvdcConverter
+  ports: {mv: MVDC_B, lv: LVDC_B}
+  mode: Vdc
+  balance_priority: 2  # equal priorities on the tied LVDC are rejected (distinct priority or droop)
+  params: *dab
+# -- BESS: 1.5 MWh (242s94p of 20 Ah LFP cells), DC/DC 1.5 MW; hold LVDC after the DABs ----------
+- name: bess_conv_a
+  type: DcDcConverter
+  ports: {dc_in: ESS_A, dc_out: LVDC_A}
+  mode: Vdc
+  balance_priority: 3
+  params: &bess_conv
+    p_max_pu: 0.75  # 1.5 MW on the 2 MVA LVDC base
+    efficiency:  # Ghimire et al. (2022): boost discharging (forward), buck charging (reverse)
+      type: directional
+      forward: {type: pwl_csv_1d, file: "@generic/bess_converter/ghimire2022_boost_discharging_eta_vs_load.csv", rating_w: 1500000.0}
+      reverse: {type: pwl_csv_1d, file: "@generic/bess_converter/ghimire2022_buck_charging_eta_vs_load.csv", rating_w: 1500000.0}
+- name: bess_conv_b
+  type: DcDcConverter
+  ports: {dc_in: ESS_B, dc_out: LVDC_B}
+  mode: Vdc
+  balance_priority: 4
+  params: *bess_conv
+- name: battery_a
+  type: BatteryPack
+  bus: ESS_A
+  mode: Vdc
+  params: &battery
+    soc_init: 0.6
+    soc_min: 0.2
+    soc_max: 0.8
+    q_nom_ah: 1880.0  # 94 x 20 Ah
+    v_nom_v: 798.6  # 242 x 3.3 V
+    eta_c: 0.98
+    r0_ohm: 0.00785199  # Tran et al. (2021) at SOH 92 %, 25 degC, SOC 50 %, 242s94p (SOURCES)
+    rp_ohm: 0.00851574
+    tau_p_s: 44.4177
+    i_discharge_max_a: 1900.0  # about 1 C
+    i_charge_max_a: 1900.0
+    c_discharge_max: 1.0
+    c_charge_max: 1.0
+    p_max_pu: 0.75
+    p_min_pu: -0.75
+    ocv: {type: csv, file: "@generic/battery/ocv_linear.csv"}
+- name: battery_b
+  type: BatteryPack
+  bus: ESS_B
+  mode: Vdc
+  params: *battery
+# -- fuel cells: 400 kW per side (two 200 kW modules), isolated DC/DC to LVDC, P by the timeline -
+- name: fc_stack_a
+  type: FuelCell
+  bus: STACK_A
+  mode: Vdc
+  params: &stack
+    p_rated_w: 400000.0
+    lhv_kwh_per_kg: 33.33
+    # Reddy et al. (2024) linear polarization with the currents scaled x 4 (4 x the 100 kW-rated
+    # stack of the fixtures; maximum 430 V x 1120 A = 482 kW, 1.2 x the rating as there).
+    polarization: {type: linear, e_oc_v: 900.0, v_max_v: 800.0, v_min_v: 430.0, i_min_a: 80.0, i_max_a: 1120.0}
+    bop: {type: lumped}
+    fuel:  # Najjaran and Skjetne (2025) module efficiency vs load
+      basis: sfc
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
+      quantity: eta
+      power_col: p_pu
+      power_unit: pu
+      bol_col: eta
+    degradation: {type: none}
+    p_min_pu: 0.1
+    ramp_p_pu_per_s: 0.1
+    di_max_a_per_s: 112.0  # 0.1 I_max per s
+- name: fc_stack_b
+  type: FuelCell
+  bus: STACK_B
+  mode: Vdc
+  params: *stack
+- name: fc_conv_a
+  type: FcLvdcConv
+  ports: {dc_in: STACK_A, dc_out: LVDC_A}
+  mode: P
+  reference: {p_w: -100000.0}  # 100 kW into LVDC
+  params: &fc_conv
+    efficiency:  # Ghimire et al. (2022) boost fit on the 400 kW rating
+      type: quadratic_loss_pu
+      a0_pu: 0.000428558
+      a1: 0.00242875
+      a2_pu: 0.0838259
+      rating_w: 400000.0
+    p_min_pu: 0.0
+    p_max_pu: 0.2  # 400 kW on the 2 MVA LVDC base
+    p_in_min_w: 40000.0  # 0.1 x 400 kW
+    ramp_p_pu_per_s: 0.016  # 32 kW/s at LVDC, below the 40 kW/s stack ramp
+- name: fc_conv_b
+  type: FcLvdcConv
+  ports: {dc_in: STACK_B, dc_out: LVDC_B}
+  mode: P
+  reference: {p_w: -100000.0}
+  params: *fc_conv
+# -- LV inverters 1.1 kV DC / 690 V, 1.0 MVA, form the hotel buses; hotel loads 0.4 to 0.6 MW ----
+- name: inv_a
+  type: LvdcLvacInverter
+  ports: {dc: LVDC_A, ac: LVAC_A}
+  mode: Vf
+  params: &inv
+    p_max_pu: 1.0
+    q_min_pu: -0.5
+    q_max_pu: 0.5
+    i_ac_max_a: 837.0  # 1 MVA at 690 V
+    i_dc_max_a: 1000.0
+    efficiency:
+      type: pwl_csv_1d
+      file: "@generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+      rating_w: 1000000.0
+- name: inv_b
+  type: LvdcLvacInverter
+  ports: {dc: LVDC_B, ac: LVAC_B}
+  mode: Vf
+  params: *inv
+- name: hotel_a
+  type: StochasticHotelLoad
+  bus: LVAC_A
+  params: &hotel
+    phases: [{start_s: 0.0, p0_w: 450000.0}, {start_s: 1800.0, p0_w: 500000.0}, {start_s: 8400.0, p0_w: 550000.0}]
+    noise: [{amplitude_w: 30000.0, tau_s: 300.0}]
+    p_min_w: 400000.0
+    p_max_w: 600000.0
+    seed: 1
+- name: hotel_b
+  type: StochasticHotelLoad
+  bus: LVAC_B
+  params: {<<: *hotel, seed: 2}
+pms:
+  initial: {case: live_bus}
+  gensets:  # online-set method per side (Thorat, Skjetne and Osen 2021), gamma 0.8
+  - name: side_a
+    units: [genset_a1, genset_a2]
+    method: online_set
+    online_set: {gamma: 0.8, redundancy: none, start_delay_s: 10.0, stop_delay_s: 60.0, stop_margin: 0.1}
+    sync_s: 5.0
+    offload_s: 5.0
+    min_run_s: 300.0
+    min_off_s: 60.0
+  - name: side_b
+    units: [genset_b1, genset_b2]
+    method: online_set
+    online_set: {gamma: 0.8, redundancy: none, start_delay_s: 10.0, stop_delay_s: 60.0, stop_margin: 0.1}
+    sync_s: 5.0
+    offload_s: 5.0
+    min_run_s: 300.0
+    min_off_s: 60.0
+timeline:  # mode times from scale_up.mission.yaml
+- {at_s: 1200.0, action: reference, unit: thruster_a, p_w: 0.0}  # end of manoeuvring out
+- {at_s: 1200.0, action: reference, unit: thruster_b, p_w: 0.0}
+- {at_s: 8400.0, action: reference, unit: thruster_a, p_w: 800000.0}  # loiter (station keeping)
+- {at_s: 8400.0, action: reference, unit: thruster_b, p_w: 800000.0}
+- {at_s: 8400.0, action: reference, unit: fc_conv_a, p_w: -400000.0}  # fuel cells at rating
+- {at_s: 8400.0, action: reference, unit: fc_conv_b, p_w: -400000.0}
+- {at_s: 9900.0, action: reference, unit: thruster_a, p_w: 600000.0}  # manoeuvring in
+- {at_s: 9900.0, action: reference, unit: thruster_b, p_w: 600000.0}
+- {at_s: 10500.0, action: reference, unit: fc_conv_a, p_w: -100000.0}
+- {at_s: 10500.0, action: reference, unit: fc_conv_b, p_w: -100000.0}
+logging:
+  profile: standard

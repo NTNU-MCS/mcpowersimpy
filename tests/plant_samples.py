@@ -1,5 +1,5 @@
 """Sample configurations of every v1 plant unit type on ideal buses (imported as
-``plant_samples``). Data: generic files in data/generic and synthetic fuel-cell tables written
+``plant_samples``). Data: generic files (@generic), synthetic test data in tests/fixtures/data and synthetic fuel-cell tables written
 at test time (not derived from any project data)."""
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from mcpowersimpy.core.contract import BusState, PortKind, StepContext, Unit
 from mcpowersimpy.core.per_unit import PUBase
 from mcpowersimpy.core.registry import default_registry
 
-G = "data/generic"
+G = "src/mcpowersimpy/share/data/generic"
 T = "tests/fixtures/data"  # synthetic test data (not shipped)
 POWER_CSV = {
     "type": "power_csv_si",

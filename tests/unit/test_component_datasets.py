@@ -1,6 +1,6 @@
 """WP2 commit (f): public component efficiency (Ghimire et al. 2022), MV DAB (Chen et al. 2023)
 and LFP battery ECM (Tran et al. 2021) datasets: reproduction of the sources, processing,
-conventions and cross-checks (data/generic/SOURCES.md)."""
+conventions and cross-checks (src/mcpowersimpy/share/data/generic/SOURCES.md)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from mcpowersimpy.reporting.ghimire2022 import (
 )
 
 ROOT = Path(__file__).resolve().parents[2]
-G = ROOT / "data" / "generic"
+G = ROOT / "src" / "mcpowersimpy" / "share" / "data" / "generic"
 MODELS = {m.component: m for m in load_models(G / "efficiency" / "ghimire2022_table8_models.csv")}
 # Table VIII: eta_P (peak) and eta_F (at 100 %) in %.
 PAPER = {

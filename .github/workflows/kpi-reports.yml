@@ -10,8 +10,7 @@ on:
     branches: [v1-dev]
     paths:
       - "src/**"
-      - "scenarios/**"
-      - "data/generic/**"
+      - "tests/fixtures/**"
       - "tools/ci_reports.py"
       - "tools/dt_study.py"
       - ".github/workflows/kpi-reports.yml"
@@ -58,7 +57,7 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.dt_study }}
         run: |
           python tools/dt_study.py --jobs 2
-          cp docs/verification/dt_study.md docs/verification/dt_study.json outputs/ci_reports/
+          cp docs/verification/dt_study.md src/mcpowersimpy/share/verification/dt_study.json outputs/ci_reports/
 
       - name: Upload the reports
         if: always()

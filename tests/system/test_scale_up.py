@@ -1,4 +1,4 @@
-"""Two-sided scale-up exemplar (``scenarios/examples/scale_up/``; WP7 commit d).
+"""Two-sided scale-up exemplar (``share/examples/scale_up/``; WP7 commit d).
 
 - every configuration verified (``verification.verify_run``): 900 s windows in the fast tier,
   the full 3 h missions in the slow tier;
@@ -43,7 +43,7 @@ NAMES = (
     "scale_up_eems",
     "scale_up_split_eems",
 )
-G = REPO_ROOT / "data" / "generic"
+G = REPO_ROOT / "src" / "mcpowersimpy" / "share" / "data" / "generic"
 DELAY_S = 30.0  # interlock delay of scale_up_degraded.yaml
 
 

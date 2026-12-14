@@ -178,12 +178,12 @@ register their types in the default registry `REGISTRY` with `@register_unit(Par
 
 ## Scenario files
 
-Scenario files are kept in three places (WP7):
+Scenario files are kept in three places (WP7; packaged under `src/mcpowersimpy/share/` in WP9):
 
 | Folder | Content |
 |---|---|
-| `scenarios/templates/` | starting points per kind, annotated and runnable on short horizons: `unit`, `subsystem`, `system`, `mission` (shaft trace, PMS sequence, EEMS strategy by registered name), `load_profile.mission.yaml` |
-| `scenarios/examples/` | curated, documented cases on the v1 models with public data, one folder per case with a README (catalogue: `scenarios/README.md`) |
+| `share/templates/` (`@mcpowersimpy/templates/`) | starting points per kind, annotated and runnable on short horizons: `unit`, `subsystem`, `system`, `mission` (shaft trace, PMS sequence, EEMS strategy by registered name), `load_profile.mission.yaml` |
+| `share/examples/` (`@mcpowersimpy/examples/`) | curated, documented cases on the v1 models with public data, one folder per case with a README (catalogue: `share/README.md`) |
 | `tests/fixtures/scenarios/{units,subsystems,systems}/` | development scenarios used by the tests (not user-facing) |
 
 A scenario is any `*.yaml` file below these folders except `*.mission.yaml`, which are
@@ -191,9 +191,15 @@ specifications for `mcpowersimpy trace` (mission generator, mcsimpy bridge) and 
 scenarios. The test tiers and `tools/kpi_snapshot.py` find scenarios with the same rule
 (`tests/scenario_discovery.py`); `meta.name` equals the file stem and is unique.
 
-Data paths written as `data/generic/...` resolve against the repository root, so a scenario
-keeps working when it moves inside the repository; `extends` is resolved relative to the
-overlay file.
+File references in a scenario resolve in this order (`core.resources.resolve_data_path`):
+`@<root>/<path>` through a data root (`@generic/...` for the generic data, `@mcpowersimpy/...`
+for any file of the package, `@<case>/...` of an installed case pack), an absolute path, a path
+relative to the folder of the top-level scenario file, then relative to the project root above
+it. The packaged examples, templates and fixtures name the generic data as `"@generic/..."`
+(quoted: YAML reserves `@` at the start of a plain value), so they run from any folder, also
+when copied (`mcpowersimpy examples --copy DIR`) or extended from a case pack. `extends` is
+resolved relative to the overlay file, or through a data root
+(`extends: "@mcpowersimpy/examples/sst_sequences/sst_gfm_sequence.yaml"`).
 
 Two fixture files carry deliberate settings: `tests/fixtures/scenarios/units/dab_reverse.yaml`
 (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB in mode `P` does not regulate) and

@@ -1,21 +1,21 @@
 {
   "metadata": {
     "case_set": "sst_vessel",
-    "captured_utc": "2026-12-13T13:28:15+00:00",
-    "git_commit": "78f5b0cee6c647e072511f22b432e81d7be90dfb",
+    "captured_utc": "2026-12-14T12:08:19+00:00",
+    "git_commit": "0f55f70211e79a80300608444409ff10a1b5b24c",
     "src_dirty": true,
-    "note": "WP9: generic SST vessel examples sst_vessel (former C1) and sst_vessel_eems (former c2_generic_eems), KPIs unchanged; replaces sst_vessel_v1.json.",
+    "note": "WP9 commit C: scenario files packaged under src/mcpowersimpy/share (data paths @generic/...); KPIs unchanged.",
     "python": "3.12.3",
     "numpy": "2.4.0",
     "platform": "Windows-11-10.0.26300-SP0",
     "scenarios": {
       "sst_vessel": {
-        "path": "scenarios/examples/sst_vessel/sst_vessel.yaml",
-        "sha256": "2477938edd5cdf294b21fbf8eaf8be94048b39a800e207b5f4864199d6b0f793"
+        "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel.yaml",
+        "sha256": "beabf671aae67704a92d4c8af675195c7bbbf08f201cb210d907a6d532501a3b"
       },
       "sst_vessel_eems": {
-        "path": "scenarios/examples/sst_vessel/sst_vessel_eems.yaml",
-        "sha256": "4de6f97c8c33015846ea2871eafab10ccd06d424a9c0552f3fd8b9caa26fb380"
+        "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel_eems.yaml",
+        "sha256": "2ea977d1ef07a289620f0a3c3eaf34a7a1b67edadefb8a4e04fa735e9d2e74dd"
       }
     }
   },

@@ -4,7 +4,8 @@
 For each dataset the quadratic fit (``core.efficiency.fit_quadratic_loss``) and the table model
 (linear interpolation of the points) are evaluated at every point. The model of record is the
 quadratic when it meets the target, else the table, which reproduces the points exactly.
-``tools/fit_loss.py`` writes the report; ``generic_datasets()`` lists the generic data sets.
+``tools/fit_loss.py`` writes the report; ``generic_datasets()`` lists the generic data sets (paths
+relative to the package's ``data_root("mcpowersimpy")``).
 """
 
 from __future__ import annotations

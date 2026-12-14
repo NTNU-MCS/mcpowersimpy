@@ -22,7 +22,7 @@
 # Genset start (PowerSysSim Sec. 2.2.6): engine start 10 s (precharge_s), synchronisation 5 s
 # (sync_s), close breaker; stop: offload 5 s, open breaker, engine stop 30 s (stopping_s).
 # Timers are synthetic illustrative values. Genset data as the reference-model conventional AC baseline
-# (generic, provenance in data/generic/SOURCES.md); droop 4 %, equal per-unit sharing.
+# (generic, provenance in share/data/generic/SOURCES.md); droop 4 %, equal per-unit sharing.
 schema_version: 1
 meta:
   name: conventional_ac_genset_pms

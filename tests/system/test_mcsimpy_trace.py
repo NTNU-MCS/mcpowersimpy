@@ -1,6 +1,6 @@
 """WP6 acceptance: the committed mcsimpy Gunnerus trace imported and run (no mcsimpy needed).
 
-``scenarios/examples/gunnerus/mcsimpy_gunnerus_transit.yaml``: two propulsion loads, shaft power
+``share/examples/gunnerus/mcsimpy_gunnerus_transit.yaml``: two propulsion loads, shaft power
 trace, Ghimire et al. 2022 inverter and motor (output basis, 500 kW). Checks: shaft energy per
 load equals the sidecar energy (1e-12); terminal power equals the inverse chain computed here
 from the two CSV curves (1e-12); drive loss = terminal - shaft; no unserved power; bus balance
@@ -24,11 +24,14 @@ from mcpowersimpy.core.engine import run_scenario_v1
 from mcpowersimpy.io.traces import meta_path, sha256_file
 from mcpowersimpy.loads.mcsimpy_bridge import GunnerusMissionSpec, load_bridge_spec
 
-SCENARIO = REPO_ROOT / "scenarios/examples/gunnerus/mcsimpy_gunnerus_transit.yaml"
-TRACE = REPO_ROOT / "data/generic/load_profiles/mcsimpy_gunnerus_transit.csv"
-SPEC = REPO_ROOT / "scenarios/examples/gunnerus/gunnerus_transit.mission.yaml"
-MOTOR = REPO_ROOT / "data/generic/drive/ghimire2022_motor_eta_vs_load.csv"
-INVERTER = REPO_ROOT / "data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+SCENARIO = REPO_ROOT / "src/mcpowersimpy/share/examples/gunnerus/mcsimpy_gunnerus_transit.yaml"
+TRACE = REPO_ROOT / "src/mcpowersimpy/share/data/generic/load_profiles/mcsimpy_gunnerus_transit.csv"
+SPEC = REPO_ROOT / "src/mcpowersimpy/share/examples/gunnerus/gunnerus_transit.mission.yaml"
+MOTOR = REPO_ROOT / "src/mcpowersimpy/share/data/generic/drive/ghimire2022_motor_eta_vs_load.csv"
+INVERTER = (
+    REPO_ROOT
+    / "src/mcpowersimpy/share/data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+)
 RATING = 500e3
 UNITS = [("prop_ps", "p_shaft_w_ps"), ("prop_sb", "p_shaft_w_sb")]
 

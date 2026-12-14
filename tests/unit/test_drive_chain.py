@@ -17,8 +17,11 @@ from mcpowersimpy.core.efficiency import (
 from mcpowersimpy.plant.drive_chain import DriveChain, DriveStage
 
 REPO = Path(__file__).resolve().parents[2]
-MOTOR = REPO / "data/generic/drive/ghimire2022_motor_eta_vs_load.csv"
-INVERTER = REPO / "data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+MOTOR = REPO / "src/mcpowersimpy/share/data/generic/drive/ghimire2022_motor_eta_vs_load.csv"
+INVERTER = (
+    REPO
+    / "src/mcpowersimpy/share/data/generic/lvdc_lvac_inverter/ghimire2022_inverter_eta_vs_load.csv"
+)
 PWL = PiecewiseLinearEfficiency(((0.25, 0.90), (1.0, 0.96)))
 R = 200e3
 

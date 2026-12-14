@@ -53,7 +53,7 @@ at the end time T holds the power of the controller at the final state (the trac
 
 ## Parameters
 
-Defaults (the committed trace; `scenarios/examples/gunnerus/gunnerus_transit.mission.yaml` states
+Defaults (the committed trace; `share/examples/gunnerus/gunnerus_transit.mission.yaml` states
 them explicitly). The assumed values are bridge choices, not R/V Gunnerus data.
 
 | Group | Key | Default |
@@ -75,14 +75,14 @@ X_min >= 0: the bridge does not brake with reverse thrust, so P_k >= 0.
 The sidecar `source` records the mcsimpy URL, version and commit (from the installed
 distribution), the parameter file and its SHA-256, the full spec, the number of integration
 steps, the bridge energy and the Python, numpy and platform versions. The committed trace
-`data/generic/load_profiles/mcsimpy_gunnerus_transit.csv` (`data/generic/SOURCES.md`) is
+`share/data/generic/load_profiles/mcsimpy_gunnerus_transit.csv` (`share/data/generic/SOURCES.md`) is
 regenerated from its sidecar alone by `tests/system/test_mcsimpy_regen.py`: every column to
 1e-9 relative (absolute floor 1e-9 of the column's largest magnitude) and the energy to 1e-9;
 a different installed mcsimpy commit gives a warning.
 
 Committed trace: 139.005 kWh shaft energy (69.502 kWh per propulsor), peak 627 kW (acceleration
 at X_max), about 152 kW at 6 kn and 560 kW at 10 kn with the head current. In
-`scenarios/examples/gunnerus/mcsimpy_gunnerus_transit.yaml` the trace drives two `TimeSeriesLoad`s
+`share/examples/gunnerus/mcsimpy_gunnerus_transit.yaml` the trace drives two `TimeSeriesLoad`s
 through the Ghimire et al. (2022) inverter and motor curves (78.156 kWh terminal energy per
 propulsor).
 

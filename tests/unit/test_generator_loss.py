@@ -20,8 +20,8 @@ from mcpowersimpy.core.lifecycle import Lifecycle, LifecycleState
 from mcpowersimpy.plant.producers.sfoc import build_sfoc
 
 REPO = Path(__file__).resolve().parents[2]
-FITS = REPO / "data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv"
-SORENSEN = "data/generic/genset/sfoc_sorensen2017_hml400kw_fixed1500rpm.csv"
+FITS = REPO / "src/mcpowersimpy/share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv"
+SORENSEN = "src/mcpowersimpy/share/data/generic/genset/sfoc_sorensen2017_hml400kw_fixed1500rpm.csv"
 
 
 def _ghimire_generator() -> dict[str, float]:

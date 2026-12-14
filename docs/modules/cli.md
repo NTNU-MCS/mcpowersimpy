@@ -12,7 +12,15 @@ mcpowersimpy sweep SCENARIO --set PATH=v1,v2 [--set ...] [--mode grid|zip] [--ou
                    [--jobs N] [--format parquet|csv]
 mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
 mcpowersimpy trace mcsimpy SPEC [--out FILE.csv|FILE.parquet]
+mcpowersimpy examples [--copy DIR]
 ```
+
+SCENARIO, SPEC and `verify --scenario` are file paths or root-qualified references
+`@<root>/<path>`: `@mcpowersimpy/examples/...` and `@mcpowersimpy/templates/...` name the
+examples and templates shipped with the package, `@<case>/...` the files of an installed case
+pack. `mcpowersimpy examples` lists the shipped examples and templates; `--copy DIR` copies them
+with their catalogue `README.md` for editing (they keep their `@generic/...` data paths and run
+from the new folder).
 
 `python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]` (no subcommand) runs a scenario as
 before; `mcpowersimpy-run` and `mcpowersimpy-report` remain as aliases of `run` and `report`.
@@ -31,8 +39,8 @@ Forms the verdicts of the D4.2 Ch. 8 "verified" list for a run folder (WP8,
 `RUN_DIR/verify.json` and `verify.md`; `report` then adds a verification section. The scenario
 is reloaded from the recorded file chain (its LF SHA-256 must equal the run record) or from
 `--scenario`; declared outcomes come from its `verification` block. Item 4 reads the fit
-evidence (default `data/generic/efficiency/fit_evidence.json`; case packs pass their own with
-`--fit-evidence`), item 5 the dt-study record (default `docs/verification/dt_study.json`).
+evidence (default `share/data/generic/efficiency/fit_evidence.json`; case packs pass their own with
+`--fit-evidence`), item 5 the dt-study record (default `share/verification/dt_study.json`).
 Needs the logging profile `standard` or `full` at decimation 1. `--strict`: exit code 1 if the
 run is not verified.
 
@@ -83,7 +91,7 @@ Varies dotted paths of the merged scenario document; list items with a `name` (b
 units, genset groups) are addressed by name, as in overlays:
 
 ```
-mcpowersimpy sweep scenarios/examples/sst_vessel/sst_vessel_eems.yaml \
+mcpowersimpy sweep @mcpowersimpy/examples/sst_vessel/sst_vessel_eems.yaml \
     --set supervisor.config.shaving.start_pu=0.75,0.8 --set runtime.dt_s=1,2 --jobs 4
 ```
 
@@ -100,7 +108,7 @@ mission spec (`docs/modules/mission_generator.md`) and writes the shaft power tr
 `outputs/traces/<name>.csv`; `.parquet` by extension):
 
 ```
-mcpowersimpy trace mission scenarios/templates/load_profile.mission.yaml \
+mcpowersimpy trace mission @mcpowersimpy/templates/load_profile.mission.yaml \
     --out outputs/traces/transit.csv
 ```
 
@@ -109,7 +117,7 @@ mcpowersimpy trace mission scenarios/templates/load_profile.mission.yaml \
 trace of an R/V Gunnerus speed mission:
 
 ```
-mcpowersimpy trace mcsimpy scenarios/examples/gunnerus/gunnerus_transit.mission.yaml \
+mcpowersimpy trace mcsimpy @mcpowersimpy/examples/gunnerus/gunnerus_transit.mission.yaml \
     --out outputs/traces/gunnerus.csv
 ```
 
@@ -118,7 +126,7 @@ mcpowersimpy trace mcsimpy scenarios/examples/gunnerus/gunnerus_transit.mission.
 A data path is resolved as `@<root>/...` (data roots), absolute, relative to the scenario file,
 relative to the repository above it, and finally relative to the checkout that holds the package,
 so an overlay outside the repository that extends a repository scenario keeps its
-`data/generic/...` paths.
+`share/data/generic/...` paths.
 
 ## Verification
 

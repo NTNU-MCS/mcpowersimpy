@@ -1,4 +1,4 @@
-"""WP2 commit (e): public genset SFOC datasets (data/generic/genset, SOURCES.md): values equal the
+"""WP2 commit (e): public genset SFOC datasets (src/mcpowersimpy/share/data/generic/genset, SOURCES.md): values equal the
 cited tables, digitised curves agree with independent check values, the files load as SFOC
 curves, and the mechanical fuel basis uses the shaft power."""
 
@@ -14,7 +14,7 @@ from mcpowersimpy.core.contract import PortFlow
 from mcpowersimpy.core.registry import default_registry
 
 ROOT = Path(__file__).resolve().parents[2]
-G = ROOT / "data" / "generic" / "genset"
+G = ROOT / "src" / "mcpowersimpy" / "share" / "data" / "generic" / "genset"
 REG = default_registry()
 
 

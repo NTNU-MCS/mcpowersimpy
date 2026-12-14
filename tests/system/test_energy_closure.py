@@ -1,6 +1,6 @@
 """Energy closure of every generic scenario (WP8; ROADMAP WP8 row).
 
-Every runnable scenario under ``scenarios/templates``, ``scenarios/examples`` and
+Every runnable scenario under ``share/templates``, ``share/examples`` and
 ``tests/fixtures/scenarios`` closes its energy balance on two bases
 (``tests/system/verification.py``):
 
@@ -62,7 +62,7 @@ def _check(path: Path, window: bool) -> None:
 def test_every_generic_scenario_is_collected() -> None:
     names = {_id(p) for p in PATHS}
     assert len(PATHS) >= 44
-    assert "scenarios/examples/scale_up/scale_up_eems" in names
+    assert "src/mcpowersimpy/share/examples/scale_up/scale_up_eems" in names
     assert "tests/fixtures/scenarios/units/battery_envelope_thermal_soh" in names
     assert not any(p.name.endswith(".mission.yaml") for p in PATHS)
 

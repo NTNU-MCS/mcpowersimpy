@@ -1,6 +1,7 @@
 """Fit evidence of the loss models (D4.2 Ch. 8 item 4) and the dt-study record (item 5).
 
-Fit evidence (``data/generic/efficiency/fit_evidence.json``, written by ``tools/fit_loss.py``):
+Fit evidence (``@generic/efficiency/fit_evidence.json`` in the package, written by
+``tools/fit_loss.py``):
 per efficiency data file the dataset, its source, the kind (``published`` or ``synthetic``),
 whether the curve is on its own per-unit base (``per_unit``: scaled to the unit rating with
 ``rating_w``), the error of the table model (linear interpolation, the model the units use with
@@ -19,7 +20,8 @@ Item 4 classifies each loss-model source of a unit:
 | synthetic data | N/A: synthetic, no supplier data |
 | no evidence (constant efficiency, hand-set coefficients, other files) | N/A: no fit evidence |
 
-dt-study record (``docs/verification/dt_study.json``, written by ``tools/dt_study.py``): per
+dt-study record (``@mcpowersimpy/verification/dt_study.json`` in the package, written by
+``tools/dt_study.py``): per
 scenario (path and SHA-256 of the scenario chain) the metrics at each dt and the verdict against
 the bounds of the study.
 """
@@ -96,9 +98,11 @@ def build_fit_evidence(
     notes: dict[str, dict[str, Any]] | None = None,
     coefficient_file: str | None = COEFFICIENT_FILE,
 ) -> dict[str, Any]:
-    """Fit evidence (deterministic; written by ``tools/fit_loss.py``). Default: the generic data
-    with ``NOTES``; a case pack passes its datasets (manifest) and annotations (``kind``,
-    ``per_unit``, ``proxy`` per dataset name) and no coefficient file."""
+    """Fit evidence (deterministic; written by ``tools/fit_loss.py``). Dataset files are relative
+    to ``root``. Default: the generic data with ``NOTES`` (``root``: the package's
+    ``data_root("mcpowersimpy")``, which holds ``data/generic``); a case pack passes its root, its
+    datasets (manifest) and annotations (``kind``, ``per_unit``, ``proxy`` per dataset name) and
+    no coefficient file."""
     from mcpowersimpy.io.run_record import text_sha256
     from mcpowersimpy.reporting.fit_report import fit_dataset
 
@@ -287,7 +291,7 @@ def loss_map_sources(
 def default_dt_paths() -> list[Path]:
     from mcpowersimpy.core.resources import data_root
 
-    p = data_root("generic").parents[1] / "docs" / "verification" / "dt_study.json"
+    p = data_root("mcpowersimpy") / "verification" / "dt_study.json"
     return [p] if p.exists() else []
 
 

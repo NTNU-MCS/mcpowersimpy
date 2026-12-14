@@ -74,13 +74,13 @@ field `v_ref_pu`. Defaults reproduce the reference model.
 
 AFE efficiency: proxy from Ghimire 2022 diode-rectifier data; no public MV AFE curve found; to be
 replaced when one is available. The curated examples and templates use
-`data/generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv` as a `pwl_csv_1d` curve on
+`share/data/generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv` as a `pwl_csv_1d` curve on
 the AFE rating (`rating_w`), in both power directions (no public inverter-mode data). A diode
 rectifier has no switching loss, so the proxy is optimistic for an active front end. The Ghimire
 et al. (2022) LV inverter curve was evaluated as the alternative (94 to 95 % at 0.75 to
 0.9 pu; too pessimistic for an MV AFE: on the SST vessel without BESS it raises the genset peak to
 1.034 pu with 1.51 kWh unserved). Only the efficiency curve was changed; modes, grid forming, ratings
-and the overload model are as before (`data/generic/SOURCES.md`).
+and the overload model are as before (`share/data/generic/SOURCES.md`).
 
 ## Not modelled
 

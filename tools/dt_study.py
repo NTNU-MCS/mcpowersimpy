@@ -2,7 +2,7 @@
 
     python tools/dt_study.py [--jobs 4] [--only NAME ...] [--render]
 
-For every scenario under ``scenarios/examples`` the run is repeated at dt = 0.25, 0.5, 1 and
+For every scenario under ``share/examples`` the run is repeated at dt = 0.25, 0.5, 1 and
 2 s over one horizon H (the original duration rounded down to a multiple of 2 s, so that every
 dt covers the same time). The supervisor and PMS periods are held in seconds
 (``every_n_steps`` = T / dt with T the original period; where T / dt is not an integer, the
@@ -18,7 +18,7 @@ SoC within 0.005 absolute, closures within ``CLOSURE_TOL`` at every dt. Stochast
 one sample per step, so their realisation depends on dt; the served energy per dt is reported
 and the specific fuel is the bounded fuel metric.
 
-Writes ``docs/verification/dt_study.md`` and ``docs/verification/dt_study.json`` (deterministic:
+Writes ``docs/verification/dt_study.md`` and ``share/verification/dt_study.json`` (deterministic:
 no run times). ``mcpowersimpy verify`` reads the JSON by scenario fingerprint (item 5).
 """
 
@@ -40,7 +40,7 @@ REF_DT = 0.25
 BOUNDS = {"fuel_kg": 0.005, "h2_kg": 0.005, "specific_fuel_g_per_kwh": 0.005, "losses_kwh": 0.01}
 SOC_BOUND = 0.005
 OUT_MD = ROOT / "docs" / "verification" / "dt_study.md"
-OUT_JSON = ROOT / "docs" / "verification" / "dt_study.json"
+OUT_JSON = ROOT / "src" / "mcpowersimpy" / "share" / "verification" / "dt_study.json"
 
 
 def _variant(doc: dict[str, Any], dt: float, horizon: float) -> tuple[dict[str, Any], list[str]]:

@@ -243,7 +243,7 @@ External packages extend the simulator through entry points, without changes to 
 | `mcpowersimpy.data_roots` | callable returning a directory | data paths `@<root>/<path>` |
 
 Built-in names (strategies `GensetPeakShaving`, `SocChargePlan`; data root `generic` =
-`data/generic`) cannot be reused; the same name from two
+`share/data/generic`) cannot be reused; the same name from two
 distributions, a load error and an API major version other than 1 are errors at load that name
 the entry point and its distribution. `supervisor.config` is validated by the strategy's
 `config_model` at load (D4.2 Sec. 6.4: hooks typed, versioned and validated at load time). All

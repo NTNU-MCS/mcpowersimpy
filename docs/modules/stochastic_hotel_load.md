@@ -51,7 +51,7 @@ Channels: `P_demand_W`, `P_base_W`, `P_noise_W`, `P_block_W`, `P_unserved_W`.
 ## Data
 
 Parameters are scenario inputs. Generic values in the generic packs are synthetic and labelled
-so (`data/generic/SOURCES.md`).
+so (`share/data/generic/SOURCES.md`).
 
 ## Tests
 

@@ -17,7 +17,7 @@ from mcpowersimpy.plant.storage.ecm_reference import load_tran2021, tran2021_cel
 from mcpowersimpy.reporting.ghimire2022 import load_battery_models
 
 REPO = Path(__file__).resolve().parents[2]
-TRAN_FILE = "data/generic/battery/tran2021_lfp_ecm_coefficients.csv"
+TRAN_FILE = "src/mcpowersimpy/share/data/generic/battery/tran2021_lfp_ecm_coefficients.csv"
 TRAN = load_tran2021(REPO / TRAN_FILE)
 CLAMP = {"soh_pct": [65.0, 100.0], "t_c": [5.0, 45.0], "soc_pct": [10.0, 90.0]}
 NS, NP = 242, 63  # 242 x 3.3 V = 798.6 V, 63 x 20 Ah = 1260 Ah
@@ -136,7 +136,7 @@ def test_contract_sweep_with_the_law() -> None:
 
 
 GHIMIRE = load_battery_models(
-    REPO / "data/generic/battery/ghimire2022_battery_efficiency_models.csv"
+    REPO / "src/mcpowersimpy/share/data/generic/battery/ghimire2022_battery_efficiency_models.csv"
 )
 CASES = [
     ("charging", 30, 1.0),
@@ -157,7 +157,7 @@ CASES = [
 def test_pack_efficiency_against_ghimire(mode, soc, crate, soh, band) -> None:
     """Steady-state pack efficiency (v_p = r_p I) through the hook vs the Ghimire et al. model:
     within 1.6 % abs at SOH 100 % and 1.8 % at SOH 92 % (max 1.72 %, 2 C discharge), 0.5 to
-    2 C, SoC 30 to 80 % (data/generic/SOURCES.md, battery ECM cross-check)."""
+    2 C, SoC 30 to 80 % (src/mcpowersimpy/share/data/generic/SOURCES.md, battery ECM cross-check)."""
     b = battery(ecm=ECM, soh_init=soh, soc_init=soc / 100.0)
     e = b._ecm_now()
     i = crate * NP * 20.0 * (1.0 if mode == "discharging" else -1.0)

@@ -1,5 +1,5 @@
 # WP2: stochastic hotel load (D4.2 Sec. 4.7.3): phase base load, coloured noise and block loads.
-# All parameters are synthetic (data/generic/SOURCES.md).
+# All parameters are synthetic (share/data/generic/SOURCES.md).
 schema_version: 1
 meta:
   name: hotel_stochastic

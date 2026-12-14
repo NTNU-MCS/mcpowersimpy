@@ -1,0 +1,32 @@
+# Mission spec (not a scenario) of the two-sided scale-up exemplar: input of
+# `mcpowersimpy trace mission`; the committed trace is
+# share/data/generic/load_profiles/scale_up_multimode.csv with its sidecar (SOURCES.md).
+# Synthetic generic vessel in the 10 to 15 MW class: P(U) = f P_e,max (U / U_s)^3 (Najjaran and
+# Skjetne 2025, eq. 1); shaft power 6.64 MW at the 14 kn service speed, 2.42 MW at 10 kn.
+# Four propulsors with equal shares (two per side). Mode times (s): manoeuvring out 0 to 1200,
+# acceleration 1200 to 1800, transit 1800 to 5400, slow steaming 5700 to 8100, loiter 8400 to
+# 9900, manoeuvring in 9900 to 10800.
+name: scale_up_multimode
+description: Scale-up exemplar, 3 h multi-mode mission (manoeuvring, transit, slow steaming, loiter)
+speed_unit: kn
+p_e_max_w: 8.0e6         # maximum shaft power (4 x 2.0 MW propulsion motors), synthetic
+service_speed: 14.0      # kn, synthetic
+f: 0.83                  # Najjaran and Skjetne 2025 default
+initial_speed: 0.0
+dt_s: 1.0
+propulsors:
+  - {name: a1, share: 0.25}
+  - {name: a2, share: 0.25}
+  - {name: b1, share: 0.25}
+  - {name: b2, share: 0.25}
+segments:
+  - {label: manoeuvring_out_ramp, ramp_to: 4.0, duration_s: 300}
+  - {label: manoeuvring_out, speed: 4.0, duration_s: 900}
+  - {label: acceleration, ramp_to: 14.0, duration_s: 600}
+  - {label: transit, speed: 14.0, duration_s: 3600}
+  - {label: decelerate_slow, ramp_to: 10.0, duration_s: 300}
+  - {label: slow_steaming, speed: 10.0, duration_s: 2400}
+  - {label: decelerate_loiter, ramp_to: 2.0, duration_s: 300}
+  - {label: loiter, speed: 2.0, duration_s: 1500}
+  - {label: manoeuvring_in, ramp_to: 4.0, duration_s: 600}
+  - {label: berthing, ramp_to: 0.0, duration_s: 300}

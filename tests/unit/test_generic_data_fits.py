@@ -14,11 +14,13 @@ from plant_samples import ctx
 from mcpowersimpy.core.contract import PortFlow
 from mcpowersimpy.core.efficiency import ETA_FIT_TOL
 from mcpowersimpy.core.registry import default_registry
+from mcpowersimpy.core.resources import data_root
 from mcpowersimpy.reporting.fit_report import fit_dataset, generic_datasets, render_markdown
 
 ROOT = Path(__file__).resolve().parents[2]
 REG = default_registry()
-FITS = {d.name: fit_dataset(d, ROOT) for d in generic_datasets()}
+SHARE = data_root("mcpowersimpy")  # root of the generic dataset paths
+FITS = {d.name: fit_dataset(d, SHARE) for d in generic_datasets()}
 
 
 def converter(eff: dict):
@@ -59,7 +61,7 @@ def test_tracked_fit_report_is_current() -> None:
 def test_wang2011_table3_values() -> None:
     # Wang et al. (2011), Table 3: B (Q_loss in %) = 31 630, 21 681, 12 934, 15 512 at C/2, 2C,
     # 6C, 10C; per unit = / 100.
-    path = ROOT / "data/generic/battery/wang2011_lfp_life_model.csv"
+    path = ROOT / "src/mcpowersimpy/share/data/generic/battery/wang2011_lfp_life_model.csv"
     with path.open(encoding="utf-8") as fh:
         rows = [(float(r["c_rate"]), float(r["a_pu"])) for r in csv.DictReader(fh)]
     assert rows == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34), (10.0, 155.12)]
@@ -67,7 +69,7 @@ def test_wang2011_table3_values() -> None:
 
 # -- fuel cell (WP3) -------------------------------------------------------------------------------
 
-FC = ROOT / "data/generic/fuel_cell"
+FC = ROOT / "src/mcpowersimpy/share/data/generic/fuel_cell"
 FC_SCENARIOS = [
     ROOT / "tests/fixtures/scenarios/units/fuel_cell_pr.yaml",
     ROOT / "tests/fixtures/scenarios/units/fuel_cell_system_cr.yaml",
@@ -126,7 +128,7 @@ def test_generic_fc_scenarios_use_the_recorded_values(path: Path) -> None:
     assert p_rated == pytest.approx(100.0e3, abs=1e-3)
     assert (p["p_min_pu"], p["ramp_p_pu_per_s"]) == (0.1, 0.1)
     assert p["lhv_kwh_per_kg"] == 33.33 and p["bop"] == {"type": "lumped"}
-    assert p["fuel"]["file"] == "data/generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
+    assert p["fuel"]["file"] == "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
     for key in ("low_uv_per_h", "high_uv_per_h", "transient_uv_per_pu", "start_stop_uv_per_cycle"):
         assert p["degradation"][f"rate_{key}"] == rates[f"rate_{key}"]
 
@@ -135,7 +137,9 @@ def test_generic_fc_scenarios_use_the_recorded_values(path: Path) -> None:
 def test_generic_fc_converter_is_the_ghimire_boost_fit_on_100_kw(path: Path) -> None:
     """Ghimire et al. (2022) boost (discharging) quadratic loss fit, a0 and a2 in pu of the rating,
     scaled to the 100 kW fuel-cell rating (curve of record for the FC converter, approval Q4)."""
-    with (ROOT / "data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv").open() as fh:
+    with (
+        ROOT / "src/mcpowersimpy/share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv"
+    ).open() as fh:
         fit = next(r for r in csv.DictReader(fh) if r["component"] == "boost_discharging")
     doc = yaml.safe_load(path.read_text(encoding="utf-8"))
     effs = [u["params"]["efficiency"] for u in doc["units"] if u["type"] == "FcLvdcConv"]

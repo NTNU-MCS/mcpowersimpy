@@ -1,0 +1,232 @@
+# Generic SST chain started and stopped in grid-forming mode by the PMS state machine (WP4).
+# Sequence after D4.2 Sec. 5.2, Table 2 (GFM start/stop); the D4.2 FSM states PRECHECK, BESS_ON,
+# FC_ARMED, DAB_ON, AFE_ON are the step names (deviation No. 16). Roles in RUN (D4.2 Sec. 5.2):
+# the AFE forms MVAC (Vf), the DAB holds MVDC from LVDC (Vdc, regulated port mv), the BESS
+# converter holds LVDC (Vdc), the FC converter follows a power reference (P).
+#   1 s     pms start gfm (black bus: every unit OFF)
+#   60 s    MV load 300 kW and LV load 50 kW on (EMS)
+#   80 s    FC converter request 60 kW at LVDC
+#   150 s   pms stop: Table 2 stop sequence
+# Curated example (WP7): v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
+# section "v1 generic examples"); fuel-cell data as in SOURCES (Reddy et al. 2024, Najjaran
+# and Skjetne 2025, Ghimire et al. 2022 boost fit). README.md in this folder. Lifecycle timers (precharge, warm-up,
+# discharge) and step timeouts are synthetic illustrative values. The LVDC hub has two sections
+# joined by the EBL (tie ``ebl``).
+schema_version: 1
+meta:
+  name: sst_gfm_sequence
+  description: Generic SST chain, GFM start and stop sequences (D4.2 Table 2) run by the PMS
+  operation_case: start_stop_gfm
+runtime:
+  dt_s: 1.0
+  steps: 200
+  seed: 1
+buses:
+- {name: ESS, kind: DC, v_base_v: 800.0, s_base_va: 1000000.0}
+- {name: LVDC_A, kind: DC, v_base_v: 800.0, s_base_va: 1000000.0}
+- {name: LVDC_B, kind: DC, v_base_v: 800.0, s_base_va: 1000000.0}
+- {name: STACK, kind: DC, v_base_v: 800.0, s_base_va: 100000.0}
+- {name: MVDC, kind: DC, v_base_v: 5000.0, s_base_va: 1000000.0}
+- {name: MVAC, kind: AC, v_base_v: 3300.0, s_base_va: 1000000.0, f_base_hz: 50.0}
+ties:
+- {name: ebl, bus_a: LVDC_A, bus_b: LVDC_B, closed: false}
+units:
+- name: battery
+  type: BatteryPack
+  bus: ESS
+  mode: Vdc
+  lifecycle: {initial: "OFF", precharge_s: 1.0, stopping_s: 1.0}  # contactors (synthetic)
+  params:
+    soc_init: 0.6
+    soc_min: 0.2
+    soc_max: 0.8
+    q_nom_ah: 1260.0  # 242s63p of 20 Ah LFP cells (Tran et al. 2021), about 1 MWh
+    eta_c: 0.98
+    r0_ohm: 0.0117157  # Tran et al. (2021) at SOH 92 %, 25 degC, SOC 50 %, 242s63p (SOURCES)
+    rp_ohm: 0.0127060
+    tau_p_s: 44.4177
+    i_discharge_max_a: 750.0  # 0.6 C
+    i_charge_max_a: 750.0  # 0.6 C
+    di_max_a_per_s: 5000.0
+    c_discharge_max: 0.6
+    c_charge_max: 0.6
+    p_max_pu: 0.6
+    p_min_pu: -0.6
+    ocv: {type: csv, file: "@generic/battery/ocv_linear.csv"}
+- name: bess_conv
+  type: DcDcConverter
+  ports: {dc_in: ESS, dc_out: LVDC_A}
+  mode: Vdc
+  lifecycle: {initial: "OFF", precharge_s: 2.0, stopping_s: 1.0}  # DC-link pre-charge, discharge
+  params:
+    p_max_pu: 1.0  # generic 1 MW BESS DC/DC converter
+    efficiency:  # Ghimire et al. (2022): boost discharging (forward), buck charging (reverse)
+      type: directional
+      forward: {type: pwl_csv_1d, file: "@generic/bess_converter/ghimire2022_boost_discharging_eta_vs_load.csv", rating_w: 1000000.0}
+      reverse: {type: pwl_csv_1d, file: "@generic/bess_converter/ghimire2022_buck_charging_eta_vs_load.csv", rating_w: 1000000.0}
+- name: stack
+  type: FuelCell
+  bus: STACK
+  mode: Vdc
+  lifecycle: {initial: "OFF", precharge_s: 30.0, stopping_s: 10.0}  # warm-up, shutdown (synthetic)
+  params:
+    p_rated_w: 100000.0
+    lhv_kwh_per_kg: 33.33
+    polarization: {type: linear, e_oc_v: 900.0, v_max_v: 800.0, v_min_v: 430.0, i_min_a: 20.0, i_max_a: 280.0}
+    bop: {type: lumped}
+    fuel:
+      basis: sfc
+      file: "@generic/fuel_cell/najjaran2025_fc_eta_vs_load.csv"
+      quantity: eta
+      power_col: p_pu
+      power_unit: pu
+      bol_col: eta
+    degradation: {type: none}
+    p_min_pu: 0.1
+    ramp_p_pu_per_s: 0.1
+    di_max_a_per_s: 28.0
+- name: fc_conv
+  type: FcLvdcConv
+  ports: {dc_in: STACK, dc_out: LVDC_B}
+  mode: P
+  lifecycle: {initial: "OFF", precharge_s: 2.0}
+  reference: {p_w: 0.0}
+  params:
+    efficiency: {type: quadratic_loss, a0_w: 42.8558, a1: 0.00242875, a2_per_w: 8.38259e-7}
+    p_min_pu: 0.0
+    p_max_pu: 0.1  # 100 kW on the 1 MVA LVDC base
+    p_in_min_w: 10000.0
+    ramp_p_pu_per_s: 0.008  # 8 kW/s at LVDC, below the 10 kW/s stack ramp
+- name: dab
+  type: DABMvdcLvdcConverter
+  ports: {mv: MVDC, lv: LVDC_B}
+  mode: Vdc
+  regulated_port: mv  # holds MVDC from LVDC (Table 2, step 4)
+  lifecycle: {initial: "OFF", precharge_s: 2.0, stopping_s: 1.0}
+  params:
+    p_min_pu: -1.0
+    p_max_pu: 1.0
+    k_l: 1.35
+    delta_max_rad: 1.2
+    ramp_delta_rad_per_s: 20.0
+    ramp_p_pu_per_s: 10.0
+    i_mv_max_a: 205.0
+    i_lv_max_a: 1300.0
+    efficiency:  # Chen et al. (2023) MV DAB, per direction, on the 1 MW rating
+      type: directional
+      forward: {type: pwl_csv_1d, file: "@generic/converters/dab_chen2023_forward_pu.csv", rating_w: 1000000.0}
+      reverse: {type: pwl_csv_1d, file: "@generic/converters/dab_chen2023_reverse_pu.csv", rating_w: 1000000.0}
+- name: afe
+  type: AFEMvacMvdcConverter
+  ports: {ac: MVAC, dc: MVDC}
+  mode: Vf  # forms MVAC (Table 2, step 5)
+  lifecycle: {initial: "OFF", precharge_s: 2.0, stopping_s: 1.0}
+  params:
+    p_min_pu: -1.0  # Q3: delivers into MVAC
+    p_max_pu: 1.0
+    q_min_pu: -0.3
+    q_max_pu: 0.3
+    ramp_p_pu_per_s: 10.0
+    i_ac_max_a: 200.0
+    ac_voltage_ll_v_nom: 3300.0
+    efficiency:  # AFE efficiency: proxy from Ghimire 2022 diode-rectifier data (SOURCES)
+      type: pwl_csv_1d
+      file: "@generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv"
+      rating_w: 1000000.0  # also used in inverter operation (no public data)
+- name: mv_load
+  type: ConstantPowerLoad
+  bus: MVAC
+  mode: "off"
+  params: {p_w: 300000.0}
+- name: lv_load
+  type: ConstantPowerLoad
+  bus: LVDC_B
+  mode: "off"
+  params: {p_w: 50000.0}
+pms:
+  permissives:
+    bess_conv: [{state: {unit: battery, in: [RUN]}}]  # BESS contactors closed (BMS permits)
+    fc_conv: [{state: {unit: stack, in: [RUN]}}]  # FC warm-up done, stack bus formed
+    dab: [{bus: {name: LVDC_B, v_pu: 1.0, tol_pu: 0.05}}]
+  sequences:
+    gfm:
+      roles: {afe: Vf, dab: Vdc, bess_conv: Vdc, fc_conv: P}
+      start:
+      - name: PRECHECK  # verify all units ready (no fault), EBL closed
+        do:
+        - {action: tie, tie: ebl, closed: true}
+        wait:
+        - state: {units: [battery, bess_conv, stack, fc_conv, dab, afe], in: ["OFF"]}
+        - tie: {name: ebl, closed: true}
+        timeout_s: 5.0
+      - name: BESS_ON  # close BESS contactors; non-isolated LVDC to voltage control
+        do:
+        - {action: lifecycle, unit: battery, command: START, run_when_ready: true}
+        - {action: lifecycle, unit: bess_conv, command: START, run_when_ready: true}
+        wait:
+        - bus: {name: LVDC_A, v_pu: 1.0, tol_pu: 0.05}
+        timeout_s: 10.0
+      - name: FC_ARMED  # isolated LVDC enabled with zero power reference
+        do:
+        - {action: lifecycle, unit: stack, command: START, run_when_ready: true}
+        - {action: reference, unit: fc_conv, p_w: 0.0}
+        - {action: lifecycle, unit: fc_conv, command: START, run_when_ready: true}
+        wait:
+        - state: {unit: fc_conv, in: [RUN]}
+        timeout_s: 60.0
+      - name: DAB_ON  # DAB holds MVDC
+        do:
+        - {action: lifecycle, unit: dab, command: START, run_when_ready: true}
+        wait:
+        - bus: {name: MVDC, v_pu: 1.0, tol_pu: 0.05}
+        timeout_s: 10.0
+      - name: AFE_ON  # AFE forms MVAC; then RUN
+        do:
+        - {action: lifecycle, unit: afe, command: START, run_when_ready: true}
+        wait:
+        - state: {unit: afe, in: [RUN]}
+        - bus: {name: MVAC, v_pu: 1.0, f_pu: 1.0, tol_pu: 0.05}
+        timeout_s: 10.0
+      stop:
+      - name: STOP_RECEIVED  # loads to zero, FC reference to zero
+        do:
+        - {action: mode, unit: mv_load, mode: "off"}
+        - {action: mode, unit: lv_load, mode: "off"}
+        - {action: reference, unit: fc_conv, p_w: 0.0}
+        wait:
+        - dwell_s: 1.0
+      - name: AFE_OFF  # stop AFE (exit GFM)
+        do:
+        - {action: lifecycle, unit: afe, command: STOP}
+        wait:
+        - state: {unit: afe, in: ["OFF"]}
+        timeout_s: 10.0
+      - name: DAB_OFF
+        do:
+        - {action: lifecycle, unit: dab, command: STOP}
+        wait:
+        - state: {unit: dab, in: ["OFF"]}
+        timeout_s: 10.0
+      - name: FC_LEG_OFF  # stop isolated LVDC (FC leg)
+        do:
+        - {action: lifecycle, unit: fc_conv, command: STOP}
+        - {action: lifecycle, unit: stack, command: STOP}
+        wait:
+        - state: {units: [fc_conv, stack], in: ["OFF"]}
+        timeout_s: 30.0
+      - name: LVDC_OFF  # stop non-isolated LVDC, open BESS contactors, EBL to safe state
+        do:
+        - {action: lifecycle, unit: bess_conv, command: STOP}
+        - {action: lifecycle, unit: battery, command: STOP}
+        - {action: tie, tie: ebl, closed: false}
+        wait:
+        - state: {units: [bess_conv, battery], in: ["OFF"]}  # DC-link discharge (stopping_s)
+        timeout_s: 10.0
+timeline:
+- {at_s: 1.0, action: pms, command: start, sequence: gfm}
+- {at_s: 60.0, action: mode, unit: mv_load, mode: P}
+- {at_s: 60.0, action: mode, unit: lv_load, mode: P}
+- {at_s: 80.0, action: reference, unit: fc_conv, p_w: -60000.0}
+- {at_s: 150.0, action: pms, command: stop}
+logging:
+  profile: standard

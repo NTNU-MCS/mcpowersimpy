@@ -191,7 +191,7 @@ units:
     p_min_pu: -0.6
     ocv:
       type: csv
-      file: data/generic/battery/ocv_linear.csv
+      file: "@generic/battery/ocv_linear.csv"
 - name: inv1
   type: LvdcLvacInverter
   ports:

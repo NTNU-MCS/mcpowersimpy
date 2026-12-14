@@ -287,7 +287,7 @@ class QuadraticLossPuEfficiency(EfficiencyModel):
     the coefficients in per unit of the rating S_r (``rating_w``; None: the axis bus S_base,
     ``op['axis_s_base_va']``). Same use as ``QuadraticLossEfficiency`` (equal to it with
     a0_w = a0 S_r, a2_per_w = a2 / S_r), for fits made on a rated power such as
-    ``data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv``."""
+    ``@generic/efficiency/ghimire2022_quadratic_loss_fits.csv``."""
 
     a0_pu: float = 0.0
     a1: float = 0.0

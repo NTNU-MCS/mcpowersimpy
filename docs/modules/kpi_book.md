@@ -83,7 +83,7 @@ its setpoint (the D4.2 target).
 
 ## Fuels and emission factors
 
-`data/generic/fuels/fuels.csv` (provenance in `data/generic/SOURCES.md`): lower calorific value and
+`share/data/generic/fuels/fuels.csv` (provenance in `share/data/generic/SOURCES.md`): lower calorific value and
 the CO2 conversion factor C_F of IMO MEPC.364(79), para. 2.2.1, for diesel/gas oil, LFO, HFO, LPG
 (propane, butane), ethane, LNG, methanol and ethanol; hydrogen with LHV 120 MJ/kg and no carbon.
 

@@ -193,7 +193,7 @@ def test_battery_with_all_features_keeps_the_contract() -> None:
 
 
 def test_soh_table_from_the_generic_data_file() -> None:
-    f = str(REPO / "data/generic/battery/wang2011_lfp_life_model.csv")
+    f = str(REPO / "src/mcpowersimpy/share/data/generic/battery/wang2011_lfp_life_model.csv")
     b = battery(soh_model={"type": "wang2011", "a_points_file": f})
     assert b.cfg.soh_model.a_points == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34), (10.0, 155.12)]
     assert any(p["kind"] == "battery_life_model" for p in b.provenance)

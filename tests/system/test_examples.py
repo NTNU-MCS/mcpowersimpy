@@ -1,4 +1,4 @@
-"""User-facing scenarios (``scenarios/examples/``, ``scenarios/templates/``) are verified.
+"""User-facing scenarios (``share/examples/``, ``share/templates/``) are verified.
 
 Every example and template passes ``verification.verify_run``: the D4.2 Ch. 8 "verified" list
 (residual, losses, numerics, sequences, limits, stage efficiencies) and terminal energy closure
@@ -48,7 +48,11 @@ def _verified(path: Path):
 def test_dt_study_covers_every_curated_example() -> None:
     """The dt-study record holds every curated example with its current fingerprint (rerun
     ``tools/dt_study.py`` after editing an example), and all are within the bounds."""
-    rec = json.loads((REPO_ROOT / "docs/verification/dt_study.json").read_text(encoding="utf-8"))
+    rec = json.loads(
+        (REPO_ROOT / "src/mcpowersimpy/share/verification/dt_study.json").read_text(
+            encoding="utf-8"
+        )
+    )
     fps = {r["sha256"]: r["verdict"] for r in rec["scenarios"].values()}
     for p in discover_scenarios(EXAMPLES, recursive=True):
         assert fps.get(chain_fingerprint(p)) == "PASS", p

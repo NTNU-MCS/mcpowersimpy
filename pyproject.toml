@@ -50,6 +50,11 @@ package-dir = {"" = "src"}
 [tool.setuptools.packages.find]
 where = ["src"]
 
+# Package data: the curated examples and templates, the generic data and the verification records
+# (src/mcpowersimpy/share/, data root @mcpowersimpy/). Nothing outside share/ is package data.
+[tool.setuptools.package-data]
+mcpowersimpy = ["share/**/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"

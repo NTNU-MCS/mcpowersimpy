@@ -17,7 +17,9 @@ from mcpowersimpy.core.engine import Engine
 from mcpowersimpy.plant.producers.sfoc import fuel_rate_model, lower_hull
 
 PATH = FIXTURES / "units" / "ac_genset.yaml"
-SORENSEN = "data/generic/genset/sfoc_sorensen2017_hml400kw_variable_speed.csv"
+SORENSEN = (
+    "src/mcpowersimpy/share/data/generic/genset/sfoc_sorensen2017_hml400kw_variable_speed.csv"
+)
 
 
 def _engine(**params: Any) -> Engine:

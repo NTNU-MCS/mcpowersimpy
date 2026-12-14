@@ -26,7 +26,7 @@ pytest -q -m "not slow"
 
 # Run a 6 h generic SST vessel mission and write run.json (with the KPI book) and
 # timeseries.parquet (--format csv for CSV)
-mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel.yaml --out outputs/sst_vessel
+mcpowersimpy run @mcpowersimpy/examples/sst_vessel/sst_vessel.yaml --out outputs/sst_vessel
 
 # D4.2 Ch. 8 verdicts (items 1 to 6) of that run folder: verify.json, verify.md
 mcpowersimpy verify outputs/sst_vessel
@@ -35,20 +35,20 @@ mcpowersimpy verify outputs/sst_vessel
 mcpowersimpy report outputs/sst_vessel
 
 # Paired runs (D4.2 Ch. 8): baseline vs compared strategy, gains and fairness checks
-mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_eems.yaml --out outputs/sst_vessel_eems
+mcpowersimpy run @mcpowersimpy/examples/sst_vessel/sst_vessel_eems.yaml --out outputs/sst_vessel_eems
 mcpowersimpy compare outputs/sst_vessel outputs/sst_vessel_eems --out outputs/sst_vessel_pair
 
 # Parameter sweep
-mcpowersimpy sweep scenarios/templates/unit.yaml \
+mcpowersimpy sweep @mcpowersimpy/templates/unit.yaml \
     --set units.hotel_load.params.p_w=5000,20000 --out outputs/sweep
 
 # Shaft power trace of a segmented mission (imported by TimeSeriesLoad, quantity: shaft_power)
-mcpowersimpy trace mission scenarios/templates/load_profile.mission.yaml \
+mcpowersimpy trace mission @mcpowersimpy/templates/load_profile.mission.yaml \
     --out outputs/traces/transit.csv
 
 # Shaft power trace of an R/V Gunnerus mission with mcsimpy (optional; install with
 # pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3)
-mcpowersimpy trace mcsimpy scenarios/examples/gunnerus/gunnerus_transit.mission.yaml \
+mcpowersimpy trace mcsimpy @mcpowersimpy/examples/gunnerus/gunnerus_transit.mission.yaml \
     --out outputs/traces/gunnerus.csv
 ```
 
@@ -63,16 +63,17 @@ src/mcpowersimpy/
   io/          columnar time series, Parquet and CSV writers, run record, load trace reader
   loads/       load trace writer and generators (segmented mission, offline mcsimpy bridge)
   reporting/   plots and KPI report
-scenarios/
-  templates/   annotated starting points: unit, subsystem, system, mission, mission-generator
-               spec
-  examples/    curated, documented cases (generic SST vessel without and with EEMS, conventional AC, SST
-               GFM/GFL sequences, R/V Gunnerus transit, two-sided scale-up exemplar);
-               `*.mission.yaml` files are specs for
-               `mcpowersimpy trace` (not scenarios); catalogue in scenarios/README.md
-data/generic/  public or synthetic data; provenance in data/generic/SOURCES.md
-tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ holds the
-               development scenarios used by the tests (not user-facing)
+  share/       package data, data root @mcpowersimpy/ (shipped in the wheel):
+    templates/     annotated starting points: unit, subsystem, system, mission,
+                   mission-generator spec
+    examples/      curated, documented cases (generic SST vessel without and with EEMS,
+                   conventional AC, SST GFM/GFL sequences, R/V Gunnerus transit, two-sided
+                   scale-up exemplar); `*.mission.yaml` files are specs for `mcpowersimpy trace`
+                   (not scenarios); catalogue in share/README.md
+    data/generic/  generic data (data root @generic/); provenance in SOURCES.md
+    verification/  dt-study record read by `mcpowersimpy verify`
+tests/         unit/, integration/, system/, regression/; fixtures/scenarios/ and fixtures/data/
+               hold the development scenarios and synthetic test data (not shipped)
 ```
 
 ## Tests
@@ -95,7 +96,7 @@ the public repository; skipped when absent).
 
 ## Data policy
 
-`data/generic/` contains public data with references, or synthetic data where no public source
+`share/data/generic/` contains public data with references, or synthetic data where no public source
 exists. Project case packs (scenarios and data of specific projects) are kept outside the public
 repository and are loaded from git-ignored folders when present.
 

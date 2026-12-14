@@ -1,11 +1,11 @@
 """Generate the sampled efficiency tables and quadratic loss fits from Ghimire et al. (2022),
-Table VIII (coefficients in data/generic/efficiency/ghimire2022_table8_models.csv).
+Table VIII (coefficients in share/data/generic/efficiency/ghimire2022_table8_models.csv).
 
     python tools/gen_ghimire2022.py
 
-Writes data/generic/<group>/ghimire2022_<component>_eta_vs_load.csv (load_pu 0.05..1.0, eta;
+Writes share/data/generic/<group>/ghimire2022_<component>_eta_vs_load.csv (load_pu 0.05..1.0, eta;
 held at the 5 % value below 0.05 by the end hold of the pwl curves) and
-data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv.
+share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 from mcpowersimpy.reporting.ghimire2022 import LOAD_GRID_PCT, fit_component, load_models
 
 ROOT = Path(__file__).resolve().parents[1]
-G = ROOT / "data" / "generic"
+G = ROOT / "src" / "mcpowersimpy" / "share" / "src" / "mcpowersimpy" / "share" / "data" / "generic"
 
 
 def main() -> None:

@@ -373,11 +373,13 @@ def test_logging_spec() -> None:
 
 def test_data_files_must_exist_and_resolve(tmp_path: Path) -> None:
     doc = base_doc()
-    doc["units"][2]["params"]["profile"] = "data/generic/battery/ocv_linear.csv"
+    doc["units"][2]["params"]["profile"] = (
+        "src/mcpowersimpy/share/data/generic/battery/ocv_linear.csv"
+    )
     sc = validate(doc)
     resolved = Path(sc.units[2].params["profile"])
     assert resolved.is_absolute() and resolved.exists()
-    doc["units"][2]["params"]["profile"] = "data/generic/no_such_file.csv"
+    doc["units"][2]["params"]["profile"] = "src/mcpowersimpy/share/data/generic/no_such_file.csv"
     rejects(doc, "Could not resolve")
     local = tmp_path / "profile.csv"
     local.write_text("t_s,p_w\n0,1\n", encoding="utf-8")

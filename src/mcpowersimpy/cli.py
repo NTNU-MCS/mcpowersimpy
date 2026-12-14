@@ -9,6 +9,11 @@
                        [--jobs N] [--format parquet|csv]
     mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
     mcpowersimpy trace mcsimpy SPEC [--out FILE.csv|FILE.parquet]   (needs mcsimpy)
+    mcpowersimpy examples [--copy DIR]
+
+Scenario and spec arguments are file paths or root-qualified references ``@<root>/<path>``, for
+example ``@mcpowersimpy/examples/sst_vessel/sst_vessel.yaml`` (the examples shipped with the
+package) or ``@<case>/...`` of an installed case pack.
 
 ``python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]`` (no subcommand) and
 ``mcpowersimpy-run`` keep the WP1 form of ``run``; ``mcpowersimpy-report`` is ``report``.
@@ -21,7 +26,14 @@ import sys
 import time
 from pathlib import Path
 
-COMMANDS = ("run", "report", "verify", "compare", "sweep", "trace")
+COMMANDS = ("run", "report", "verify", "compare", "sweep", "trace", "examples")
+
+
+def _path(ref: str) -> Path:
+    """A scenario or spec argument: a file path or ``@<root>/<path>`` (absolute path)."""
+    from mcpowersimpy.config.overlay import resolve_scenario_ref
+
+    return resolve_scenario_ref(ref)
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -29,7 +41,7 @@ def _run(args: argparse.Namespace) -> int:
     from mcpowersimpy.core.engine import run_scenario_v1
     from mcpowersimpy.io.writers import write_run
 
-    scenario_path = Path(args.scenario)
+    scenario_path = _path(args.scenario)
     out_dir = Path(args.out)
     scenario = load_scenario_v1(scenario_path)
     t0 = time.perf_counter()
@@ -54,7 +66,8 @@ def _verify(args: argparse.Namespace) -> int:
 
     ev = [Path(p) for p in args.fit_evidence] if args.fit_evidence else None
     dt = [Path(args.dt_study)] if args.dt_study else None
-    res = verify_run_dir(Path(args.run_dir), args.scenario, ev, dt)
+    scenario = _path(args.scenario) if args.scenario else None
+    res = verify_run_dir(Path(args.run_dir), scenario, ev, dt)
     for k, it in res["items"].items():
         print(f"  {k} {ITEM_TITLES[k]:<13s} {it['verdict']}")
     state = "verified" if res["verified"] else "NOT verified"
@@ -90,7 +103,7 @@ def _sweep(args: argparse.Namespace) -> int:
     from mcpowersimpy.config.sweep import parse_set, run_sweep
 
     sets = [parse_set(s) for s in args.set]
-    summary = run_sweep(args.scenario, sets, args.out, args.mode, args.jobs, args.format)
+    summary = run_sweep(_path(args.scenario), sets, args.out, args.mode, args.jobs, args.format)
     errors = [c for c in summary["cases"] if "error" in c]
     print(f"[mcpowersimpy] {len(summary['cases'])} cases, {len(errors)} failed -> {args.out}")
     for c in errors:
@@ -101,7 +114,7 @@ def _sweep(args: argparse.Namespace) -> int:
 def _trace_mission(args: argparse.Namespace) -> int:
     from mcpowersimpy.loads.mission import load_mission_spec, write_mission
 
-    spec = load_mission_spec(args.spec)
+    spec = load_mission_spec(_path(args.spec))
     out = Path(args.out) if args.out else Path("outputs/traces") / f"{spec.name}.csv"
     meta = write_mission(spec, out)
     energy = ", ".join(f"{k} {v:.6g} kWh" for k, v in meta["energy_kwh"].items())
@@ -112,11 +125,35 @@ def _trace_mission(args: argparse.Namespace) -> int:
 def _trace_mcsimpy(args: argparse.Namespace) -> int:
     from mcpowersimpy.loads.mcsimpy_bridge import load_bridge_spec, write_gunnerus_trace
 
-    spec = load_bridge_spec(args.spec)
+    spec = load_bridge_spec(_path(args.spec))
     out = Path(args.out) if args.out else Path("outputs/traces") / f"{spec.name}.csv"
     meta = write_gunnerus_trace(spec, out)
     energy = ", ".join(f"{k} {v:.6g} kWh" for k, v in meta["energy_kwh"].items())
     print(f"[mcpowersimpy] Trace {out.resolve()} ({meta['rows']} rows; {energy})")
+    return 0
+
+
+def _examples(args: argparse.Namespace) -> int:
+    """List the examples and templates shipped with the package; ``--copy DIR`` copies them (and
+    the catalogue ``README.md``) for editing. The copies keep their data paths (``@generic/...``),
+    so they run from anywhere."""
+    import shutil
+
+    from mcpowersimpy.core.resources import data_root
+
+    share = data_root("mcpowersimpy")
+    files = sorted(
+        p for d in ("examples", "templates") for p in (share / d).rglob("*.yaml") if p.is_file()
+    )
+    for p in files:
+        kind = "spec    " if p.name.endswith(".mission.yaml") else "scenario"
+        print(f"  {kind} @mcpowersimpy/{p.relative_to(share).as_posix()}")
+    if args.copy:
+        dest = Path(args.copy)
+        for d in ("examples", "templates"):
+            shutil.copytree(share / d, dest / d, dirs_exist_ok=True)
+        shutil.copy2(share / "README.md", dest / "README.md")
+        print(f"[mcpowersimpy] Copied examples and templates to: {dest.resolve()}")
     return 0
 
 
@@ -168,6 +205,9 @@ def _parser() -> argparse.ArgumentParser:
     tc.add_argument("spec", help="bridge spec YAML")
     tc.add_argument("--out", default=None, help="trace file (default: outputs/traces/<name>.csv)")
     tc.set_defaults(fn=_trace_mcsimpy)
+    e = sub.add_parser("examples", help="list (and copy) the examples and templates of the package")
+    e.add_argument("--copy", default=None, help="copy them to this folder for editing")
+    e.set_defaults(fn=_examples)
     return p
 
 

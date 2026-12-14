@@ -159,7 +159,12 @@ def test_data_roots(fake_eps, tmp_path: Path) -> None:
     fake_eps.append(FakeEntryPoint("mydata", "plugin_fixtures:data_root", GROUP_DATA_ROOTS))
     assert resolve_data_path("@mydata/curves/x.csv", Path(".")) == (tmp_path / "curves/x.csv")
     generic = resolve_data_path("@generic/genset/sfoc_perkins_4008tag1a.csv", Path("."))
-    assert generic == (REPO_ROOT / "data/generic/genset/sfoc_perkins_4008tag1a.csv").resolve()
+    assert (
+        generic
+        == (
+            REPO_ROOT / "src/mcpowersimpy/share/data/generic/genset/sfoc_perkins_4008tag1a.csv"
+        ).resolve()
+    )
     with pytest.raises(FileNotFoundError, match=r"unknown data root '@nope'.*generic.*mydata"):
         resolve_data_path("@nope/x.csv", Path("."))
     with pytest.raises(FileNotFoundError, match="data root '@mydata'"):
