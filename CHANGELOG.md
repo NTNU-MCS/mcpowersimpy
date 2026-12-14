@@ -563,6 +563,19 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Package cleanup (WP9): synthetic test curves and profiles used only by test fixtures and the
+  fit report (`afe/eff_vs_power.csv`, the `eff_vs_power_generic.csv` curves of the BESS
+  converter, DAB and LV inverter, `genset/sfoc_curve_generic.csv`,
+  `genset/sfoc_curve_perkins_approx.csv`, `load_profiles/lvac_step_profile.csv`,
+  `load_profiles/ship_mvdc_lvac_profile.csv`, `efficiency/pwl_example.csv`) moved from
+  `data/generic/` to `tests/fixtures/data/` (not shipped; SOURCES section "Test data
+  (synthetic)"); the fit report and the fit evidence cover the published curves only (verify
+  item 4 of a fixture with a synthetic curve: N/A "no fit evidence" instead of N/A "synthetic").
+  Pages renamed without WP numbers: `docs/verification/examples.md` (generated verdict table,
+  was `wp8_verification.md`, now with the D4.2 check list) and `docs/verification/fit_report.md`
+  (was `wp2_fit_report.md`); golden reference values `tests/unit/reference/plant_golden.json`
+  (was `plant_golden_v0_1.json`); module pages and docstrings name the earlier plant
+  implementation the reference model. KPIs unchanged.
 - Examples (WP9): `sst_vessel_c1_no_bess.yaml` renamed `sst_vessel.yaml`;
   `sst_vessel_c2_generic_eems.yaml` replaced by `sst_vessel_eems.yaml`, an overlay of
   `sst_vessel.yaml`; KPIs unchanged. Regression reference `sst_vessel.json` (replaces
@@ -787,6 +800,9 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Licence changed from GPL-2.0 to GPL-3.0-or-later.
 
 ### Removed
+- `docs/verification/wp7_examples.md` (WP9; superseded by `docs/verification/examples.md`) and
+  `.git-blame-ignore-revs` (its commit SHA does not survive the history rewrite before the
+  public release).
 - DeWaTra v0.1 paper content (WP9): the examples `sst_vessel_c2_bess_peak_shaving` and
   `sst_vessel_c3_bess_strategic_loading`; the legacy supervisors `RuleBasedPmsEems` and
   `AverageFuelStrategicLoadingPms` (with the WP8 fuel-rate options), `control/charging.py`,

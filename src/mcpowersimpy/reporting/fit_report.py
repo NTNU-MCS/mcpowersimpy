@@ -84,64 +84,34 @@ def fit_dataset(ds: Dataset, root: Path) -> DatasetFit:
 
 
 def generic_datasets() -> list[Dataset]:
-    """Efficiency curves in ``data/generic`` (all synthetic, see ``data/generic/SOURCES.md``)."""
-    syn = "synthetic, author-defined from common criteria for this component"
-    return (
-        [
-            Dataset(
-                "afe", "data/generic/afe/eff_vs_power.csv", "power_kw", x_scale=1e3, source=syn
-            ),
-            Dataset(
-                "dab",
-                "data/generic/dab/eff_vs_power_generic.csv",
-                "power_kw",
-                x_scale=1e3,
-                source=syn,
-            ),
-            Dataset(
-                "lvdc_lvac_inverter",
-                "data/generic/lvdc_lvac_inverter/eff_vs_power_generic.csv",
-                "power_kw",
-                x_scale=1e3,
-                source=syn,
-            ),
-            Dataset(
-                "bess_converter",
-                "data/generic/bess_converter/eff_vs_power_generic.csv",
-                "power_kw",
-                x_scale=1e3,
-                source=syn,
-            ),
-        ]
-        + [
-            Dataset(
-                f"ghimire2022_{comp}",
-                f"data/generic/{group}/ghimire2022_{comp}_eta_vs_load.csv",
-                "load_pu",
-                x_scale=1e6,
-                source="Ghimire et al. 2022, Table VIII, sampled 5-100 % (scaled to 1 MW)",
-            )
-            for comp, group in (
-                ("generator", "generator"),
-                ("motor", "drive"),
-                ("buck_charging", "bess_converter"),
-                ("boost_discharging", "bess_converter"),
-                ("inverter", "lvdc_lvac_inverter"),
-                ("diode_rectifier", "rectifier"),
-            )
-        ]
-        + [
-            Dataset(
-                f"dab_chen2023_{d}",
-                "data/generic/converters/dab_chen2023_4kv1kv.csv",
-                "power_kw",
-                x_scale=1e3,
-                row_filter=f"direction={d}",
-                source="Chen et al. 2023, Fig. 18 (digitised; 200 kW prototype)",
-            )
-            for d in ("forward_mv_to_lv", "reverse_lv_to_mv")
-        ]
-    )
+    """Published efficiency curves in ``data/generic`` (sources in ``data/generic/SOURCES.md``)."""
+    return [
+        Dataset(
+            f"ghimire2022_{comp}",
+            f"data/generic/{group}/ghimire2022_{comp}_eta_vs_load.csv",
+            "load_pu",
+            x_scale=1e6,
+            source="Ghimire et al. 2022, Table VIII, sampled 5-100 % (scaled to 1 MW)",
+        )
+        for comp, group in (
+            ("generator", "generator"),
+            ("motor", "drive"),
+            ("buck_charging", "bess_converter"),
+            ("boost_discharging", "bess_converter"),
+            ("inverter", "lvdc_lvac_inverter"),
+            ("diode_rectifier", "rectifier"),
+        )
+    ] + [
+        Dataset(
+            f"dab_chen2023_{d}",
+            "data/generic/converters/dab_chen2023_4kv1kv.csv",
+            "power_kw",
+            x_scale=1e3,
+            row_filter=f"direction={d}",
+            source="Chen et al. 2023, Fig. 18 (digitised; 200 kW prototype)",
+        )
+        for d in ("forward_mv_to_lv", "reverse_lv_to_mv")
+    ]
 
 
 def datasets_from_manifest(entries: list[dict[str, Any]]) -> list[Dataset]:

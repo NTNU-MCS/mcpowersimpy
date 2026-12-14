@@ -2,7 +2,7 @@
 
 Every example and template passes ``verification.verify_run``: the D4.2 Ch. 8 "verified" list
 (residual, losses, numerics, sequences, limits, stage efficiencies) and terminal energy closure
-within 1e-8 (target 1e-9; results in ``docs/verification/wp7_examples.md``). The 6 h SST vessel
+within 1e-8 (target 1e-9; results in ``docs/verification/examples.md``). The 6 h SST vessel
 examples (without and with the generic EEMS) run in the slow tier (their KPIs are also fixed by
 ``tests/regression/test_sst_vessel.py``).
 """

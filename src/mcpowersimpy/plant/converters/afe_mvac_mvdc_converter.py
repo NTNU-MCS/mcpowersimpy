@@ -3,7 +3,7 @@
 Ports ``ac`` (AC) and ``dc`` (DC); forward (rectifier, Q1) ac -> dc, reverse (inverter, Q3)
 dc -> ac when p_min_pu < 0. With D = -P_dc / S_dc (pu delivered to the DC bus):
 
-    efficiency curve at the axis port (default dc, v0.1):   P_ac = -P_dc / eta(|P_dc|)  (D >= 0)
+    efficiency curve at the axis port (default dc, as the reference model):   P_ac = -P_dc / eta(|P_dc|)  (D >= 0)
     D4.2 loss fit referred to the AC side (axis ac, ``quadratic_loss``):
         p_loss = a0 + a1 |p_mvac| + a2 p_mvac^2,   p_mvdc = p_mvac - p_loss,
         eta_afe = 1 - p_loss / |p_mvac|
@@ -15,7 +15,7 @@ Direction-dependent efficiency (Q1/Q3 curves) with a ``directional`` spec. Windo
     max(k p_min, p_prev - rho_p dt, -D_I,rev) <= D <= min(k p_max, p_prev + rho_p dt, D_I)
 
 D_I: forward AC current limit, from P_in,max = sqrt((sqrt(3) V_ll k I_ac,max)^2 - Q_ac^2) and
-D_I = eta(D_I) P_in,max (three fixed-point iterations, v0.1). D_I,rev: reverse limit, the DC
+D_I = eta(D_I) P_in,max (three fixed-point iterations, as in the reference model). D_I,rev: reverse limit, the DC
 input that delivers P_in,max to the AC bus. k = overload ratio (``overload``: k = factor while
 the overload time budget lasts, else 1; ``plant.common.OverloadBudget``), applied to p_max and
 I_ac,max, and |p_min| in Q3. Optional interlock: with ``interlock_vdc_window`` the window collapses to zero while
@@ -191,7 +191,7 @@ class AFEMvacMvdcConverter(EtaTwoPortBase):
         return math.sqrt(max(0.0, s_max * s_max - q * q))
 
     def current_cap_pu(self, ctx: StepContext) -> float:
-        """D_I: output limit from the AC current limit (v0.1 available_output_power_pu)."""
+        """D_I: output limit from the AC current limit (reference-model ``available_output_power_pu``)."""
         s_dc = self.bus_of(ctx, "dc").base.s_base_va
         p_static_w = max(0.0, self.cfg.p_max_pu * self.overload_ratio() * s_dc)
         p_in_cap = self._p_ac_cap_w(ctx)

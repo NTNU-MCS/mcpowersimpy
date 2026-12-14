@@ -19,7 +19,7 @@ BESS DC/DC Ghimire boost and buck, DAB Chen et al. (2023), AFE efficiency from t
 diode-rectifier curve (proxy; no public MV AFE curve found, to be replaced when one is available;
 also applied in inverter operation), and in GFL the v1 genset (Sørensen SFOC shape, Ghimire
 generator loss). Data: `data/generic/SOURCES.md`, section "v1 generic examples". Both runs are
-verified (`docs/verification/wp7_examples.md`): ordered transitions, no rejections or timeouts,
+verified (`docs/verification/examples.md`): ordered transitions, no rejections or timeouts,
 balanced at every step.
 
 Project case packs build on these examples with overlays (`extends:`), changing only ratings,

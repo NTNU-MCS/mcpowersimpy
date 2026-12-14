@@ -4,7 +4,7 @@ Module: `mcpowersimpy.plant.converters.dcdc_converter`. Category: converter. Uni
 
 ## Ports and modes
 
-Merges the v0.1 types `DCLinkConverter` (forward only) and `BidirDCLinkConverter`. As the D4.2
+Merges the reference-model types `DCLinkConverter` (forward only) and `BidirDCLinkConverter`. As the D4.2
 DC hub section, the battery side is `dc_in` and the LVDC bus `dc_out`; battery discharge
 (D4.2 i_b >= 0) is forward flow.
 
@@ -56,18 +56,18 @@ the battery.
 `efficiency` (default constant 0.98), `efficiency_axis` (`port`, `quantity`), `p_max_pu` (1.0),
 `p_reverse_max_pu` (default `p_max_pu`; 0 for a forward-only link),
 `control_port` (`dc_out`), `i_set_a`, `i_max_a`, `di_max_a_per_s`, `tau_i_s` (0), `v_min_pu`,
-`v_max_pu`, `interlock_voltage_window` (false), `i_init_a`. Defaults reproduce the v0.1 model.
+`v_max_pu`, `interlock_voltage_window` (false), `i_init_a`. Defaults reproduce the reference model.
 
 ## Notation and equation differences
 
-- D4.2 states the hub efficiency curve against the battery-side current; the v0.1 code evaluated
-  it at the LVDC side. The axis is now selectable; generic scenarios keep their v0.1 axis until
+- D4.2 states the hub efficiency curve against the battery-side current; the reference-model code evaluated
+  it at the LVDC side. The axis is now selectable; generic scenarios keep the reference-model axis until
   the generic packs are revised (WP7).
 - D4.2 lists an LV bus capacitor equation; it is planned for v1.1 with the DC-link dynamics.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (D4.2 discharge and charge cases, CC mode, slew, window mapping, current limit, lag), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (D4.2 discharge and charge cases, CC mode, slew, window mapping, current limit, lag), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

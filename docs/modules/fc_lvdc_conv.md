@@ -27,7 +27,7 @@ the L2 fidelity level in v1.1 (deviation No. 2).
 
 ## Equations
 
-Two-port and efficiency axis as `dcdc_converter.md` (default: power at dc_out, the v0.1 model).
+Two-port and efficiency axis as `dcdc_converter.md` (default: power at dc_out, as in the reference model).
 D4.2 converter-only map, `quadratic_loss` at dc_out:
 
     p_loss = d0 + d1 |p_out| + d2 p_out^2,  p_in = p_out + p_loss,  eta_dcfc = p_out / p_in
@@ -88,8 +88,8 @@ below the minimum draw in RUN).
 
 `efficiency`, `efficiency_axis`, `p_min_pu` (-1), `p_max_pu` (1), `v_min_pu`, `v_max_pu`,
 `v_fc_min_pu`, `v_fc_max_pu`, `interlock_voltage_windows` (false), `i_max_a`, `i_ramp_a_per_s`,
-`i_fc_max_a`, `ramp_p_pu_per_s`, `p_in_min_w` (0), `i_set_a`. The v0.1 `v_set_pu` (CV) is the
-unit field `v_ref_pu`. Defaults reproduce the v0.1 model.
+`i_fc_max_a`, `ramp_p_pu_per_s`, `p_in_min_w` (0), `i_set_a`. The reference-model `v_set_pu` (CV) is the
+unit field `v_ref_pu`. Defaults reproduce the reference model.
 
 Converter curve of record for generic option-A data: the boost DC/DC model of Ghimire et al.
 (2022, Table VIII, quadratic loss fit; `data/generic/SOURCES.md`). Reddy et al. (2024) also model
@@ -108,8 +108,8 @@ the fuel-cell converter as a unidirectional boost.
 `tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and
 parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits),
 `tests/unit/test_loss_models.py` (option A loss, LV and stack current limits),
-`tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored
-in `tests/unit/reference/plant_golden_v0_1.json`), `tests/integration/test_fc_chain.py` (option A
+`tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values
+in `tests/unit/reference/plant_golden.json`), `tests/integration/test_fc_chain.py` (option A
 against option B, minimum load with the BESS absorbing the surplus, stack-current limit at the
 published stack voltage, no power into the stack, build warnings),
 `tests/integration/test_current_reference.py` (CC reference by timeline).

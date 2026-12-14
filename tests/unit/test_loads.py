@@ -55,7 +55,7 @@ def test_unserved_power_when_capped() -> None:
     u = load(
         "TimeSeriesLoad",
         bus="AC1",
-        file="data/generic/load_profiles/lvac_step_profile.csv",
+        file="tests/fixtures/data/load_profiles/lvac_step_profile.csv",
         drive_efficiency={"type": "constant", "eta": 0.9},
     )
     c = ctx(t_s=0.0)
@@ -161,6 +161,7 @@ logging: {channels: ["unit.*"]}
 
 # -- WP6: offline trace import (shaft power, torque and speed, step mean, coverage) ----------
 
+TEST_DATA = {"lvac_step_profile.csv", "ship_mvdc_lvac_profile.csv"}  # synthetic test data
 PROFILES = [
     ("dewatra_prop_hotel_profile.csv", ["p_prop_w"]),
     ("dewatra_prop_hotel_profile_6h.csv", ["p_prop_w", "p_hotel_w"]),
@@ -201,7 +202,8 @@ def _v1_demand(path, cols, interp, hold_b, hold_a, t):
 @pytest.mark.parametrize("interp", ["previous", "linear"])
 @pytest.mark.parametrize("holds", [(True, True), (False, False)])
 def test_default_import_is_the_v1_reader_bit_for_bit(name, cols, interp, holds) -> None:
-    path = f"data/generic/load_profiles/{name}"
+    folder = "tests/fixtures/data" if name in TEST_DATA else "data/generic"
+    path = f"{folder}/load_profiles/{name}"
     u = load(
         "TimeSeriesLoad",
         file=path,

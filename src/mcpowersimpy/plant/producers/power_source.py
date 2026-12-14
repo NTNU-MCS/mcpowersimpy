@@ -1,4 +1,4 @@
-"""Ideal lossless power source (v1 contract; v0.1 ``DispatchablePowerSource``).
+"""Ideal lossless power source (v1 contract; reference-model ``DispatchablePowerSource``).
 
 Port ``terminal`` (kind follows the bus). Delivered power D = -P_terminal with
 

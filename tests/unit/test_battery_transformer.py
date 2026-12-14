@@ -233,7 +233,7 @@ def test_transformer_reproduces_p0_and_pk(load: float) -> None:
 
 def test_copper_temperature_reference_and_voltage_dependence() -> None:
     a = 0.00393
-    tr = transformer(r_pu=0.01, winding_temp_c=120.0)  # default reference 75 degC (v0.1)
+    tr = transformer(r_pu=0.01, winding_temp_c=120.0)  # default reference 75 degC (reference model)
     assert tr.k_cu() == pytest.approx((1 + a * 100.0) / (1 + a * 55.0))
     b = buses()
     b["AC1"].v_pu, b["AC2"].v_pu = 1.05, 0.95

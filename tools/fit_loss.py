@@ -1,6 +1,6 @@
 """Write the loss-fit report (quadratic fits against the +-0.3 % absolute target).
 
-    python tools/fit_loss.py                       # generic data -> docs/verification/wp2_fit_report.md
+    python tools/fit_loss.py                       # generic data -> docs/verification/fit_report.md
                                                    # and data/generic/efficiency/fit_evidence.json
     python tools/fit_loss.py --manifest M.yaml --out R.md [--pass-fail] [--evidence E.json]
 
@@ -32,8 +32,8 @@ GENERIC_EVIDENCE = ROOT / "data/generic/efficiency/fit_evidence.json"
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest", type=Path)
-    ap.add_argument("--out", type=Path, default=ROOT / "docs/verification/wp2_fit_report.md")
-    ap.add_argument("--title", default="WP2 loss-fit report: generic efficiency data")
+    ap.add_argument("--out", type=Path, default=ROOT / "docs/verification/fit_report.md")
+    ap.add_argument("--title", default="Loss-fit report: generic efficiency data")
     ap.add_argument("--pass-fail", action="store_true", help="report pass or fail only")
     ap.add_argument(
         "--evidence",

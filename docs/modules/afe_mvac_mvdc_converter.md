@@ -37,7 +37,7 @@ holds MVDC, the BESS converter holds LVDC; AFE in `droop` with a genset).
 
 Losses at the axis port (`loss_models.md`):
 
-    efficiency curve at dc (default, v0.1):  P_ac = -P_dc / eta(|P_dc|)  (D >= 0)
+    efficiency curve at dc (default, as the reference model):  P_ac = -P_dc / eta(|P_dc|)  (D >= 0)
     D4.2 loss fit, axis ac:  p_loss = a0 + a1 |p_mvac| + a2 p_mvac^2,
                              p_mvdc = p_mvac - p_loss,   eta_afe = 1 - p_loss / |p_mvac|
     q_cmd = clip(q_prev + clip(q_ref - q_prev, +-rho_q dt), q_min, q_max)
@@ -53,7 +53,7 @@ reference passes an exact first-order lag with `tau_p_s` (default 0, deviation N
     P_in,max = sqrt((sqrt(3) V_ll k I_ac,max)^2 - Q_ac^2),  D_I = eta(D_I) P_in,max / S_dc
     D_I,rev = DC input that delivers P_in,max to the AC bus (only if p_min < 0)
 
-D_I uses three fixed-point iterations, as in v0.1. k is the overload ratio: with `overload`
+D_I uses three fixed-point iterations, as in the reference model. k is the overload ratio: with `overload`
 (factor, t_on_s, t_period_s; for example 1.5, 60 s, 600 s) k = factor while the overload time
 budget lasts, else 1 (`loss_models.md`), in both directions; an exhausted budget locks the
 overload until it is fully restored. `flag_overload_limit` is set while the overload is
@@ -67,8 +67,8 @@ voltage dynamics and is planned for v1.1.
 `efficiency`, `efficiency_axis` (`port`: `dc` or `ac`; `quantity`), `p_min_pu` (0; negative for
 Q3), `p_max_pu`, `q_ref_pu`, `q_min_pu`, `q_max_pu`, `ramp_p_pu_per_s`, `ramp_q_pu_per_s`,
 `i_ac_max_a`, `ac_voltage_ll_v_nom`, `vdc_min_pu`, `vdc_max_pu`, `interlock_vdc_window` (false),
-`overload` (none), `tau_p_s` (0), `p_init_pu`, `q_init_pu`. The v0.1 `vdc_ref_pu` is the unit
-field `v_ref_pu`. Defaults reproduce the v0.1 model.
+`overload` (none), `tau_p_s` (0), `p_init_pu`, `q_init_pu`. The reference-model `vdc_ref_pu` is the unit
+field `v_ref_pu`. Defaults reproduce the reference model.
 
 ## Efficiency data of the examples (WP7)
 
@@ -89,7 +89,7 @@ DC-link capacitor are planned for v1.1 (deviation No. 3).
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (Q1/Q3, AC-side loss fit, reverse current cap, overload sequence, window interlock, lag), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (Q1/Q3, AC-side loss fit, reverse current cap, overload sequence, window interlock, lag), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

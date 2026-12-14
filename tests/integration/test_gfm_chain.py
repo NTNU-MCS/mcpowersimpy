@@ -2,7 +2,7 @@
 DAB holds MVDC from LVDC (``Vdc`` with ``regulated_port: mv``), the BESS converter holds LVDC
 (``Vdc``); and an AFE in ``droop`` sharing an AC island with a genset.
 
-Constant efficiencies (eta at the output port, v0.1 convention), ideal source behind the BESS
+Constant efficiencies (eta at the output port, reference-model convention), ideal source behind the BESS
 converter. Hand calculations in the test docstrings.
 """
 

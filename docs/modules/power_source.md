@@ -4,7 +4,7 @@ Module: `mcpowersimpy.plant.producers.power_source`. Category: producer. Unit co
 
 ## Ports and modes
 
-v0.1 name: `DispatchablePowerSource`. Upstream grid equivalent and test bench.
+Reference-model name: `DispatchablePowerSource`. Upstream grid equivalent and test bench.
 
 | Port | Kind |
 |---|---|
@@ -28,7 +28,7 @@ Reactive power on an AC bus is bookkeeping and not limited.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

@@ -199,7 +199,7 @@ class Interpolant:
             self.seg = np.zeros(0)
 
     def at(self, t: float) -> float:
-        """Point value f(t) (the v0.1 ``TimeSeriesLoad`` rule)."""
+        """Point value f(t) (the reference-model ``TimeSeriesLoad`` rule)."""
         ts, ps = self.t, self.p
         if len(ts) == 1:
             return float(ps[0])

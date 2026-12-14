@@ -34,7 +34,7 @@ this catalogue.
 
 All examples and templates use the v1 models with public or synthetic data; the data, their
 provenance and the sizing rules are listed in `data/generic/SOURCES.md` (section "v1 generic
-examples"). Each one passes the WP7 verification (`docs/verification/wp7_examples.md`).
+examples"). Each one is verified (`docs/verification/examples.md`).
 
 ## Running
 

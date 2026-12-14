@@ -61,11 +61,7 @@ def test_sorensen_digitisation_against_check_values(name: str, checks: dict) -> 
 
 
 READ_TOL = 1.5  # g/kWh, reading uncertainty of the digitised curves
-NEW_FILES = sorted(
-    p.name
-    for p in G.glob("sfoc_*.csv")
-    if p.name not in ("sfoc_curve_generic.csv", "sfoc_curve_perkins_approx.csv")
-)
+NEW_FILES = sorted(p.name for p in G.glob("sfoc_*.csv"))
 
 
 def test_variable_speed_not_above_fixed_speed() -> None:
@@ -141,7 +137,7 @@ def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
     with pytest.raises(ValueError, match="engine_rated_power_w"):
         genset(sfoc=pts, fuel_power_basis="mechanical")
     with pytest.raises(ValueError, match="fuel_power_basis"):
-        genset(sfoc=pts, fuel_power_basis="p_internal")  # removed v0.1 name
+        genset(sfoc=pts, fuel_power_basis="p_internal")  # removed name
     # A curve on power in kW needs no rating with the mechanical basis.
     genset(
         sfoc={"type": "power_csv", "file": str(G / "sfoc_perkins_4008tag1a.csv")},

@@ -1,7 +1,7 @@
 """Regulated-port choice and grid-forming AFE on the unit contract (WP4 commit b).
 
 Hand calculations with constant efficiencies: for a two-port with eta at the output port
-(v0.1 convention) the window at the output port [a, b] maps to the opposite port as
+(reference-model convention) the window at the output port [a, b] maps to the opposite port as
 [-eta b, -a / eta] (P_other = -eta x for x >= 0, -x / eta for x < 0).
 """
 

@@ -43,7 +43,7 @@ v_max = 1.1338 pu; it is an example, not a default.
 
 State update, with Q_nom = q_nom_ah 3600 (As):
 
-    v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)                 (explicit Euler, as v0.1)
+    v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)                 (explicit Euler, as in the reference model)
     s   <- clip(s - dt i / (h Q_nom), soc_min, soc_max)            (i >= 0)
     s   <- clip(s - dt eta_c i / (h Q_nom), soc_min, soc_max)      (i < 0)
 
@@ -155,9 +155,9 @@ nominal capacity (see Changes).
 - D4.2 writes the C-rate envelope bounds r^-(s), r^+(s); the HES note uses rho^-, rho^+ and
   r_min < 0 for the charge limit. The parameters are magnitudes (c_charge_max > 0).
 
-## Change from v0.1
+## Change from the reference model
 
-v0.1 computed the terminal voltage with the updated v_p, so the battery delivered
+The reference model computed the terminal voltage with the updated v_p, so the battery delivered
 p_b + i (v_p,old - v_p,new) instead of the dispatched power, which left an ESS bus residual.
 v1 uses v_p at the start of the step; the current, SoC and v_p updates are unchanged
 (`tests/unit/test_plant_golden.py::test_battery`).
@@ -169,7 +169,7 @@ differ only for soh_init < 1.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

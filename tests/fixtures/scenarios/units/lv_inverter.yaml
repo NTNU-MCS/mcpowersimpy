@@ -53,7 +53,7 @@ units:
     i_ac_max_a: 500.0
     efficiency:
       type: power_csv_si
-      file: data/generic/lvdc_lvac_inverter/eff_vs_power_generic.csv
+      file: tests/fixtures/data/lvdc_lvac_inverter/eff_vs_power_generic.csv
       power_col: power_kw
       eta_col: eta
       power_scale_to_w: 1000.0

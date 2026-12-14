@@ -46,11 +46,6 @@ _SYN = "synthetic, author-defined from common criteria for this component"
 
 # Annotations of the generic datasets (by fit-report dataset name).
 NOTES: dict[str, dict[str, Any]] = {
-    "afe": {"kind": "synthetic"},
-    "dab": {"kind": "synthetic"},
-    "lvdc_lvac_inverter": {"kind": "synthetic"},
-    "bess_converter": {"kind": "synthetic"},
-    "pwl_example": {"kind": "synthetic"},
     "ghimire2022_generator": {"kind": "published", "per_unit": True},
     "ghimire2022_motor": {
         "kind": "published",
@@ -79,7 +74,7 @@ COEFFICIENT_FILE = "data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv"
 
 def evidence_datasets() -> list[Any]:
     """Datasets of the evidence: the fit-report datasets plus the files the units read that the
-    report does not list (the per-direction Chen tables, the synthetic pwl example)."""
+    report does not list (the per-direction Chen tables)."""
     from mcpowersimpy.reporting.fit_report import Dataset, generic_datasets
 
     extra = [
@@ -91,14 +86,6 @@ def evidence_datasets() -> list[Any]:
             source=_CHEN,
         )
         for d in ("forward", "reverse")
-    ] + [
-        Dataset(
-            "pwl_example",
-            "data/generic/efficiency/pwl_example.csv",
-            "load_pu",
-            x_scale=1e6,
-            source="synthetic example",
-        )
     ]
     return [*generic_datasets(), *extra]
 

@@ -31,7 +31,7 @@ Fuel (``fuel.basis``; LHV in kWh/kg, default 33.33):
 
 Degradation (``degradation.type``):
 
-    hours_at_load (D4.2, v0.1): load = clip(P_net / p_max_w, 0, 1),
+    hours_at_load (D4.2, reference model): load = clip(P_net / p_max_w, 0, 1),
         damage <- clip(damage + dt_h / t_life(load), 0, 1) in RUN,  k_eol = 1 - damage
     voltage_decay (Fletcher et al. 2016 constant rates per cell; form ``linear``: Reddy et al.
         2024 eqs. 10 and 11), with p = P_net / p_rated_w in RUN:
@@ -197,7 +197,7 @@ Degradation = Annotated[DegHoursAtLoad | DegVoltageDecay | DegNone, Field(discri
 class FcStackParams(_M):
     """Stack parameters shared by ``FuelCell`` and ``FuelCellSystem``.
 
-    The v0.1 set (``electrical_performance``, ``sfc_curve``, ``lifetime_curve``) stays valid and
+    The reference-model set (``electrical_performance``, ``sfc_curve``, ``lifetime_curve``) stays valid and
     maps to polarization and BoP ``table``, fuel ``sfc`` and degradation ``hours_at_load``.
     """
 
@@ -268,7 +268,7 @@ def read_rows(path: str, provenance: list, kind: str) -> list[dict[str, str]]:
 
 
 def column(rows: list[dict[str, str]], name: str, path: str, fill: bool = False) -> list[float]:
-    """Float column ``name``; ``fill`` carries the last value over empty cells (v0.1 EoL)."""
+    """Float column ``name``; ``fill`` carries the last value over empty cells (reference-model EoL)."""
     if not rows or name not in rows[0]:
         raise ValueError(f"column '{name}' not found in {path}")
     out: list[float] = []
@@ -282,7 +282,7 @@ def column(rows: list[dict[str, str]], name: str, path: str, fill: bool = False)
 
 
 def resolve(c: FcStackParams) -> tuple[Any, Any, Any, Any]:
-    """(polarization, bop, fuel, degradation) with the v0.1 references mapped."""
+    """(polarization, bop, fuel, degradation) with the reference-model references mapped."""
     if c.electrical_performance is not None:
         f = c.electrical_performance.file
         pol: Any = PolarizationTable(type="table", file=f)
@@ -360,7 +360,7 @@ class FcStack:
         self.dv_cell_v = c.dv_cell_init_uv * 1.0e-6 if self.n_cells else 0.0
         self.damage = c.damage_init
         self.eol_frac = deg.dv_eol_frac if isinstance(deg, DegVoltageDecay) else 0.1
-        # Fuel curves (read before the lifetime table: provenance order as v0.1).
+        # Fuel curves (read before the lifetime table: provenance order as in the reference model).
         if isinstance(fuel, FuelSfc):
             rows = read_rows(fuel.file, provenance, "fuelcell_sfc")
             p = column(rows, fuel.power_col, fuel.file)

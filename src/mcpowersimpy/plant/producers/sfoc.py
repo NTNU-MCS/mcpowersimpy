@@ -141,7 +141,7 @@ def _csv_points(
 
 
 def build_sfoc(spec: BaseModel | None, provenance: list[dict[str, Any]]) -> SfocCurve:
-    """Build the SFOC curve of a validated spec; None gives 200 g/kWh (v0.1 default)."""
+    """Build the SFOC curve of a validated spec; None gives 200 g/kWh (reference-model default)."""
     if spec is None:
         return SfocCurve((0.0,), (200.0,))
     if isinstance(spec, ConstantSfocSpec):

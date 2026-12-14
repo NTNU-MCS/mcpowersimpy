@@ -42,7 +42,7 @@ units:
     terminal: MVDC
   mode: P
   params:
-    file: data/generic/load_profiles/ship_mvdc_lvac_profile.csv
+    file: tests/fixtures/data/load_profiles/ship_mvdc_lvac_profile.csv
     time_col: t_s
     p_col: p_prop_mvdc_w
     power_scale_to_w: 1.0
@@ -56,7 +56,7 @@ units:
     terminal: LVAC
   mode: P
   params:
-    file: data/generic/load_profiles/ship_mvdc_lvac_profile.csv
+    file: tests/fixtures/data/load_profiles/ship_mvdc_lvac_profile.csv
     time_col: t_s
     p_col: p_hotel_lvac_w
     power_scale_to_w: 1.0

@@ -4,7 +4,7 @@ several steps: bus balance < 1e-6 pu, loss closure per unit, states advance."""
 from __future__ import annotations
 
 import pytest
-from plant_samples import POWER_CSV, G
+from plant_samples import POWER_CSV, G, T
 
 from mcpowersimpy.config.build import build_network
 from mcpowersimpy.config.schema import validate_scenario
@@ -38,7 +38,7 @@ def doc() -> dict:
                     "co2_kg_per_kg_fuel": 3.206,
                     "sfoc": {
                         "type": "load_pu_csv",
-                        "file": f"{G}/genset/sfoc_curve_perkins_approx.csv",
+                        "file": f"{T}/genset/sfoc_curve_perkins_approx.csv",
                         "extrapolate_below_min": True,
                     },
                 },
@@ -60,7 +60,7 @@ def doc() -> dict:
                 "ports": {"ac": "MVAC", "dc": "MVDC"},
                 "mode": "Vdc",
                 "params": {
-                    "efficiency": dict(POWER_CSV, file=f"{G}/afe/eff_vs_power.csv"),
+                    "efficiency": dict(POWER_CSV, file=f"{T}/afe/eff_vs_power.csv"),
                     "i_ac_max_a": 200.0,
                 },
             },
@@ -76,7 +76,7 @@ def doc() -> dict:
                     "p_min_pu": -0.5,
                     "k_l": 1.35,
                     "delta_max_rad": 1.2,
-                    "efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv"),
+                    "efficiency": dict(POWER_CSV, file=f"{T}/dab/eff_vs_power_generic.csv"),
                 },
             },
             {
@@ -87,7 +87,7 @@ def doc() -> dict:
                 "balance_priority": 2,
                 "params": {
                     "efficiency": dict(
-                        POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv"
+                        POWER_CSV, file=f"{T}/bess_converter/eff_vs_power_generic.csv"
                     )
                 },
             },
@@ -113,7 +113,7 @@ def doc() -> dict:
                 "mode": "Vf",
                 "params": {
                     "efficiency": dict(
-                        POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_generic.csv"
+                        POWER_CSV, file=f"{T}/lvdc_lvac_inverter/eff_vs_power_generic.csv"
                     )
                 },
             },
@@ -121,7 +121,7 @@ def doc() -> dict:
                 "name": "hotel",
                 "type": "TimeSeriesLoad",
                 "bus": "LVAC",
-                "params": {"file": f"{G}/load_profiles/lvac_step_profile.csv", "p_scale": 0.5},
+                "params": {"file": f"{T}/load_profiles/lvac_step_profile.csv", "p_scale": 0.5},
             },
         ],
     }

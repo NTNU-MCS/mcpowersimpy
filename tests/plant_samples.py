@@ -13,6 +13,7 @@ from mcpowersimpy.core.per_unit import PUBase
 from mcpowersimpy.core.registry import default_registry
 
 G = "data/generic"
+T = "tests/fixtures/data"  # synthetic test data (not shipped)
 POWER_CSV = {
     "type": "power_csv_si",
     "power_col": "power_kw",
@@ -78,20 +79,20 @@ def samples(fc_folder: Path) -> dict[str, tuple[dict[str, str], dict[str, Any]]]
         ),
         "TimeSeriesLoad": (
             {"terminal": "AC1"},
-            {"file": f"{G}/load_profiles/lvac_step_profile.csv"},
+            {"file": f"{T}/load_profiles/lvac_step_profile.csv"},
         ),
         "PowerSource": ({"terminal": "DC2"}, {"p_max_pu": 0.8}),
         "DcDcConverter": (
             {"dc_in": "DC2", "dc_out": "DC1"},
             {
                 "p_max_pu": 0.5,
-                "efficiency": dict(POWER_CSV, file=f"{G}/bess_converter/eff_vs_power_generic.csv"),
+                "efficiency": dict(POWER_CSV, file=f"{T}/bess_converter/eff_vs_power_generic.csv"),
             },
         ),
         "AFEMvacMvdcConverter": (
             {"ac": "AC2", "dc": "DC2"},
             {
-                "efficiency": dict(POWER_CSV, file=f"{G}/afe/eff_vs_power.csv"),
+                "efficiency": dict(POWER_CSV, file=f"{T}/afe/eff_vs_power.csv"),
                 "i_ac_max_a": 200.0,
                 "q_ref_pu": 0.05,
             },
@@ -99,7 +100,7 @@ def samples(fc_folder: Path) -> dict[str, tuple[dict[str, str], dict[str, Any]]]
         "DABMvdcLvdcConverter": (
             {"mv": "DC2", "lv": "DC1"},
             {
-                "efficiency": dict(POWER_CSV, file=f"{G}/dab/eff_vs_power_generic.csv"),
+                "efficiency": dict(POWER_CSV, file=f"{T}/dab/eff_vs_power_generic.csv"),
                 "p_min_pu": -0.5,
                 "k_l": 1.35,
                 "delta_max_rad": 1.2,
@@ -111,7 +112,7 @@ def samples(fc_folder: Path) -> dict[str, tuple[dict[str, str], dict[str, Any]]]
             {"dc": "DC1", "ac": "AC1"},
             {
                 "efficiency": dict(
-                    POWER_CSV, file=f"{G}/lvdc_lvac_inverter/eff_vs_power_generic.csv"
+                    POWER_CSV, file=f"{T}/lvdc_lvac_inverter/eff_vs_power_generic.csv"
                 ),
                 "i_ac_max_a": 837.0,
                 "i_dc_max_a": 1300.0,
@@ -137,7 +138,7 @@ def samples(fc_folder: Path) -> dict[str, tuple[dict[str, str], dict[str, Any]]]
                 "co2_kg_per_kg_fuel": 3.206,
                 "sfoc": {
                     "type": "load_pu_csv",
-                    "file": f"{G}/genset/sfoc_curve_perkins_approx.csv",
+                    "file": f"{T}/genset/sfoc_curve_perkins_approx.csv",
                     "extrapolate_below_min": True,
                 },
             },

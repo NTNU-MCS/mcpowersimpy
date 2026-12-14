@@ -7,7 +7,7 @@ from the bus into the unit, the other port B is
     P_B = -eta(x) * P_A     if P_A >= 0  (power enters at A and leaves at B)
     P_B = -P_A / eta(x)     if P_A <  0  (power leaves at A and enters at B)
 
-so that P_loss = P_A + P_B >= 0 for 0 < eta <= 1. With A = output port this is the v0.1
+so that P_loss = P_A + P_B >= 0 for 0 < eta <= 1. With A = output port this is the reference model
 convention: P_in = P_out / eta(P_out) forward and P_in = eta(P_out) * P_out in reverse.
 Loss models (``EfficiencyModel.is_loss_model``, D4.2 quadratic loss fits) give the loss at the
 axis-port quantity x directly, in both directions:
@@ -390,8 +390,8 @@ class EtaTwoPortBase(PlantUnit):
         if axis_port is not None and axis_port not in port_names:
             raise ValueError(f"unit '{self.name}': efficiency axis port '{axis_port}' unknown")
         self._eff: EfficiencyModel = build_efficiency(spec, self.provenance, self.default_eta)
-        # v0.1 path: an efficiency curve without direction at the output port. Capability
-        # estimates keep the v0.1 fixed-point iterations on eta_axis in this case.
+        # Reference-model path: an efficiency curve without direction at the output port. Capability
+        # estimates keep the reference-model fixed-point iterations on eta_axis in this case.
         self._legacy_eta = (
             not self._eff.is_loss_model
             and not isinstance(self._eff, DirectionalEfficiency)
@@ -517,8 +517,8 @@ class EtaTwoPortBase(PlantUnit):
     def eta_dir(self, ctx: StepContext, p_out_mag_w: float, forward: bool = True) -> float:
         """Effective efficiency output / input when the output power is ``p_out_mag_w``.
 
-        The output is out_port for forward flow and in_port for reverse flow. With a v0.1 curve
-        (no direction, axis at the output port) this is eta_axis at that magnitude, as in v0.1.
+        The output is out_port for forward flow and in_port for reverse flow. With a reference-model curve
+        (no direction, axis at the output port) this is eta_axis at that magnitude, as in the reference model.
         """
         if self._legacy_eta:
             return self.eta_axis(ctx, p_out_mag_w)

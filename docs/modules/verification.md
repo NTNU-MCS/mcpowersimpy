@@ -80,7 +80,7 @@ current record.
 `.github/workflows/kpi-reports.yml` (push to `v1-dev`, manual dispatch) runs
 `tools/ci_reports.py`: run, verify and report of every example and template, the paired
 comparisons, a verdict summary, and the run records, verdicts and reports as an artifact; the
-dt study on manual dispatch. `docs/verification/wp8_verification.md` is the same table written
+dt study on manual dispatch. `docs/verification/examples.md` is the same table written
 locally (`--page`).
 
 ## Verification of the module

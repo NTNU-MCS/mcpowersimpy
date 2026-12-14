@@ -50,9 +50,9 @@ def test_table_model_reproduces_the_points(name: str) -> None:
 
 
 def test_tracked_fit_report_is_current() -> None:
-    title = "WP2 loss-fit report: generic efficiency data"
+    title = "Loss-fit report: generic efficiency data"
     expected = render_markdown(list(FITS.values()), title)
-    text = (ROOT / "docs/verification/wp2_fit_report.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs/verification/fit_report.md").read_text(encoding="utf-8")
     assert text.replace("\r\n", "\n") == expected
 
 

@@ -17,7 +17,7 @@ v_oc i and the closure omitted that part. Only the booking changed: SoC, current
 power, polarization, temperature (the thermal model keeps the ohmic loss) and SoH are as before.
 Channels ``P_ocv_W`` = v_oc i_eff and ``P_eta_c_W`` = (1 - eta_c) v_oc |i| on charge.
 
-State update (v_p explicit Euler as v0.1; T exact):
+State update (v_p explicit Euler as in the reference model; T exact):
 
     v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)
     s   <- clip(s - dt eta i / (3600 h Q_nom), soc_min, soc_max),  eta = 1 (i >= 0), eta_c (i < 0)
@@ -48,8 +48,8 @@ law R0, R1, C1 (SOH, T, SOC) scaled to the pack, evaluated once per step at the 
 SOH, temperature (thermal state, else ``soh_model.temperature_c``, else 25 degC) and SoC; all
 equations above use these values.
 
-Change from v0.1: the terminal voltage uses v_p at the start of the step, so the terminal power
-equals the solved port power (v0.1 used the updated v_p, which left a bus residual).
+Change from the reference model: the terminal voltage uses v_p at the start of the step, so the terminal power
+equals the solved port power (the reference model used the updated v_p, which left a bus residual).
 """
 
 from __future__ import annotations
@@ -391,7 +391,7 @@ class BatteryPack(PlantUnit):
 
     def power_range_w(self, ctx: StepContext) -> tuple[float, float]:
         """Battery power range p_b from the power, SoC and current limits, without the current
-        ramp (v0.1 ``available_p_range_pu``; used by supervisors)."""
+        ramp (reference-model ``available_p_range_pu``; used by supervisors)."""
         c = self.cfg
         s = self.bus_of(ctx, "dc").base.s_base_va
         pmin, pmax = c.p_min_pu * s, c.p_max_pu * s

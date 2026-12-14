@@ -44,13 +44,13 @@ Channels: `P_unserved_W`; with a drive also `eta_drive`, `P_shaft_W`, `P_loss_dr
 action or a unit `reference` for them is a scenario error ("ignores power references"), not a
 silent no-op (`accepts_reference` of the unit type; `scenario_schema.md`).
 
-## Change from v0.1
+## Change from the reference model
 
 A negative `p_w` was turned positive (`abs`); v1 rejects it.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_loads.py` (drive efficiency constant and PWL, loss closure, unserved power), `tests/unit/test_load_references.py` (reference step, unit reference, negative reference and profile-load rejection, forecast), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_loads.py` (drive efficiency constant and PWL, loss closure, unserved power), `tests/unit/test_load_references.py` (reference step, unit reference, negative reference and profile-load rejection, forecast), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

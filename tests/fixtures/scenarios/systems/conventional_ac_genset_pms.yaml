@@ -21,7 +21,7 @@
 #   1500 s 400 kW,  n = 2: 0.20 <= 0.30 for 60 s -> stop genset2
 # Genset start (PowerSysSim Sec. 2.2.6): engine start 10 s (precharge_s), synchronisation 5 s
 # (sync_s), close breaker; stop: offload 5 s, open breaker, engine stop 30 s (stopping_s).
-# Timers are synthetic illustrative values. Genset data as the v0.1 conventional AC baseline
+# Timers are synthetic illustrative values. Genset data as the reference-model conventional AC baseline
 # (generic, provenance in data/generic/SOURCES.md); droop 4 %, equal per-unit sharing.
 schema_version: 1
 meta:
@@ -65,7 +65,7 @@ units:
     voltage_droop_percent: 2.5
     sfoc:
       type: load_pu_csv
-      file: data/generic/genset/sfoc_curve_generic.csv
+      file: tests/fixtures/data/genset/sfoc_curve_generic.csv
       load_col: load_pu
       sfoc_col: sfoc_g_per_kwh
       extrapolate_below_min: true

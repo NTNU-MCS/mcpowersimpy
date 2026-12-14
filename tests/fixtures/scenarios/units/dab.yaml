@@ -51,7 +51,7 @@ units:
     i_lv_max_a: 650.0
     efficiency:
       type: power_csv_si
-      file: data/generic/dab/eff_vs_power_generic.csv
+      file: tests/fixtures/data/dab/eff_vs_power_generic.csv
       power_col: power_kw
       eta_col: eta
       power_scale_to_w: 1000.0

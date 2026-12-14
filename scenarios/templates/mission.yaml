@@ -205,7 +205,9 @@ units:
   mode: Vdc
   lifecycle: {initial: "OFF", precharge_s: 1.0, stopping_s: 1.0}  # contactors (synthetic)
   params:
-    soc_init: 0.45  # below the EEMS SoC target 0.5, so the template shows a recharge
+    # Initial SoC below the EEMS SoC target (0.5) on purpose, so that the template shows a recharge;
+    # the genset fuel then includes the recharge energy (battery throughput about 43 kWh in 15 min).
+    soc_init: 0.45
     soc_min: 0.2
     soc_max: 0.8
     q_nom_ah: 1260.0  # 242s63p of 20 Ah LFP cells (Tran et al. 2021), about 1 MWh

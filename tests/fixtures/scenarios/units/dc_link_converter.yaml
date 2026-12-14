@@ -33,7 +33,7 @@ units:
     p_max_pu: 0.5
     efficiency:
       type: pwl_csv_1d
-      file: data/generic/efficiency/pwl_example.csv
+      file: tests/fixtures/data/efficiency/pwl_example.csv
     p_reverse_max_pu: 0.0
 - name: gen_mvdc
   type: PowerSource

@@ -12,7 +12,7 @@ Module: `mcpowersimpy.plant.converters.dab_mvdc_lvdc_converter`. Category: conve
 Modes: `P` (default), `Vdc` (regulates lv by default), `standby`. With `regulated_port: mv`
 (unit field, or `port` of a `mode` event; WP4) the DAB in `Vdc` holds the MVDC bus from the LVDC
 side, as D4.2 Table 2 (GFM start, step 4) requires; its window at lv is mapped through the loss
-model to mv (`unit_contract.md`, regulated port). The v0.1 LV voltage PI mode is replaced
+model to mv (`unit_contract.md`, regulated port). The reference-model LV voltage PI mode is replaced
 by `Vdc`; at L1 the bus is held at the setpoint, so the PI error was zero. The mode in which the
 DAB regulates the LVDC bus while the battery hub converter is stopped is `Vdc` on the DAB with
 the hub converter in `standby`.
@@ -20,7 +20,7 @@ the hub converter in `standby`.
 ## Equations, p = -P_lv / S_lv
 
     p = k_l v_mv v_lv phi(delta),  phi(delta) = delta (1 - |delta| / pi)
-    efficiency curve at lv (default, v0.1):
+    efficiency curve at lv (default, as the reference model):
         P_mv = -P_lv / eta(|P_lv|)  (forward),  P_mv = -eta(|P_lv|) P_lv  (reverse)
     D4.2 loss fit (quadratic_loss at lv):
         p_loss = b0 + b1 |p_dab| + b2 p_dab^2,  p_lv = p_dab,  p_mv = p_dab + p_loss
@@ -56,7 +56,7 @@ and is planned for v1.1.
 `p_min_pu` (-1), `p_max_pu` (1), `k_l` (4/pi), `delta_max_rad` (0.45 pi, at most pi/2),
 `ramp_delta_rad_per_s`, `ramp_p_pu_per_s`, `v_mv_min_pu`, `v_mv_max_pu`, `v_lv_min_pu`,
 `v_lv_max_pu`, `i_mv_max_a`, `i_lv_max_a`, `p_init_pu`, `delta_init_rad`. Defaults reproduce the
-v0.1 model.
+the reference model.
 
 ## Notation and equation differences
 
@@ -67,7 +67,7 @@ v0.1 model.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (loss fit both directions, ISOP module limit, phase-shift lag, window interlock), `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (loss fit both directions, ISOP module limit, phase-shift lag, window interlock), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

@@ -60,7 +60,7 @@ def test_negative_reference_is_a_scenario_error() -> None:
 @pytest.mark.parametrize(
     ("unit_type", "params"),
     [
-        ("TimeSeriesLoad", {"file": "data/generic/load_profiles/lvac_step_profile.csv"}),
+        ("TimeSeriesLoad", {"file": "tests/fixtures/data/load_profiles/lvac_step_profile.csv"}),
         ("StochasticHotelLoad", {"phases": [{"start_s": 0.0, "p0_w": 5000.0}]}),
     ],
 )

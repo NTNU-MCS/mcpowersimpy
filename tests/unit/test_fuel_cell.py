@@ -351,7 +351,7 @@ def test_phi_j_and_charge_throughput(tmp_path: Path) -> None:
         fc(new_params(tmp_path, a_act_cm2=100.0))
 
 
-# -- validation and the v0.1 parameter set -------------------------------------------------------
+# -- validation and the reference-model parameter set -------------------------------------------------------
 
 
 def test_parameter_sources_are_exclusive(tmp_path: Path) -> None:
@@ -375,7 +375,7 @@ def test_v01_parameter_set_maps_to_table_sfc_and_hours_at_load(tmp_path: Path) -
     assert type(st.pol).__name__ == "PolarizationTable" and type(st.bop_spec).__name__ == "BopTable"
     assert type(st.fuel).__name__ == "FuelSfc" and type(st.deg).__name__ == "DegHoursAtLoad"
     assert unit.p_cap == 55.0e3 and unit.p_max_w == 60.0e3
-    # v0.1 provenance kinds; the electrical file serves polarization and BoP (listed once).
+    # Reference-model provenance kinds; the electrical file serves polarization and BoP (listed once).
     assert [p["kind"] for p in unit.provenance] == [
         "fuelcell_electrical",
         "fuelcell_sfc",

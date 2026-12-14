@@ -16,7 +16,7 @@ pipeline, drive chain equations). The defaults reproduce the v1.0 behaviour bit 
 
 ## Equations
 
-Profile (defaults; unchanged from v0.1):
+Profile (defaults; unchanged from the reference model):
 
     P_csv(t)    = power_scale_to_w * (CSV column p_col, or the sum of p_cols)
     t_csv       = time_scale_to_s * CSV time_col,  t_q = t - t_offset_s
@@ -38,7 +38,7 @@ so the unit loss is the drive loss. The per-load P_unserved applies to sheddable
 (WP4 convention) and the load keeps its demand (`load_traces.md`). With `drive_efficiency` (one stage on the input basis)
 P_shaft = eta_drv P_terminal, eta_drv constant, piecewise-linear vs load in pu of
 `drive_rating_w` (default the bus S_base) or a CSV vs power; `drive_chain` gives several stages
-and the output basis (`load_traces.md`). Without a drive eta_drv = 1 (ideal load, the v0.1
+and the output basis (`load_traces.md`). Without a drive eta_drv = 1 (ideal load, the reference
 model). P_useful is the shaft power estimate (`P_shaft_W`). For `quantity: shaft_power` or
 `torque_speed` the trace is the shaft demand and P_demand = chain^-1(shaft demand).
 Several propulsors are several load units. Hotel loads use the same unit with a profile or
@@ -63,7 +63,7 @@ Channels: `P_demand_W`, `P_unserved_W`; with a drive also `eta_drive`, `P_shaft_
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loads.py` (drive loss and unserved power when capped; WP6: v1.0 reader bit for bit, shaft and torque/speed traces, coverage), `tests/unit/test_traces.py`, `tests/unit/test_drive_chain.py`, `tests/integration/test_trace_import.py`, `tests/unit/test_plant_golden.py` (v0.1 equivalence at fixed operating points; v0.1 results stored in `tests/unit/reference/plant_golden_v0_1.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loads.py` (drive loss and unserved power when capped; WP6: v1.0 reader bit for bit, shaft and torque/speed traces, coverage), `tests/unit/test_traces.py`, `tests/unit/test_drive_chain.py`, `tests/integration/test_trace_import.py`, `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

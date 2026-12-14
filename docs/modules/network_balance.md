@@ -2,7 +2,7 @@
 
 Modules: `mcpowersimpy.core.network`, `mcpowersimpy.core.solver`.
 
-The L1 network balance replaces the load-driven tree dispatch of v0.1 (ROADMAP Section 2.2). Units
+The L1 network balance replaces the load-driven tree dispatch of the reference model. Units
 balance a bus according to their control mode, not their category. Bidirectional flow, parallel
 paths, ties and loops through controlled converters are supported.
 
@@ -117,7 +117,7 @@ Example (`tests/integration/test_engine.py`, generic `tests/fixtures/scenarios/s
 the balancing set (DC link from MVDC, priority 1; BESS converter, priority 2) and a 200 kW load;
 the MVDC source delivers at most 40 kW. Without routing, the DC link would take 50 kW (its own
 limit) and MVDC a deficit of 50 / 0.98 - 40 = 11.0 kW. With routing, the DC link delivers
-0.98 * 40 = 39.2 kW and the BESS converter 160.8 kW; no power is unserved. The v0.1 dispatcher
+0.98 * 40 = 39.2 kW and the BESS converter 160.8 kW; no power is unserved. The reference-model dispatcher
 left this deficit as an MVDC residual.
 
 Transfer clip (WP4) follows routing. A follower (`P`, `I`) with ports on two or more islands is a

@@ -43,7 +43,7 @@ units:
     voltage_droop_percent: 2.5
     sfoc:
       type: load_pu_csv
-      file: data/generic/genset/sfoc_curve_generic.csv
+      file: tests/fixtures/data/genset/sfoc_curve_generic.csv
       load_col: load_pu
       sfoc_col: sfoc_g_per_kwh
       unit: g/kWh

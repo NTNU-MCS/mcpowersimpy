@@ -7,7 +7,7 @@ Ports ``mv`` and ``lv``; forward flow mv -> lv. With p = -P_lv / S_lv (pu, posit
 
 Losses at the axis port (default lv, power):
 
-    efficiency curve (v0.1):  P_mv = -P_lv / eta(|P_lv|)  (forward),  -eta(|P_lv|) P_lv (reverse)
+    efficiency curve (reference model):  P_mv = -P_lv / eta(|P_lv|)  (forward),  -eta(|P_lv|) P_lv (reverse)
     D4.2 loss fit (``quadratic_loss``):  p_loss = b0 + b1 |p_dab| + b2 p_dab^2 with p_dab = p
         (ideal transferred power at the LV port), P_mv = -P_lv + p_loss; the MV current is
         i_mv = (p_dab + p_loss) / v_mv and the LV current i_lv = p_dab / v_lv (D4.2 writes
@@ -17,7 +17,7 @@ Losses at the axis port (default lv, power):
 Window of p for one step: intersection of the static limits [p_min, p_max], the power ramp
 p_prev +- rho_p dt, the phase-shift window phi over delta_prev +- rho_delta dt (within
 +-delta_max), and the current limits (forward: v_lv I_lv,max and eta v_mv I_mv,max; reverse:
-v_lv I_lv,max and v_mv I_mv,max / eta; three fixed-point iterations each, as in v0.1). ISOP
+v_lv I_lv,max and v_mv I_mv,max / eta; three fixed-point iterations each, as in the reference model). ISOP
 stack of ``n_modules`` modules (series on MV, parallel on LV): I_mv,max = min(i_mv_max_a,
 i_mv_module_max_a), I_lv,max = min(i_lv_max_a, n_modules i_lv_module_max_a). Optional
 interlock: with ``interlock_voltage_windows`` the window collapses to zero while v_mv or v_lv is
@@ -32,7 +32,7 @@ Modes ``P`` (reference at lv), ``Vdc`` (regulates lv by default; also used when 
 the LVDC bus while the hub converter is in standby), ``standby``. With ``regulated_port: mv``
 (scenario unit field or the ``port`` of a mode event, WP4) the DAB in ``Vdc`` holds the MVDC bus
 from the LVDC side, as in D4.2 Table 2 (GFM start, step 4); its window at lv is mapped through
-the loss model to mv (``EtaTwoPortBase.limited_capability``). The v0.1 LV voltage PI mode is
+the loss model to mv (``EtaTwoPortBase.limited_capability``). The reference-model LV voltage PI mode is
 replaced by ``Vdc``: at L1 the bus is held at the setpoint, so the PI error is zero. The LV
 capacitor is planned for v1.1.
 """
@@ -163,7 +163,7 @@ class DABMvdcLvdcConverter(EtaTwoPortBase):
         return min(self.cfg.i_lv_max_a, self.cfg.n_modules * self.cfg.i_lv_module_max_a)
 
     def forward_cap_pu(self, ctx: StepContext) -> float:
-        """v0.1 available_output_power_pu."""
+        """Reference-model ``available_output_power_pu``."""
         c = self.cfg
         mv, lv = self.bus_of(ctx, "mv"), self.bus_of(ctx, "lv")
         s = lv.base.s_base_va
@@ -176,7 +176,7 @@ class DABMvdcLvdcConverter(EtaTwoPortBase):
         return max(0.0, min(p_static, p_lv, p_mv, p_delta) / s)
 
     def reverse_cap_pu(self, ctx: StepContext) -> float:
-        """v0.1 available_reverse_output_abs_pu."""
+        """Reference-model ``available_reverse_output_abs_pu``."""
         c = self.cfg
         mv, lv = self.bus_of(ctx, "mv"), self.bus_of(ctx, "lv")
         s = lv.base.s_base_va
