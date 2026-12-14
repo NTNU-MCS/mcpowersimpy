@@ -27,7 +27,7 @@ units:
   ports:
     terminal: MVDC
   params:
-    file: "@generic/load_profiles/dewatra_prop_hotel_profile.csv"
+    file: "@generic/load_profiles/synthetic_prop_hotel_profile.csv"
     p_col: p_prop_w
     interpolation: linear
     drive_efficiency: {type: constant, eta: 0.927}

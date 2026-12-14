@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use mcpowersimpy, please cite it as below."
+type: software
+title: "mcpowersimpy: a generic, transparent system-level simulator of hybrid ship power systems"
+version: "1.0"
+date-released: "2026-12-17"
+license: GPL-3.0-or-later
+authors:
+  - family-names: Sakhrieh
+    given-names: Saber
+    affiliation: "Norwegian University of Science and Technology (NTNU), Department of Marine Technology"
+    orcid: "https://orcid.org/0009-0000-1798-9685"
+  - family-names: Skjetne
+    given-names: Roger
+    affiliation: "Norwegian University of Science and Technology (NTNU), Department of Marine Technology"
+    orcid: "https://orcid.org/0000-0001-9289-1450"
+keywords:
+  - ship power system
+  - hybrid power plant
+  - energy management
+  - simulation
+  - marine
+references:
+  - type: report
+    title: "D4.2 Report on Model System Draft"
+    authors:
+      - name: "STEESMAT consortium"
+    notes: "Horizon Europe project STEESMAT, grant agreement No. 101192740; specification of the simulator."
+  - type: conference-paper
+    title: "Modular Scenario-Driven Simulator for Hybrid-Electric Ship Power Systems"
+    authors:
+      - family-names: Sakhrieh
+        given-names: Saber
+      - family-names: Skjetne
+        given-names: Roger
+    conference:
+      name: "DeWaTra 2026"
+    year: 2026
+    notes: "Earlier version of the simulator."

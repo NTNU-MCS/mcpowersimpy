@@ -164,9 +164,8 @@ def verify(
             rep[key], declared, rel_tol=d.rel_tol, abs_tol=1e-9
         ):
             items[3].append(f"{key} {rep[key]:.9g} differs from the declared {declared:.9g}")
-    evidence = ev.load_evidence(
-        evidence_paths if evidence_paths is not None else ev.default_evidence_paths()
-    )
+    # The packaged generic evidence always applies; given files (a case pack's) add to it.
+    evidence = ev.load_evidence([*ev.default_evidence_paths(), *(evidence_paths or [])])
     dt_record = ev.find_dt_record(
         dt_paths if dt_paths is not None else ev.default_dt_paths(), fingerprint_sha
     )

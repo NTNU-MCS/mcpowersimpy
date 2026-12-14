@@ -87,7 +87,7 @@ For CSV the same information is in `run.json`.
 |---|---|
 | `record_version` | 2 (WP5; version 1 had no `buses`, `ratings` or `pms_events`) |
 | `created_utc`, `wall_time_s` | time of writing (ISO 8601, UTC), run time |
-| `software` | package, Python, numpy, pydantic and pyarrow versions, platform |
+| `software` | package, Python, numpy, pandas, pydantic and pyarrow versions, platform |
 | `git` | commit and `dirty` flag of the source checkout, or null |
 | `scenario` | name, schema version, the scenario file and the bases it extends with SHA-256 over the text with LF line endings |
 | `runtime` | dt, steps, seed, fidelity, initialization, solver settings |

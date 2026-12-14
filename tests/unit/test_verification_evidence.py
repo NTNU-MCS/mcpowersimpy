@@ -159,3 +159,38 @@ def test_declared_outcomes_and_dt_record(tmp_path: Path) -> None:
     assert res["items"]["5"]["verdict"] == "PASS (flagged)"  # not in a dt study
     with pytest.raises(ValueError):
         VerificationSpec(expected_unserved_kwh=-1.0)
+
+
+def _evidence_file(path: Path, files: list[dict], coefficients: list[dict] | None = None) -> Path:
+    path.write_text(
+        json.dumps({"schema": 1, "files": files, "coefficients": coefficients or []}),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_given_evidence_adds_to_the_packaged_evidence(tmp_path: Path) -> None:
+    packaged = ev.default_evidence_paths()
+    base = ev.load_evidence(packaged)
+    pack = _evidence_file(
+        tmp_path / "pack.json", [_entry(file="data/afe/vendor.csv", dataset="vendor", sha256="v1")]
+    )
+    merged = ev.load_evidence([*packaged, pack, pack])  # the same file twice is read once
+    assert len(merged["files"]) == len(base["files"]) + 1
+    assert merged["coefficients"] == base["coefficients"]
+    assert ev._find_file(merged, "C:/x/data/afe/vendor.csv", None)["dataset"] == "vendor"
+
+
+def test_duplicate_evidence_entry_is_an_error(tmp_path: Path) -> None:
+    packaged = ev.default_evidence_paths()
+    first = json.loads(packaged[0].read_text(encoding="utf-8"))["files"][0]
+    same_file = _evidence_file(tmp_path / "a.json", [dict(first, dataset="copy", sha256="other")])
+    with pytest.raises(ValueError, match="given in both"):
+        ev.load_evidence([*packaged, same_file])
+    same_sha = _evidence_file(tmp_path / "b.json", [dict(first, file="data/renamed.csv")])
+    with pytest.raises(ValueError, match="given in both"):
+        ev.load_evidence([*packaged, same_sha])
+    coef = json.loads(packaged[0].read_text(encoding="utf-8"))["coefficients"][0]
+    same_coef = _evidence_file(tmp_path / "c.json", [], [dict(coef, dataset="copy")])
+    with pytest.raises(ValueError, match="coefficient set"):
+        ev.load_evidence([*packaged, same_coef])

@@ -13,7 +13,6 @@ every scenario.
 Usage (from the repository root)::
 
     python tools/kpi_snapshot.py capture [--out FILE] [--glob PATTERN ...] [--jobs N]
-                                         [--include-local]
     python tools/kpi_snapshot.py compare OLD NEW [--rel 1e-12] [--abs 0] [--by-content]
                                          [--map OLD_PATH=NEW_PATH ...]
 
@@ -22,13 +21,11 @@ Usage (from the repository root)::
 ``tests/fixtures/scenarios/``, recursively; mission-generator specs ``*.mission.yaml`` are inputs,
 not scenarios, and are skipped; ``--glob`` replaces the default) in a process pool and stores the flattened run KPIs (``summary["kpis"]``: dotted keys, list items as ``[i]``). For the
 regression scenarios of ``tests/regression/_kpis.CASE_SETS`` it adds their regression KPIs under
-``regression.``. Each snapshot records the git commit, the dirty flag of ``src``, ``scenarios``
-and ``data``, and the SHA-256 (LF text) of every scenario file. Default output:
+``regression.``. Each snapshot records the git commit, the dirty flag of ``src`` and
+``tests/fixtures``, and the SHA-256 (LF text) of every scenario file. Default output:
 ``outputs/kpi_snapshots/<short commit>[-dirty].json`` (``outputs/`` is git-ignored).
 
-``--include-local`` adds the scenarios directly under ``scenarios/STEESMAT/`` (git-ignored
-partner case pack). Such snapshots must stay under ``outputs/``; the tool refuses another
-location for them.
+A case pack captures its own snapshot with ``mcpowersimpy snapshot capture @<case>/scenarios``.
 
 ``compare`` prints every changed key (old, new, relative difference), every new and removed key,
 new and removed scenarios and run errors. Exit code 0 when nothing changed or was removed, 1
@@ -51,7 +48,6 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
-LOCAL_DIR = "scenarios/STEESMAT"
 
 
 def _use_this_tree() -> None:
@@ -115,28 +111,21 @@ def default_scenarios() -> list[str]:
     return [p.relative_to(REPO).as_posix() for p in all_scenarios()]
 
 
-def scenario_files(globs: list[str] | None, include_local: bool) -> list[str]:
+def scenario_files(globs: list[str] | None) -> list[str]:
     files: set[str] = set()
     if globs is None:
         files |= set(default_scenarios())
     for g in globs or []:
         files |= {p.relative_to(REPO).as_posix() for p in REPO.glob(g) if p.is_file()}
-    if include_local and (REPO / LOCAL_DIR).is_dir():
-        files |= {p.relative_to(REPO).as_posix() for p in (REPO / LOCAL_DIR).glob("*.yaml")}
     return sorted(files)
 
 
-def capture(out: Path | None, globs: list[str] | None, jobs: int, include_local: bool) -> Path:
+def capture(out: Path | None, globs: list[str] | None, jobs: int) -> Path:
     commit = _git("rev-parse", "--short", "HEAD") or "unknown"
     dirty = bool(_git("status", "--porcelain", "--", "src", "tests/fixtures"))
     if out is None:
         out = REPO / "outputs" / "kpi_snapshots" / f"{commit}{'-dirty' if dirty else ''}.json"
-    if include_local:
-        try:
-            out.resolve().relative_to((REPO / "outputs").resolve())
-        except ValueError:
-            raise SystemExit("snapshots with --include-local must be written under outputs/")
-    files = scenario_files(globs, include_local)
+    files = scenario_files(globs)
     if not files:
         raise SystemExit("no scenario files matched")
     t0 = time.perf_counter()
@@ -149,7 +138,6 @@ def capture(out: Path | None, globs: list[str] | None, jobs: int, include_local:
         "snapshot_version": SNAPSHOT_VERSION,
         "commit": commit,
         "dirty": dirty,
-        "include_local": include_local,
         "wall_s": time.perf_counter() - t0,
         "scenarios": results,
     }
@@ -170,7 +158,6 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--out", type=Path, default=None)
     c.add_argument("--glob", action="append", default=None, help="scenario glob (repeatable)")
     c.add_argument("--jobs", type=int, default=4)
-    c.add_argument("--include-local", action="store_true")
     m = sub.add_parser("compare", help="compare two snapshots")
     m.add_argument("old", type=Path)
     m.add_argument("new", type=Path)
@@ -186,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
     if args.cmd == "capture":
-        capture(args.out, args.glob, args.jobs, args.include_local)
+        capture(args.out, args.glob, args.jobs)
         return 0
     old = json.loads(args.old.read_text(encoding="utf-8"))
     new = json.loads(args.new.read_text(encoding="utf-8"))

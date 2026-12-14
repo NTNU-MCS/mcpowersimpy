@@ -135,6 +135,7 @@ def test_run_record(tmp_path: Path) -> None:
     assert conv["rating_port"] == "dc_out" and conv["p_max_w"] > 0.0
     assert rec["pms_events"] == []  # no state machine in this scenario
     assert rec["software"]["mcpowersimpy"]
+    assert {"numpy", "pandas", "pydantic", "pyarrow", "python"} <= set(rec["software"])
     assert rec["git"] is None or len(rec["git"]["commit"]) == 40
     for entry in rec["provenance"]:  # relative when below the working directory
         assert entry["path"].startswith("src/mcpowersimpy/share/data/generic/")

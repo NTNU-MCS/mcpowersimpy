@@ -163,8 +163,8 @@ logging: {channels: ["unit.*"]}
 
 TEST_DATA = {"lvac_step_profile.csv", "ship_mvdc_lvac_profile.csv"}  # synthetic test data
 PROFILES = [
-    ("dewatra_prop_hotel_profile.csv", ["p_prop_w"]),
-    ("dewatra_prop_hotel_profile_6h.csv", ["p_prop_w", "p_hotel_w"]),
+    ("synthetic_prop_hotel_profile.csv", ["p_prop_w"]),
+    ("synthetic_prop_hotel_profile_6h.csv", ["p_prop_w", "p_hotel_w"]),
     ("lvac_step_profile.csv", ["p_w"]),
     ("ship_mvdc_lvac_profile.csv", ["p_prop_mvdc_w", "p_hotel_lvac_w"]),
 ]

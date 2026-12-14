@@ -72,7 +72,7 @@ def test_constant_power_load(fc_dir: Path) -> None:
 @pytest.mark.parametrize("t", [0.0, 1.5, 3.0, 4.2, 100.0])
 def test_time_series_load(interp: str, t: float, fc_dir: Path) -> None:
     params = {
-        "file": f"{G}/load_profiles/dewatra_prop_hotel_profile_6h.csv",
+        "file": f"{G}/load_profiles/synthetic_prop_hotel_profile_6h.csv",
         "p_col": "p_prop_w",
         "interpolation": interp,
         "t_offset_s": 0.5,

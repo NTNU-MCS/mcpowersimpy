@@ -96,8 +96,13 @@ def test_cli_snapshot_capture_and_compare(tmp_path: Path) -> None:
 
 def test_cli_reports_on_a_root(tmp_path: Path) -> None:
     out = tmp_path / "reports"
-    rc = main(["reports", "@mcpowersimpy/templates", "--only", "unit", "--out", str(out)])
+    page = tmp_path / "page.md"
+    rc = main(
+        ["reports", "@mcpowersimpy/templates", "--only", "unit", "--out", str(out)]
+        + ["--page", str(page)]
+    )
     assert rc == 0
+    assert "| `@mcpowersimpy/templates/unit.yaml` | 60 | yes |" in page.read_text(encoding="utf-8")
     summary = (out / "summary.md").read_text(encoding="utf-8")
     assert "`@mcpowersimpy/templates/unit.yaml` | 60 | yes |" in summary
     assert (out / "unit" / "verify.json").is_file()

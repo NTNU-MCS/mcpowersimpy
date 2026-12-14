@@ -39,8 +39,8 @@ Forms the verdicts of the D4.2 Ch. 8 "verified" list for a run folder (WP8,
 `RUN_DIR/verify.json` and `verify.md`; `report` then adds a verification section. The scenario
 is reloaded from the recorded file chain (its LF SHA-256 must equal the run record) or from
 `--scenario`; declared outcomes come from its `verification` block. Item 4 reads the fit
-evidence (default `share/data/generic/efficiency/fit_evidence.json`; case packs pass their own with
-`--fit-evidence`), item 5 the dt-study record (default `share/verification/dt_study.json`).
+evidence (the packaged `share/data/generic/efficiency/fit_evidence.json`, plus the files given with
+`--fit-evidence`, for example a case pack's; an entry given twice is an error), item 5 the dt-study record (default `share/verification/dt_study.json`).
 Needs the logging profile `standard` or `full` at decimation 1. `--strict`: exit code 1 if the
 run is not verified.
 

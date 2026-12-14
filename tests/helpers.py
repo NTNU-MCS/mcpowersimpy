@@ -8,8 +8,9 @@ from typing import Any
 import pytest
 from scenario_discovery import EXAMPLES as EXAMPLES  # re-exported for the tests
 from scenario_discovery import FIXTURES as FIXTURES
-from scenario_discovery import REPO_ROOT, discover_scenarios
+from scenario_discovery import REPO_ROOT as REPO_ROOT
 from scenario_discovery import TEMPLATES as TEMPLATES
+from scenario_discovery import discover_scenarios
 
 from mcpowersimpy.config.overlay import load_scenario_v1
 from mcpowersimpy.core.engine import EngineOutputs, run_scenario_v1
@@ -19,8 +20,6 @@ from mcpowersimpy.verification.checks import (  # noqa: F401  (re-exported for t
     UNSERVED_TOL_KWH,
     run_clean_problems,
 )
-
-CASE_PACK_SCENARIOS = REPO_ROOT / "scenarios" / "STEESMAT"
 
 
 def run_in_memory(path: Path) -> tuple[Any, EngineOutputs]:

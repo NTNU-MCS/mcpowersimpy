@@ -1,17 +1,17 @@
 {
   "metadata": {
     "case_set": "sst_vessel",
-    "captured_utc": "2026-12-14T12:08:19+00:00",
-    "git_commit": "0f55f70211e79a80300608444409ff10a1b5b24c",
+    "captured_utc": "2026-12-14T19:46:21+00:00",
+    "git_commit": "12fe22f886ee4db5e35f18f006db6b6a7c3322fe",
     "src_dirty": true,
-    "note": "WP9 commit C: scenario files packaged under src/mcpowersimpy/share (data paths @generic/...); KPIs unchanged.",
+    "note": "WP9 commit E: load profile renamed (synthetic_prop_hotel_profile_6h.csv), library versions of constraints/py3.12.txt; KPIs unchanged.",
     "python": "3.12.3",
-    "numpy": "2.4.0",
+    "numpy": "2.5.5",
     "platform": "Windows-11-10.0.26300-SP0",
     "scenarios": {
       "sst_vessel": {
         "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel.yaml",
-        "sha256": "beabf671aae67704a92d4c8af675195c7bbbf08f201cb210d907a6d532501a3b"
+        "sha256": "4795e9f6ed32126a20b8192d3b0443dfc97d1ff8a5831afd8a6df0e3fc57ac8a"
       },
       "sst_vessel_eems": {
         "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel_eems.yaml",

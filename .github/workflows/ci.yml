@@ -38,12 +38,14 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
           cache: pip
-          cache-dependency-path: pyproject.toml
+          cache-dependency-path: |
+            pyproject.toml
+            constraints/py${{ matrix.python }}.txt
 
-      - name: Install
+      - name: Install (library versions of the constraints file)
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev]" -c constraints/py${{ matrix.python }}.txt
 
       - name: Lint
         run: ruff check .
@@ -78,7 +80,8 @@ jobs:
 
       - name: Build the wheel and the sdist
         run: |
-          python -m pip install --upgrade pip build
+          python -m pip install --upgrade pip
+          python -m pip install build -c constraints/py3.12.txt
           python -m build --outdir dist
 
       - name: Check the distribution contents
@@ -99,10 +102,12 @@ jobs:
         run: |
           python -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip
-          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.whl pytest
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.whl pytest -c constraints/py3.12.txt
           cp -r examples/case_pack_template "$RUNNER_TEMP/case_pack_template"
-          # --no-deps: the template pins the 1.0 release; the wheel under test is that release.
-          "$RUNNER_TEMP/venv/bin/python" -m pip install --no-deps "$RUNNER_TEMP/case_pack_template"
+          # The template pins "mcpowersimpy >=1.0,<1.1": the installed wheel satisfies the pin.
+          "$RUNNER_TEMP/venv/bin/python" -m pip install "$RUNNER_TEMP/case_pack_template" \
+            -c constraints/py3.12.txt
+          "$RUNNER_TEMP/venv/bin/python" -m pip check
 
       - name: Run and verify every example and template from the wheel
         working-directory: ${{ runner.temp }}

@@ -10,7 +10,7 @@ plant is a generic solid-state-transformer (SST) vessel chain with v1 plant mode
 | `sst_vessel_eems.yaml` | overlay of `sst_vessel.yaml`: LVDC BESS (about 1 MWh) with its DC/DC converter, genset peak shaving and low-load recharge | `GensetPeakShaving` |
 
 Mission: 6 h at dt = 1 s (21 601 steps), the synthetic DeWaTra-type profile
-`dewatra_prop_hotel_profile_6h.csv` (propulsion peak 710 kW at the MVDC terminal, hotel peak
+`synthetic_prop_hotel_profile_6h.csv` (propulsion peak 710 kW at the MVDC terminal, hotel peak
 235 kW, 3895.12 kWh served; provenance in `share/data/generic/SOURCES.md`). The profile is electrical
 demand at the load terminals; the propulsion drive chain (Ghimire inverter and motor, 0.8 MW) is
 applied forward from it, so the drive loss (287.45 kWh) is booked inside the load.

@@ -73,7 +73,7 @@ units:
     terminal: LVAC
   mode: P
   params:
-    file: "@generic/load_profiles/dewatra_prop_hotel_profile_6h.csv"
+    file: "@generic/load_profiles/synthetic_prop_hotel_profile_6h.csv"
     time_col: t_s
     p_col: p_hotel_w
     power_scale_to_w: 1.0

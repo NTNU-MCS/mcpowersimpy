@@ -61,8 +61,10 @@ coefficients:
 
 The scenario verdict of item 4 is FAIL if a source fails or an efficiency leaves (0, 1], PASS
 if every unit passes, PASS (flagged) if some units are N/A, N/A if none passes. Project case
-packs supply their own evidence file (`--fit-evidence`) with the vendor curves and their fit
-errors, written by `python tools/fit_loss.py --manifest M.yaml --out R.md --evidence E.json`
+packs supply their own evidence file (`--fit-evidence`, repeatable) with the vendor curves and
+their fit errors; it adds to the packaged generic evidence, and an entry for the same data file
+(same path or SHA-256) or the same coefficient set in two evidence files is an error (no silent
+override). The pack's evidence is written by `python tools/fit_loss.py --manifest M.yaml --out R.md --evidence E.json`
 (optional annotations `kind`, `per_unit`, `proxy` per manifest entry).
 
 ## Time-step sensitivity (item 5)

@@ -3,7 +3,7 @@
 `conventional_ac_baseline.yaml`: a conventional diesel-electric plant. One diesel genset
 (690 V, 1 MVA) supplies the propulsion load on the main AC bus directly and the hotel load
 (440 V) through an AC transformer. Mission: 30 min of the DeWaTra-type profile
-(`dewatra_prop_hotel_profile.csv`, electrical demand at the load terminals), dt = 1 s.
+(`synthetic_prop_hotel_profile.csv`, electrical demand at the load terminals), dt = 1 s.
 
 It is the reference without power electronics in the main path, for comparison with the SST
 vessel examples (`../sst_vessel/`). Since WP7 it uses the same v1 genset and drive models as those

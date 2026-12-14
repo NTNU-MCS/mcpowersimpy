@@ -166,12 +166,46 @@ def dump(obj: dict[str, Any]) -> str:
 
 
 def load_evidence(paths: Iterable[Path | str]) -> dict[str, Any]:
-    """Merge evidence files (later files add entries)."""
+    """Merge evidence files; later files add entries.
+
+    The same file listed twice is read once. An entry for the same data file (same ``file`` path
+    or the same SHA-256) or the same coefficient set in two different evidence files is an error
+    (a case pack's evidence adds to the generic evidence and never overrides it); entries of one
+    file may share a data file (datasets with row filters)."""
     out: dict[str, Any] = {"files": [], "coefficients": []}
+    seen_paths: set[Path] = set()
+    owner_file: dict[str, Path] = {}
+    owner_coef: list[tuple[dict[str, Any], Path]] = []
     for p in paths:
-        d = json.loads(Path(p).read_text(encoding="utf-8"))
+        path = Path(p).resolve()
+        if path in seen_paths:
+            continue
+        seen_paths.add(path)
+        d = json.loads(path.read_text(encoding="utf-8"))
         if d.get("schema") != EVIDENCE_SCHEMA:
             raise ValueError(f"{p}: fit evidence schema {d.get('schema')} (expected 1)")
+        for e in d.get("files", []):
+            for key in (f"file:{_norm(e['file'])}", f"sha:{e.get('sha256')}"):
+                if key == "sha:None":
+                    continue
+                other = owner_file.get(key)
+                if other is not None and other != path:
+                    raise ValueError(
+                        f"fit evidence for '{e['file']}' ({e.get('dataset')}) is given in both "
+                        f"{other} and {path}; an evidence file adds entries and never overrides"
+                    )
+                owner_file[key] = path
+        for c in d.get("coefficients", []):
+            for prev, other in owner_coef:
+                if other != path and all(
+                    math.isclose(float(c[k]), float(prev[k]), rel_tol=COEF_RTOL, abs_tol=1e-15)
+                    for k in ("a0_pu", "a1", "a2_pu")
+                ):
+                    raise ValueError(
+                        f"fit evidence for the coefficient set {c.get('dataset')} is given in "
+                        f"both {other} and {path}"
+                    )
+            owner_coef.append((c, path))
         out["files"] += d.get("files", [])
         out["coefficients"] += d.get("coefficients", [])
     return out

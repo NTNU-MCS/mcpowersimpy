@@ -224,7 +224,10 @@ def _parser() -> argparse.ArgumentParser:
     v.add_argument("run_dir")
     v.add_argument("--scenario", default=None, help="scenario file (default: the recorded one)")
     v.add_argument(
-        "--fit-evidence", action="append", default=None, help="fit evidence JSON (repeatable)"
+        "--fit-evidence",
+        action="append",
+        default=None,
+        help="additional fit evidence JSON, added to the packaged generic evidence (repeatable)",
     )
     v.add_argument("--dt-study", default=None, help="dt-study record JSON")
     v.add_argument("--strict", action="store_true", help="exit code 1 if not verified")

@@ -6,7 +6,7 @@ The record makes a run traceable and repeatable:
 |---|---|
 | ``record_version`` | 2 (WP5: ``buses``, unit ``ratings``, ``pms_events``) |
 | ``created_utc``, ``wall_time_s`` | time of writing (ISO 8601, UTC) and run time |
-| ``software`` | package, Python, numpy, pydantic and pyarrow versions, platform |
+| ``software`` | package, Python, numpy, pandas, pydantic and pyarrow versions, platform |
 | ``git`` | commit and ``dirty`` flag of the source tree, or null outside a git checkout |
 | ``scenario`` | name, schema version, scenario file and its bases with SHA-256 (LF text) |
 | ``runtime`` | dt, steps, seed, fidelity, initialization, solver settings |
@@ -81,12 +81,11 @@ def _versions() -> dict[str, str]:
         "pydantic": pydantic.VERSION,
         "platform": platform.platform(),
     }
-    try:
-        import pyarrow
-
-        out["pyarrow"] = pyarrow.__version__
-    except ImportError:  # pragma: no cover - pyarrow is a dependency
-        pass
+    for name in ("pandas", "pyarrow"):
+        try:
+            out[name] = __import__(name).__version__
+        except ImportError:  # pragma: no cover - both are dependencies
+            pass
     return out
 
 

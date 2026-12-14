@@ -29,7 +29,7 @@ units:
     terminal: AC_MAIN
   mode: P
   params:
-    file: "@generic/load_profiles/dewatra_prop_hotel_profile.csv"
+    file: "@generic/load_profiles/synthetic_prop_hotel_profile.csv"
     time_col: t_s
     p_col: p_prop_w
     power_scale_to_w: 1.0
@@ -52,7 +52,7 @@ units:
     terminal: LVAC_HOTEL
   mode: P
   params:
-    file: "@generic/load_profiles/dewatra_prop_hotel_profile.csv"
+    file: "@generic/load_profiles/synthetic_prop_hotel_profile.csv"
     time_col: t_s
     p_col: p_hotel_w
     power_scale_to_w: 1.0
