@@ -121,6 +121,28 @@ mcpowersimpy trace mcsimpy @mcpowersimpy/examples/gunnerus/gunnerus_transit.miss
     --out outputs/traces/gunnerus.csv
 ```
 
+## reports
+
+`mcpowersimpy reports [ROOT ...] [--out DIR] [--jobs N] [--page FILE] [--only NAME ...]`
+(`reporting.batch`): for every scenario of the roots (folders or `@<root>/<path>`; default the
+packaged examples and templates) `run`, `verify` and `report`, each in its own process, then
+`compare` for the paired runs present (`sst_vessel` vs `sst_vessel_eems`, `scale_up` vs
+`scale_up_eems`). Writes `summary.md` (verdict table; appended to `$GITHUB_STEP_SUMMARY` when
+set) and, with `--page`, a verification page (`docs/verification/examples.md`). Exit code 1 if a
+scenario is not verified or a step fails. `tools/ci_reports.py` is a wrapper; a case pack runs
+`mcpowersimpy reports @<case>/scenarios`.
+
+## snapshot
+
+`mcpowersimpy snapshot capture [ROOT ...] --out FILE [--jobs N]` (`reporting.snapshot`) runs every
+scenario of the roots and stores per scenario label (`<root as written>/<relative path>`) the file
+SHA-256 and every KPI at full precision; `mcpowersimpy snapshot compare OLD NEW [--rel R]
+[--abs A] [--by-content] [--map OLD=NEW ...]` lists every changed, new and removed key, new,
+removed and moved scenarios and errors (exit code 1 if a KPI changed or was removed). A case pack
+compares its snapshot between two public releases before it raises its pin. The repository tool
+`tools/kpi_snapshot.py` uses the same functions with repository paths as labels and the regression
+KPIs of the test suite.
+
 ## Data paths
 
 A data path is resolved as `@<root>/...` (data roots), absolute, relative to the scenario file,
@@ -136,4 +158,6 @@ so an overlay outside the repository that extends a repository scenario keeps it
 in-memory gains bit for bit, fair pair; short and full missions), `tests/system/test_cli_tools.py`
 (sweep grid and zip, failing case, an unfair pair with `--strict`, report with a recomputed book),
 `tests/unit/test_trace_format.py` (`trace mission`), `tests/system/test_mcsimpy_regen.py`
-(`trace mcsimpy`, skipped without mcsimpy).
+(`trace mcsimpy`, skipped without mcsimpy), `tests/integration/test_package_roots.py` (`@<root>` arguments,
+`examples`, `reports`, `snapshot`), `tests/system/test_case_pack_template.py` (the case-pack
+template through `run` and `verify --strict`).

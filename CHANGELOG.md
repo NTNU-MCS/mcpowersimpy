@@ -101,6 +101,18 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- Case packs (WP9; `docs/case_packs.md`): `examples/case_pack_template/` (was
+  `examples/plugin_example/`) is a runnable case-pack template with its own data root
+  (`@casepack_example/`), a scenario that extends `@mcpowersimpy/examples/sst_vessel/sst_vessel.yaml`,
+  a test that runs `mcpowersimpy verify --strict` on every scenario of the pack, a CI template and
+  the guide "How to build your own case pack"; pin form `mcpowersimpy >=1.0,<1.1`. New package
+  commands `mcpowersimpy reports [ROOT ...]` (run, verify, report and paired compares of any
+  scenario root; `tools/ci_reports.py` is now a wrapper) and `mcpowersimpy snapshot capture|compare`
+  (KPI snapshots of any root; `tools/kpi_snapshot.py` keeps the repository labels and regression
+  KPIs on the same functions); scenario discovery `mcpowersimpy.config.discovery`;
+  `tools/dt_study.py --root/--json/--md` for a case pack's scenarios. CI job `wheel`: builds the
+  wheel and the sdist, checks their contents, installs the wheel in a fresh environment and, outside
+  the checkout, verifies every packaged example and template and runs the template's test.
 - Package data (WP9): the curated examples and templates, the generic data and the dt-study
   record ship in the wheel under `mcpowersimpy/share/` (`src/mcpowersimpy/share/`: `examples/`,
   `templates/`, `data/generic/`, `verification/`); built-in data root `@mcpowersimpy/` next to

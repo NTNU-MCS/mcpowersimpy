@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+# Case-pack template (docs/case_packs.md): a package that adds data and scenarios to an installed
+# mcpowersimpy through one data root. Rename the distribution, the import package and the root
+# for your own case.
+[project]
+name = "mcpowersimpy-casepack-example"
+version = "1.0"
+description = "Template case pack for mcpowersimpy: own data root and scenarios that extend the public examples."
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+dependencies = ["mcpowersimpy >=1.0,<1.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+# Data root: scenario files address the pack's files as @casepack_example/<path>.
+[project.entry-points."mcpowersimpy.data_roots"]
+casepack_example = "mcpowersimpy_casepack_example:data_root"
+
+# Optional plugin example: an EEMS strategy (code; see the licence note in README.md).
+[project.entry-points."mcpowersimpy.strategies"]
+HoldSoc = "mcpowersimpy_casepack_example:HoldSoc"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+mcpowersimpy_casepack_example = ["data/**/*", "scenarios/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

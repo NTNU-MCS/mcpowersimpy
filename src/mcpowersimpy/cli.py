@@ -10,6 +10,9 @@
     mcpowersimpy trace mission SPEC [--out FILE.csv|FILE.parquet]
     mcpowersimpy trace mcsimpy SPEC [--out FILE.csv|FILE.parquet]   (needs mcsimpy)
     mcpowersimpy examples [--copy DIR]
+    mcpowersimpy reports [ROOT ...] [--out DIR] [--jobs N] [--page FILE] [--only NAME ...]
+    mcpowersimpy snapshot capture [ROOT ...] --out FILE [--jobs N]
+    mcpowersimpy snapshot compare OLD NEW [--rel R] [--abs A] [--by-content] [--map OLD=NEW ...]
 
 Scenario and spec arguments are file paths or root-qualified references ``@<root>/<path>``, for
 example ``@mcpowersimpy/examples/sst_vessel/sst_vessel.yaml`` (the examples shipped with the
@@ -26,7 +29,18 @@ import sys
 import time
 from pathlib import Path
 
-COMMANDS = ("run", "report", "verify", "compare", "sweep", "trace", "examples")
+COMMANDS = (
+    "run",
+    "report",
+    "verify",
+    "compare",
+    "sweep",
+    "trace",
+    "examples",
+    "reports",
+    "snapshot",
+)
+DEFAULT_ROOTS = ("@mcpowersimpy/examples", "@mcpowersimpy/templates")
 
 
 def _path(ref: str) -> Path:
@@ -157,6 +171,43 @@ def _examples(args: argparse.Namespace) -> int:
     return 0
 
 
+def _reports(args: argparse.Namespace) -> int:
+    from mcpowersimpy.reporting.batch import run_reports
+
+    return run_reports(args.roots or list(DEFAULT_ROOTS), args.out, args.jobs, args.page, args.only)
+
+
+def _snapshot_capture(args: argparse.Namespace) -> int:
+    from mcpowersimpy.config.discovery import labelled_scenarios
+    from mcpowersimpy.reporting import snapshot as snap
+
+    roots = args.roots or list(DEFAULT_ROOTS)
+    files = labelled_scenarios(roots)
+    if not files:
+        raise SystemExit(f"no scenario files below {roots}")
+    result = snap.capture(files, args.jobs)
+    result["roots"] = roots
+    out = Path(args.out)
+    snap.write(result, out)
+    print("\n".join(snap.summary_line(result, out)))
+    return 1 if any("error" in v for v in result["scenarios"].values()) else 0
+
+
+def _snapshot_compare(args: argparse.Namespace) -> int:
+    import json
+
+    from mcpowersimpy.reporting import snapshot as snap
+
+    old = json.loads(Path(args.old).read_text(encoding="utf-8"))
+    new = json.loads(Path(args.new).read_text(encoding="utf-8"))
+    mapping = dict(item.split("=", 1) for item in args.map)
+    res = snap.compare_snapshots(old, new, args.rel, args.abs_tol, args.by_content, mapping)
+    snap.print_comparison(
+        res, snap.snapshot_label(old, str(args.old)), snap.snapshot_label(new, str(args.new))
+    )
+    return 0 if res.clean else 1
+
+
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="mcpowersimpy", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
@@ -208,6 +259,30 @@ def _parser() -> argparse.ArgumentParser:
     e = sub.add_parser("examples", help="list (and copy) the examples and templates of the package")
     e.add_argument("--copy", default=None, help="copy them to this folder for editing")
     e.set_defaults(fn=_examples)
+    rr = sub.add_parser(
+        "reports", help="run, verify, report and compare every scenario of the roots"
+    )
+    rr.add_argument("roots", nargs="*", help="folders or @root/path (default: package examples)")
+    rr.add_argument("--out", default="outputs/reports")
+    rr.add_argument("--jobs", type=int, default=2)
+    rr.add_argument("--page", default=None, help="write a verification page (no run times)")
+    rr.add_argument("--only", nargs="*", default=None, help="scenario names (file stems)")
+    rr.set_defaults(fn=_reports)
+    sn = sub.add_parser("snapshot", help="full-precision KPI snapshots and their comparison")
+    snsub = sn.add_subparsers(dest="action", required=True)
+    sc = snsub.add_parser("capture", help="run the scenarios of the roots and write a snapshot")
+    sc.add_argument("roots", nargs="*", help="folders or @root/path (default: package examples)")
+    sc.add_argument("--out", required=True)
+    sc.add_argument("--jobs", type=int, default=4)
+    sc.set_defaults(fn=_snapshot_capture)
+    sm = snsub.add_parser("compare", help="compare two snapshots (exit 1 if a KPI changed)")
+    sm.add_argument("old")
+    sm.add_argument("new")
+    sm.add_argument("--rel", type=float, default=1e-12)
+    sm.add_argument("--abs", dest="abs_tol", type=float, default=0.0)
+    sm.add_argument("--by-content", action="store_true", help="pair moved files by SHA-256")
+    sm.add_argument("--map", action="append", default=[], metavar="OLD=NEW")
+    sm.set_defaults(fn=_snapshot_compare)
     return p
 
 

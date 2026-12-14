@@ -78,10 +78,16 @@ current record.
 ## Continuous integration
 
 `.github/workflows/kpi-reports.yml` (push to `v1-dev`, manual dispatch) runs
-`tools/ci_reports.py`: run, verify and report of every example and template, the paired
+`tools/ci_reports.py` (a wrapper of `mcpowersimpy reports`): run, verify and report of every
+example and template, the paired
 comparisons, a verdict summary, and the run records, verdicts and reports as an artifact; the
 dt study on manual dispatch. `docs/verification/examples.md` is the same table written
 locally (`--page`).
+
+The CI job `wheel` (`.github/workflows/ci.yml`) builds the wheel and the sdist, checks their
+contents (only the package, no project files), installs the wheel (not editable) in a fresh
+environment and, outside the checkout, runs `mcpowersimpy reports` on every packaged example and
+template and the case-pack template's own test (`examples/case_pack_template/tests`).
 
 ## Verification of the module
 

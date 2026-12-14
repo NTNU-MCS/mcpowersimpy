@@ -76,3 +76,28 @@ def test_cli_examples_lists_and_copies(tmp_path: Path, capsys: pytest.CaptureFix
     _, a = run_in_memory(copied)
     _, b = run_in_memory(SHARE / "templates" / "unit.yaml")
     assert a.summary["kpis"] == b.summary["kpis"]
+
+
+def test_cli_snapshot_capture_and_compare(tmp_path: Path) -> None:
+    root = tmp_path / "pack"
+    root.mkdir()
+    (root / "unit.yaml").write_text(
+        (SHARE / "templates" / "unit.yaml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    a, b = tmp_path / "a.json", tmp_path / "b.json"
+    assert main(["snapshot", "capture", str(root), "--out", str(a), "--jobs", "1"]) == 0
+    assert main(["snapshot", "capture", str(root), "--out", str(b), "--jobs", "1"]) == 0
+    snap = json.loads(a.read_text(encoding="utf-8"))
+    label = f"{root.as_posix()}/unit.yaml"
+    assert list(snap["scenarios"]) == [label] and snap["roots"] == [str(root)]
+    assert "book.energy.prime_kwh" in snap["scenarios"][label]["kpis"]
+    assert main(["snapshot", "compare", str(a), str(b), "--rel", "0"]) == 0
+
+
+def test_cli_reports_on_a_root(tmp_path: Path) -> None:
+    out = tmp_path / "reports"
+    rc = main(["reports", "@mcpowersimpy/templates", "--only", "unit", "--out", str(out)])
+    assert rc == 0
+    summary = (out / "summary.md").read_text(encoding="utf-8")
+    assert "`@mcpowersimpy/templates/unit.yaml` | 60 | yes |" in summary
+    assert (out / "unit" / "verify.json").is_file()

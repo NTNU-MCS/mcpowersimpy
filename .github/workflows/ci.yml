@@ -58,3 +58,75 @@ jobs:
       - name: Tests (full suite incl. slow regressions)
         if: env.FULL_SUITE == 'true'
         run: pytest -q --durations=10
+
+  wheel:
+    # The release check (WP9): build the wheel and the sdist, install the wheel (not editable) in a
+    # fresh environment and, outside the checkout, run and verify every packaged example and
+    # template and the case-pack template's own test against it.
+    name: wheel / ubuntu / Python 3.12
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel and the sdist
+        run: |
+          python -m pip install --upgrade pip build
+          python -m build --outdir dist
+
+      - name: Check the distribution contents
+        run: |
+          python - <<'PY'
+          import glob, re, tarfile, zipfile
+          whl = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          sdist = [m.name for m in tarfile.open(glob.glob("dist/*.tar.gz")[0]).getmembers()]
+          bad = [n for n in whl + sdist if re.search("steesmat", n, re.I)]
+          outside = [n for n in whl if not n.startswith(("mcpowersimpy/", "mcpowersimpy-"))]
+          assert not bad, f"project files in the distribution: {bad}"
+          assert not outside, f"wheel files outside the package: {outside}"
+          assert any(n.startswith("mcpowersimpy/share/examples/") for n in whl)
+          print(f"wheel {len(whl)} files, sdist {len(sdist)} entries: ok")
+          PY
+
+      - name: Install the wheel in a fresh environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.whl pytest
+          cp -r examples/case_pack_template "$RUNNER_TEMP/case_pack_template"
+          # --no-deps: the template pins the 1.0 release; the wheel under test is that release.
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --no-deps "$RUNNER_TEMP/case_pack_template"
+
+      - name: Run and verify every example and template from the wheel
+        working-directory: ${{ runner.temp }}
+        env:
+          MPLBACKEND: Agg
+        run: |
+          "$RUNNER_TEMP/venv/bin/mcpowersimpy" examples
+          "$RUNNER_TEMP/venv/bin/mcpowersimpy" reports --out "$RUNNER_TEMP/reports" --jobs 2
+
+      - name: Case-pack template test from the wheel
+        working-directory: ${{ runner.temp }}/case_pack_template
+        env:
+          MPLBACKEND: Agg
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -c "import mcpowersimpy, sys; p = mcpowersimpy.__file__; print(p); sys.exit('site-packages' not in p)"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q tests
+
+      - name: Upload the wheel reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-reports
+          path: |
+            ${{ runner.temp }}/reports/summary.md
+            ${{ runner.temp }}/reports/**/verify.md
+          retention-days: 14
+          if-no-files-found: warn

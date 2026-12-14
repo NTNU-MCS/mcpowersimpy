@@ -234,7 +234,7 @@ for v1.1. Without rules every value passes unchanged and runs are bit-identical.
 ## Plugins
 
 External packages extend the simulator through entry points, without changes to the core
-(`examples/plugin_example/`):
+(`examples/case_pack_template/`, which also registers an example strategy):
 
 | Group | Entry | Use |
 |---|---|---|

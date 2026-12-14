@@ -1,6 +1,7 @@
 """Time-step sensitivity of the curated examples (WP8; D4.2 Ch. 8 item 5).
 
     python tools/dt_study.py [--jobs 4] [--only NAME ...] [--render]
+                             [--root DIR|@root/path] [--json FILE] [--md FILE]
 
 For every scenario under ``share/examples`` the run is repeated at dt = 0.25, 0.5, 1 and
 2 s over one horizon H (the original duration rounded down to a multiple of 2 s, so that every
@@ -19,7 +20,10 @@ one sample per step, so their realisation depends on dt; the served energy per d
 and the specific fuel is the bounded fuel metric.
 
 Writes ``docs/verification/dt_study.md`` and ``share/verification/dt_study.json`` (deterministic:
-no run times). ``mcpowersimpy verify`` reads the JSON by scenario fingerprint (item 5).
+no run times). ``mcpowersimpy verify`` reads the JSON by scenario fingerprint (item 5). With
+``--root`` (a folder or ``@<root>/<path>``, for example a case pack's scenarios) the study covers
+that root instead, keyed by ``<root>/<relative path>``; ``--json`` and ``--md`` set the outputs
+(pass the JSON to ``mcpowersimpy verify --dt-study``).
 """
 
 from __future__ import annotations
@@ -99,12 +103,12 @@ def _metrics(path: Path, doc: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _run_case(args: tuple[str, float]) -> tuple[str, float, dict[str, Any]]:
-    rel, dt = args
+def _run_case(args: tuple[str, str, float]) -> tuple[str, float, dict[str, Any]]:
+    rel, file, dt = args
     sys.path.insert(0, str(ROOT / "src"))
     from mcpowersimpy.config.overlay import load_document
 
-    path = ROOT / rel
+    path = Path(file)
     doc = load_document(path)
     horizon = _horizon(doc)
     variant, notes = _variant(doc, dt, horizon)
@@ -217,20 +221,33 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=4)
     ap.add_argument("--only", nargs="*", default=None)
     ap.add_argument("--render", action="store_true", help="only re-render the page from the JSON")
+    ap.add_argument(
+        "--root", default=None, help="scenario folder or @root/path (default: examples)"
+    )
+    ap.add_argument("--json", type=Path, default=OUT_JSON, help="dt-study record (JSON)")
+    ap.add_argument("--md", type=Path, default=OUT_MD, help="dt-study page (Markdown)")
     args = ap.parse_args()
+    out_json, out_md = args.json, args.md
     if args.render:  # page and summaries from the stored results (no runs)
-        res = json.loads(OUT_JSON.read_text(encoding="utf-8"))
+        res = json.loads(out_json.read_text(encoding="utf-8"))
         for r in res["scenarios"].values():
             r["summary"] = _summary(r["dt"], r["dt"]["2"]["bounded"])
-        OUT_JSON.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8", newline="\n")
-        OUT_MD.write_text(_md(res), encoding="utf-8", newline="\n")
+        out_json.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8", newline="\n")
+        out_md.write_text(_md(res), encoding="utf-8", newline="\n")
         return
     sys.path.insert(0, str(ROOT / "src"))
     from mcpowersimpy.config.overlay import load_document
     from mcpowersimpy.verification.verdict import chain_fingerprint
 
-    paths = _scenarios(args.only)
-    cases = [(p.relative_to(ROOT).as_posix(), dt) for p in paths for dt in DTS]
+    if args.root:
+        from mcpowersimpy.config.discovery import labelled_scenarios
+
+        keyed = {k: p for k, p in labelled_scenarios([args.root]).items()}
+        keyed = {k: p for k, p in keyed.items() if not args.only or p.stem in args.only}
+    else:
+        keyed = {p.relative_to(ROOT).as_posix(): p for p in _scenarios(args.only)}
+    paths = list(keyed.values())
+    cases = [(k, str(p), dt) for k, p in keyed.items() for dt in DTS]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(args.jobs) as ex:
         out = list(ex.map(_run_case, cases))
@@ -244,17 +261,18 @@ def main() -> None:
         "bounds": {**BOUNDS, "soc_abs": SOC_BOUND},
         "scenarios": {},
     }
-    for p in paths:
-        rel = p.relative_to(ROOT).as_posix()
+    for rel, p in keyed.items():
         doc = load_document(p)
         on2 = all(
             abs(float(e["at_s"]) / 2.0 - round(float(e["at_s"]) / 2.0)) < 1e-9
             for e in doc.get("timeline", [])
         )
         res["scenarios"][rel] = {"sha256": chain_fingerprint(p), **_assess(rel, runs[rel], on2)}
-    OUT_JSON.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8", newline="\n")
-    OUT_MD.write_text(_md(res), encoding="utf-8", newline="\n")
-    print(f"{len(paths)} scenarios x {len(DTS)} dt in {time.perf_counter() - t0:.0f} s -> {OUT_MD}")
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8", newline="\n")
+    out_md.parent.mkdir(parents=True, exist_ok=True)
+    out_md.write_text(_md(res), encoding="utf-8", newline="\n")
+    print(f"{len(paths)} scenarios x {len(DTS)} dt in {time.perf_counter() - t0:.0f} s -> {out_md}")
     for rel, r in res["scenarios"].items():
         print(f"  {Path(rel).stem}: {r['verdict']} ({r['summary']}) {r['fails']}")
 
