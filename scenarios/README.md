@@ -18,7 +18,7 @@ this catalogue.
 |---|---|
 | `templates/unit.yaml` | One unit under test between an ideal source and a load; a load reference step |
 | `templates/subsystem.yaml` | LVDC hub: DAB and BESS converter sharing LVDC by `balance_priority`, LV inverter, hotel load |
-| `templates/system.yaml` | Complete SST system (as example C1) on 15 min |
+| `templates/system.yaml` | Complete SST system (as example `sst_vessel`) on 15 min |
 | `templates/mission.yaml` | Mission: shaft power trace through a drive chain, PMS sequence that brings the BESS online, EEMS strategy by its registered name |
 | `templates/load_profile.mission.yaml` | Mission-generator spec (segments, power model) for `mcpowersimpy trace mission` |
 
@@ -26,7 +26,7 @@ this catalogue.
 
 | Folder | Scenarios |
 |---|---|
-| `examples/sst_vessel/` | Generic SST vessel (DeWaTra type) C1 to C3, 6 h: no BESS, BESS peak shaving, BESS strategic loading; the C2 plant with the generic rule-based EEMS |
+| `examples/sst_vessel/` | Generic SST vessel, 6 h: without BESS (`sst_vessel`) and with an LVDC BESS and the generic rule-based EEMS (`sst_vessel_eems`) |
 | `examples/conventional_ac/` | Conventional diesel-electric AC baseline, 30 min |
 | `examples/sst_sequences/` | SST chain started and stopped by the PMS in grid-forming and grid-following mode (D4.2 Tables 2 and 3) |
 | `examples/gunnerus/` | R/V Gunnerus transit from an offline mcsimpy shaft power trace |
@@ -39,8 +39,8 @@ examples"). Each one passes the WP7 verification (`docs/verification/wp7_example
 ## Running
 
 ```bash
-mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml --out outputs/c1
-mcpowersimpy report outputs/c1
+mcpowersimpy run scenarios/examples/sst_vessel/sst_vessel.yaml --out outputs/sst_vessel
+mcpowersimpy report outputs/sst_vessel
 ```
 
 ## Starting a new scenario

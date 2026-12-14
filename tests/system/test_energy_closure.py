@@ -61,7 +61,7 @@ def _check(path: Path, window: bool) -> None:
 
 def test_every_generic_scenario_is_collected() -> None:
     names = {_id(p) for p in PATHS}
-    assert len(PATHS) >= 48
+    assert len(PATHS) >= 44
     assert "scenarios/examples/scale_up/scale_up_eems" in names
     assert "tests/fixtures/scenarios/units/battery_envelope_thermal_soh" in names
     assert not any(p.name.endswith(".mission.yaml") for p in PATHS)

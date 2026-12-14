@@ -27,8 +27,6 @@ from mcpowersimpy.verification import evidence as ev
 from mcpowersimpy.verification.checks import CLOSURE_TOL, verify_run
 
 RULE_BASED = (
-    "RuleBasedPmsEems",
-    "AverageFuelStrategicLoadingPms",
     "SocChargePlan",
     "GensetPeakShaving",
 )
@@ -40,7 +38,7 @@ ITEM_TITLES = {
     "5": "Numerics",
     "6": "KPI targets",
 }
-EEMS_EVIDENCE = "docs/verification/wp8_generic_eems.md"
+EEMS_EVIDENCE = "docs/verification/generic_eems.md"
 
 
 def fingerprint(shas: list[str]) -> str:

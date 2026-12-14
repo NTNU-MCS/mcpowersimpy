@@ -27,8 +27,7 @@ Fuel power basis x (`fuel_power_basis`): `electrical` (alias `p_out`, default) x
 an engine (shaft) SFOC curve through the generator efficiency. x is both the SFOC lookup argument
 and the fuel-flow multiplier. Curves on power in kW use x directly. Curves on load in pu use
 x / P_base: with `mechanical`, P_base = `engine_rated_power_w`, which validation requires (no
-fallback to the generator rating); with `electrical`, P_base = S_r. `p_internal` is the v0.1
-name of the shaft-power basis and keeps the v0.1 base S_r (golden cases). Engine data
+fallback to the generator rating); with `electrical`, P_base = S_r. Engine data
 sheets and the generic SFOC data of `data/generic/genset/` (Sørensen et al. 2017, Perkins
 4008TAG1A, Zahedi et al. 2014 Table A.1) are on the mechanical basis; Zahedi et al. Table A.2
 is on the electrical basis (`data/generic/SOURCES.md`).
@@ -164,7 +163,7 @@ models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
   Trans. Transp. Electrific. 8(2) (2022) 1930-1943, doi:10.1109/TTE.2021.3123886, Table VIII
   (generator efficiency model; fit in `data/generic/SOURCES.md`).
 
-- Not specified in D4.2 Ch. 4; generator model of the SST vessel cases (DeWaTra type).
+- Not specified in D4.2 Ch. 4; generator model of the generic SST vessel examples.
 - T. I. Bø et al., "Marine vessel and power plant system simulator", IEEE Access 3 (2015)
   2065-2079, doi:10.1109/ACCESS.2015.2496122 (model reference).
 - R. Skjetne, "Power system simulator design", technical report Rev. E, NTNU IMT, 9 Oct 2025

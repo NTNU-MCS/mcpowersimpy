@@ -1,18 +1,7 @@
-"""Built-in EEMS strategies: the baselines (WP5 ports of the v0.1 supervisors) and the generic
-genset peak shaving (WP8)."""
+"""Built-in EEMS strategies: the generic genset peak shaving (WP8) and charging towards a SoC
+reference (WP9 port to the EEMS API)."""
 
-from mcpowersimpy.control.eems.strategies.baselines import (
-    AverageFuelStrategicLoadingPms,
-    FunctionStrategy,
-    RuleBasedPmsEems,
-    SocChargePlan,
-)
 from mcpowersimpy.control.eems.strategies.peak_shaving import GensetPeakShaving
+from mcpowersimpy.control.eems.strategies.soc_charge import SocChargePlan
 
-__all__ = [
-    "AverageFuelStrategicLoadingPms",
-    "FunctionStrategy",
-    "GensetPeakShaving",
-    "RuleBasedPmsEems",
-    "SocChargePlan",
-]
+__all__ = ["GensetPeakShaving", "SocChargePlan"]

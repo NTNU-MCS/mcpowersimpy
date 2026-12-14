@@ -84,4 +84,4 @@ delete keys of mappings without a `type`.
    with the fit-evidence schema (schema 1) documented as part of it.
 4. `kpi_snapshot` and `dt_study` usable on an external scenario root (today tools of the
    checkout).
-5. A stable EEMS API version for plugins (1.1) and the plugin entry-point groups as documented.
+5. A stable EEMS API version for plugins (1.0) and the plugin entry-point groups as documented.

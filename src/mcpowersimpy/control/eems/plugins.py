@@ -1,10 +1,9 @@
 """Strategy lookup: built-ins (``supervisor_factory.SUPERVISORS``), then plugins of the
 entry-point group ``mcpowersimpy.strategies`` (``core.plugins``; package review S2).
 
-A plugin entry is an ``EemsStrategy`` subclass (its ``api_version`` major must equal the core's,
-D4.2 Sec. 6.4 typed and versioned hooks) or a supervisor function (wrapped by
-``FunctionStrategy``). ``supervisor.config`` is validated by the strategy's ``config_model`` at
-load.
+A plugin entry is an ``EemsStrategy`` subclass; its ``api_version`` major must equal the core's
+(D4.2 Sec. 6.4 typed and versioned hooks). ``supervisor.config`` is validated by the strategy's
+``config_model`` at load.
 """
 
 from __future__ import annotations
@@ -29,8 +28,6 @@ def available_strategies() -> list[str]:
 
 
 def as_strategy_class(obj: Any, name: str) -> type[EemsStrategy]:
-    from mcpowersimpy.control.eems.strategies.baselines import FunctionStrategy
-
     if isinstance(obj, type) and issubclass(obj, EemsStrategy):
         if api_major(obj.api_version) != api_major(API_VERSION):
             raise PluginError(
@@ -38,9 +35,7 @@ def as_strategy_class(obj: Any, name: str) -> type[EemsStrategy]:
                 f"{API_VERSION}"
             )
         return obj
-    if callable(obj):
-        return FunctionStrategy.wrap(obj, name)
-    raise PluginError(f"strategy '{name}' is neither an EemsStrategy subclass nor a function")
+    raise PluginError(f"strategy '{name}' is not an EemsStrategy subclass")
 
 
 def resolve_strategy(name: str) -> type[EemsStrategy]:

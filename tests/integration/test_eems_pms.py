@@ -155,27 +155,29 @@ def test_requests_to_an_automatic_genset_group_are_rejected(monkeypatch) -> None
     assert out.summary["kpis"]["eems"]["by_reason"] == {"pms_managed": 1}
 
 
-def test_legacy_view_references_to_a_locked_unit_are_rejected(monkeypatch) -> None:
-    """A supervisor function commands the DAB (locked as balancing by the running GFM sequence)
-    from 60 s to 100 s: 41 commands, all rejected by the role lock, counted once each in
-    kpis.eems and kpis.pms, logged with source eems:view; the run equals the reference."""
+def test_references_to_a_locked_unit_are_rejected(monkeypatch) -> None:
+    """A strategy commands the DAB (locked as balancing by the running GFM sequence) from 60 s
+    to 100 s: 41 commands, all rejected by the role lock, counted once each in kpis.eems and
+    kpis.pms, logged with source eems; the run equals the reference."""
     base = load_document(GFM)
     ref = _engine(GFM, copy.deepcopy(base))
 
-    def sup(view, cfg):  # noqa: ANN001 - legacy supervisor signature
-        if 60.0 <= view.t_s <= 100.0:
-            view.follow_output(view.unit("dab"), 0.1)
-        return {}
+    class Pushy(EemsStrategy):
+        def step(self, t_s: float) -> Mapping[str, float]:
+            if 60.0 <= t_s <= 100.0:
+                self.io.refs.p_out("dab", 0.1)
+            return {}
 
-    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "Pushy", sup)
+    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "Pushy", Pushy)
     doc = copy.deepcopy(base)
     doc["supervisor"] = {"type": "Pushy", "units": {"dab": "dab"}}
     out = _engine(GFM, doc)
     k = out.summary["kpis"]["eems"]
-    assert (k["commands"], k["accepted"], k["rejected"], k["via_view"]) == (41, 0, 41, 41)
+    assert (k["commands"], k["accepted"], k["rejected"]) == (41, 0, 41)
     assert k["by_reason"] == {"role_lock": 41} and k["by_kind"] == {"p": 41}
     assert out.summary["kpis"]["pms"]["role_rejections"] == 41
-    logged = [e for e in out.summary["events"] if e.get("source") == "eems:view"]
+    logged = [e for e in out.summary["events"] if e.get("action") == "eems:p_out"]
     assert len(logged) == 41 and logged[0]["t_s"] == 60.0
+    assert all(e["source"] == "eems" and e["accepted"] is False for e in logged)
     for name in ref.timeseries.names:
         np.testing.assert_array_equal(out.timeseries.column(name), ref.timeseries.column(name))

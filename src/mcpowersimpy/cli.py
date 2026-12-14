@@ -31,7 +31,7 @@ def _run(args: argparse.Namespace) -> int:
 
     scenario_path = Path(args.scenario)
     out_dir = Path(args.out)
-    scenario = load_scenario_v1(scenario_path)  # v0.1 files: convert with tools/migrate_v01.py
+    scenario = load_scenario_v1(scenario_path)
     t0 = time.perf_counter()
     outputs = run_scenario_v1(scenario)
     wall = time.perf_counter() - t0

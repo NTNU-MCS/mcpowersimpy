@@ -1,0 +1,43 @@
+{
+  "metadata": {
+    "case_set": "sst_vessel",
+    "captured_utc": "2026-12-13T13:28:15+00:00",
+    "git_commit": "78f5b0cee6c647e072511f22b432e81d7be90dfb",
+    "src_dirty": true,
+    "note": "WP9: generic SST vessel examples sst_vessel (former C1) and sst_vessel_eems (former c2_generic_eems), KPIs unchanged; replaces sst_vessel_v1.json.",
+    "python": "3.12.3",
+    "numpy": "2.4.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "scenarios": {
+      "sst_vessel": {
+        "path": "scenarios/examples/sst_vessel/sst_vessel.yaml",
+        "sha256": "2477938edd5cdf294b21fbf8eaf8be94048b39a800e207b5f4864199d6b0f793"
+      },
+      "sst_vessel_eems": {
+        "path": "scenarios/examples/sst_vessel/sst_vessel_eems.yaml",
+        "sha256": "4de6f97c8c33015846ea2871eafab10ccd06d424a9c0552f3fd8b9caa26fb380"
+      }
+    }
+  },
+  "cases": {
+    "sst_vessel": {
+      "fuel_kg": 905.0652059988239,
+      "co2_kg": 2901.6390504322294,
+      "genset_energy_kwh": 4075.6944976373106,
+      "peak_genset_kw": 989.1183020482927,
+      "load_energy_kwh": 3895.116215277778
+    },
+    "sst_vessel_eems": {
+      "fuel_kg": 907.0635846257057,
+      "co2_kg": 2908.0458523100124,
+      "genset_energy_kwh": 4080.211424483419,
+      "peak_genset_kw": 780.5228896435232,
+      "load_energy_kwh": 3895.116215277778,
+      "battery_discharge_kwh": 89.93676624276902,
+      "battery_charge_kwh": 92.50771422745377,
+      "battery_throughput_kwh": 182.4444804702228,
+      "soc_min": 0.40938640816508387,
+      "soc_final": 0.49979517961709063
+    }
+  }
+}

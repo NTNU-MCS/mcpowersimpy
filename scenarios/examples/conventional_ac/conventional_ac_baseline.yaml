@@ -1,13 +1,12 @@
-# Curated example (WP7, v1 models with public data; v0.1 values in
-# docs/verification/wp7_v0_1_to_v1.md). Model data and sizing rules: data/generic/SOURCES.md,
-# section "v1 generic examples". README.md in this folder.
+# Curated example (v1 models with public data). Model data and sizing rules:
+# data/generic/SOURCES.md, section "v1 generic examples". README.md in this folder.
 schema_version: 1
 meta:
   name: conventional_ac_baseline
   description: Conventional diesel-electric AC baseline. The diesel genset supplies propulsion on the
     main AC bus and the hotel load through an AC transformer. Uses the 30 min DeWaTra-type load profile;
     v1 genset and drive models as the SST vessel examples.
-  operation_case: dewatra_conventional_ac_diesel_electric
+  operation_case: conventional_ac_diesel_electric
 runtime:
   dt_s: 1.0
   steps: 1801

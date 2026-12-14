@@ -40,9 +40,9 @@ from mcpowersimpy.control.eems.api import (
     RateContract,
     UnitObs,
 )
-from mcpowersimpy.control.interface import Commands, SupervisorView
+from mcpowersimpy.control.interface import Commands
 from mcpowersimpy.control.pms.plant_ops import role_family
-from mcpowersimpy.core.contract import BALANCING_MODES, PortKind, Unit
+from mcpowersimpy.core.contract import BALANCING_MODES, PortFlow, PortKind, Unit
 
 if TYPE_CHECKING:
     from mcpowersimpy.control.eems.runner import EemsRunner
@@ -55,7 +55,7 @@ _UNIT_EXTRAS = (("soc", "soc"), ("soh", "soh"), ("temp_c", "T_C"), ("k_eol", "k_
 class Roles:
     """Role mappings of the scenario (``supervisor.units`` and ``supervisor.bus_roles``).
 
-    API 1.1: a name that is not a declared role but is a unit of the plant (``names``) addresses
+    A name that is not a declared role but is a unit of the plant (``names``) addresses
     that unit; a declared role always wins over a unit of the same name."""
 
     units: Mapping[str, str]
@@ -207,8 +207,9 @@ class PmsRequests:
 
 
 class EemsIO:
-    """What a strategy sees: observation, forecast, references, PMS requests, roles, bases,
-    rates, objectives, the active plan and (for the baselines) the legacy view."""
+    """What a strategy sees: observation, forecast, present-state estimates (``soc``,
+    ``transfer``), references, PMS requests, roles, bases, rates, objectives and the active
+    plan."""
 
     def __init__(self, rt: EemsRunner) -> None:
         self._rt = rt
@@ -221,7 +222,31 @@ class EemsIO:
         self.rates: RateContract = rt.rates
         self.refs = ReferenceSink(rt)
         self.pms = PmsRequests(rt)
-        self.view: SupervisorView | None = None
+
+    # -- present-state estimates (present EEMS run, read-only) ----------------------------------
+
+    def _unit_of(self, role: str) -> Unit:
+        name = self.roles.unit(role)
+        if name is None:
+            raise ValueError(f"unknown unit role '{role}'")
+        return self._rt.net.units[name]
+
+    def soc(self, role: str) -> float | None:
+        """Present state of charge of the unit of ``role`` (its state at the start of this EEMS
+        run, through the measurement layer); None for a unit without a SoC."""
+        u = self._unit_of(role)
+        raw = getattr(u, "soc", None)
+        if raw is None:
+            return None
+        return self._rt.measured(f"unit.{u.name}.soc", float(raw))
+
+    def transfer(self, role: str, port: str, p_w: float) -> dict[str, float]:
+        """Active power at every port (W, port sign: positive from the bus into the unit) when
+        the unit carries p_w at ``port``, from its loss model at the present operating point (no
+        state change)."""
+        u = self._unit_of(role)
+        flows = u.transfer(self._rt.ctx, port, PortFlow(float(p_w)))
+        return {p: f.p_w for p, f in flows.items()}
 
     @property
     def objectives(self) -> Objectives:

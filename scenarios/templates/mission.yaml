@@ -1,8 +1,8 @@
-# Template: mission. The complete SST system of the curated example C2 (with BESS), driven by a
-# shaft power trace through the propulsion drive chain, with a PMS sequence that brings the BESS
-# branch online (grid-following, D4.2 Sec. 5.2) and an EEMS strategy selected by its registered
-# name (EEMS API 1.0, docs/modules/eems_api.md: RuleBasedPmsEems, AverageFuelStrategicLoadingPms,
-# SocChargePlan or a plugin entry point).
+# Template: mission. The complete SST system of the curated example sst_vessel_eems (with BESS),
+# driven by a shaft power trace through the propulsion drive chain, with a PMS sequence that
+# brings the BESS branch online (grid-following, D4.2 Sec. 5.2) and an EEMS strategy selected by
+# its registered name (EEMS API, docs/modules/eems_api.md: GensetPeakShaving, SocChargePlan or a
+# plugin entry point).
 #   - Load: `quantity: shaft_power` trace with its sidecar (trace format v1,
 #     docs/modules/load_traces.md); make your own with `mcpowersimpy trace mission
 #     scenarios/templates/load_profile.mission.yaml --out <file>.csv` and point `file` at it.
@@ -205,7 +205,7 @@ units:
   mode: Vdc
   lifecycle: {initial: "OFF", precharge_s: 1.0, stopping_s: 1.0}  # contactors (synthetic)
   params:
-    soc_init: 0.5
+    soc_init: 0.45  # below the EEMS SoC target 0.5, so the template shows a recharge
     soc_min: 0.2
     soc_max: 0.8
     q_nom_ah: 1260.0  # 242s63p of 20 Ah LFP cells (Tran et al. 2021), about 1 MWh
@@ -254,7 +254,9 @@ pms:  # plant management: permissives and sequences (docs/modules/pms_fsm.md)
     lvdc_ess_conv: [{state: {unit: battery_pack, in: [RUN]}}]  # contactors closed first
   sequences:
     bess_online:
-      roles: {lvdc_ess_conv: Vdc}  # role of each unit in RUN (role lock)
+      # roles: unit -> mode kept while the sequence is active (role lock). The BESS converter is not
+      # locked here: the EEMS moves it between its Vdc backup role and P-mode references.
+      roles: {}
       start:
       - name: BESS_ON  # close the contactors, then the converter joins LVDC voltage control
         do:
@@ -273,37 +275,14 @@ pms:  # plant management: permissives and sequences (docs/modules/pms_fsm.md)
         timeout_s: 10.0
 timeline:
 - {at_s: 1.0, action: pms, command: start, sequence: bess_online}
-supervisor:  # EEMS strategy by its registered name (EEMS API 1.0)
-  type: RuleBasedPmsEems
-  units:
-    genset: genset1
-    dab: dab1
-    bess_converter: lvdc_ess_conv
-    battery: battery_pack
-  bus_roles:
-    lvdc: LVDC
-    lvac: LVAC
+supervisor:  # EEMS strategy by its registered name (docs/modules/genset_peak_shaving.md)
+  type: GensetPeakShaving
   config:
-    mode: peak_shaving
-    bess:
-      soc_target: 0.5
-      soc_min_support: 0.25
-      soc_max_charge: 0.78
-      recharge_enabled: true
-      load_leveling_enabled: true
-      recharge_below_load_pu: 0.7
-      target_genset_load_pu: 0.7
-      p_charge_max_pu: 0.2
-      k_charge: 10.0
-    dab:
-      relax_cap_when_charging: true
-      charge_p_max_pu: 1.0
-    peak_shaving:
-      enabled: true
-      genset_start_pu: 0.78
-      genset_target_pu: 0.78
-      support_lvdc_first: true
-      allow_reverse_to_mvdc: true
-      reverse_max_pu: 0.08
-      reverse_soc_min: 0.43
-      lvac_eta_assumed: 0.96
+    groups:
+    - name: genset
+      gensets: [genset1]
+      bess_converters: [lvdc_ess_conv]
+    shaving: {start_pu: 0.78, target_pu: 0.78, gain: 0.8}
+    recharge: {enabled: true, below_pu: 0.70, target_pu: 0.70, soc_target: 0.5, p_max_pu: 0.2, k_soc: 10.0}
+    soc: {min_support: 0.25, max_charge: 0.78}
+    share: headroom

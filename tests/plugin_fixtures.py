@@ -34,8 +34,7 @@ class FutureApi(EemsStrategy):
         return {}
 
 
-def function_supervisor(view, cfg):  # noqa: ANN001 - legacy supervisor signature
-    view.limit_output(view.unit("dc_link"), 0.01)
+def function_supervisor(io, cfg):  # noqa: ANN001 - a plain function, not a strategy
     return {"fn_ran": 1.0}
 
 

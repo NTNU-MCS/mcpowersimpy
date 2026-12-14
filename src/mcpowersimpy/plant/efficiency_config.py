@@ -204,21 +204,6 @@ def voltage_ports(spec: object) -> set[str]:
     return set()
 
 
-# v0.1 aliases accepted by core.efficiency.build_efficiency_model, mapped to canonical names
-# (used by the v0.1 migration).
-V01_ALIASES: dict[str, str] = {
-    "piecewise": "pwl_1d",
-    "piecewise_linear": "pwl_1d",
-    "csv_1d": "pwl_csv_1d",
-    "csv_current_si": "current_csv_si",
-    "eff_vs_current_si": "current_csv_si",
-    "csv_power_si": "power_csv_si",
-    "eff_vs_power_si": "power_csv_si",
-    "loss_model_fit": "quadratic_loss",
-    "poly2_loss": "quadratic_loss",
-}
-
-
 def build_efficiency(
     spec: dict[str, Any] | BaseModel | None,
     provenance: list[dict[str, Any]],

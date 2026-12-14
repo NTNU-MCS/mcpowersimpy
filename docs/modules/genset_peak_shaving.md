@@ -1,7 +1,7 @@
 # Generic rule-based EEMS: genset peak shaving (`GensetPeakShaving`)
 
 Module: `mcpowersimpy.control.eems.strategies.peak_shaving` (WP8). Built-in strategy on the EEMS
-API 1.1 (`docs/modules/eems_api.md`), registered as `supervisor.type: GensetPeakShaving`.
+API (`docs/modules/eems_api.md`), registered as `supervisor.type: GensetPeakShaving`.
 
 ## Purpose and scope
 
@@ -93,15 +93,15 @@ for discharge) and `supervisor.<group>.mode` (1 shaving or release, -1 recharge,
 - Genset start/stop stays with the genset PMS (`docs/modules/genset_pms.md`). The online-set
   method decides on the delivered genset power, so shaving lowers the load the PMS sees: a
   shaving start level below the PMS start bound (gamma) defers a genset start while the battery
-  window lasts. The scale-up results show the consequence (`docs/verification/wp8_generic_eems.md`).
+  window lasts. The scale-up results show the consequence (`docs/verification/generic_eems.md`).
 - No charge reference is issued while a watched genset starts or stops.
 - Breakers, ties, interlocks and ride-through rules belong to the PMS; `hold_off_units` makes the
   strategy step aside while they act.
 
 ## Examples
 
-- `scenarios/examples/sst_vessel/sst_vessel_c2_generic_eems.yaml`: the C2 plant with this strategy
-  (cross-check against the legacy `RuleBasedPmsEems`).
+- `scenarios/examples/sst_vessel/sst_vessel_eems.yaml`: the generic SST vessel with an LVDC BESS
+  and this strategy (paired run against `sst_vessel.yaml`).
 - `scenarios/examples/scale_up/scale_up_eems.yaml` (one group, four gensets, both BESS converters)
   and `scale_up_split_eems.yaml` (one group per side).
 
@@ -113,7 +113,7 @@ hold-off, online consistency, load ramp, configuration checks);
 `tests/integration/test_peak_shaving_chain.py` (full SST chain: genset held at the target to 1e-6
 pu after a load step, release to the Vdc backup role, terminal closure);
 `tests/system/test_scale_up.py` (EEMS variants verified; degraded ride-through with the EEMS
-equal to the hand values without it); `docs/verification/wp8_generic_eems.md`.
+equal to the hand values without it); `docs/verification/generic_eems.md`.
 
 ## References
 

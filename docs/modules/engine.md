@@ -1,8 +1,7 @@
 # v1 engine
 
 Modules: `mcpowersimpy.core.engine`, `mcpowersimpy.core.timebase`. Command line:
-`mcpowersimpy-run SCENARIO.yaml [--out DIR] [--format parquet|csv]`. The v1 engine is the only
-engine since WP1 step 7; v0.1 scenario files are converted once with `tools/migrate_v01.py`.
+`mcpowersimpy-run SCENARIO.yaml [--out DIR] [--format parquet|csv]`.
 
 The engine runs a validated schema v1 scenario (`docs/modules/scenario_schema.md`) with the unit
 contract (`unit_contract.md`) and the L1 network balance (`network_balance.md`). It follows the
@@ -102,9 +101,8 @@ The channels are declared before the run; the command line writes `timeseries.pa
 events, steady-state initialization), `tests/integration/test_current_reference.py` (current
 reference by timeline and supervisor, restore), `tests/unit/test_timebase.py`,
 `tests/integration/test_charging.py`; all generic scenarios run clean (`tests/unit`,
-`tests/integration`, `tests/system`); the regression KPIs of the SST vessel cases C1 to C3
-match the v0.1 reference within 0.1 % (`tests/regression/test_sst_vessel.py`). Until WP1 step 7
-the parity of the two engines was also checked on all other generic scenarios (within 4e-5).
+`tests/integration`, `tests/system`); the regression KPIs of the SST vessel examples match
+their reference within 0.1 % (`tests/regression/test_sst_vessel.py`).
 
 ## References
 

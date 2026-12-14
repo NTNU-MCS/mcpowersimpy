@@ -1,12 +1,11 @@
 # Scenario schema v1
 
 Modules: `mcpowersimpy.config.schema`, `mcpowersimpy.config.overlay`, `mcpowersimpy.config.build`,
-`mcpowersimpy.core.registry`, `mcpowersimpy.config.migrate_v01` (tool: `tools/migrate_v01.py`).
+`mcpowersimpy.core.registry`.
 
 A scenario is a YAML document validated by a strict pydantic v2 schema: unknown keys and
 non-finite numbers are rejected at every level, and the parameters of each unit are validated
-against the `Params` model of its type. v0.1 documents are not accepted; they are converted once
-with `tools/migrate_v01.py`.
+against the `Params` model of its type. A document without `schema_version: 1` is rejected.
 
 ## Example
 
@@ -94,8 +93,7 @@ validated value is the absolute path.
 ## Supervisor, timeline, logging
 
 Supervisor (EEMS strategy, `docs/modules/eems_api.md`): `type` (built-in
-`RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms`, `SocChargePlan`,
-`docs/modules/supervisors.md`, or a plugin of the entry-point group `mcpowersimpy.strategies`),
+`GensetPeakShaving`, `SocChargePlan`, `docs/modules/supervisors.md`, or a plugin of the entry-point group `mcpowersimpy.strategies`),
 `every_n_steps` (>= 1; a multiple of `pms.every_n_steps`: the rate contract), `units` (role to
 unit), `bus_roles` (role to bus), `config` (settings, validated by the strategy's
 `config_model`), `objectives` (weights, SoC targets, reserve, prices), `plan` (`every_s` a
@@ -178,49 +176,6 @@ rejected).
 `extra="forbid"`. Ports, modes, default mode and category are read from the class. Plant modules
 register their types in the default registry `REGISTRY` with `@register_unit(Params)`.
 
-## Migration from v0.1
-
-`tools/migrate_v01.py IN.yaml [-o OUT.yaml] [--validate]` applies the rules of
-`config.migrate_v01` and prints notes for every dropped or assumed value:
-
-- `runtime.dt` becomes `dt_s`; `dispatch_max_iter` and `residual_tol_w` are dropped.
-- `control.operation_case` moves to `meta`; voltage owners are replaced by modes.
-- AC buses get `f_base_hz` from the owner's `f_ref_hz` (else 50 Hz); `nominal_v` is dropped.
-- `modules` become `units` through a per-type table (v1 type, port names, role, regulated port,
-  parameter drops and renames); `category` and the v0.1 flags `mode`, `running`, `connected` are
-  dropped.
-- Balancing sets reproduce the v0.1 dispatch order (WP1 decision D2): per island, converters that
-  regulate a bus of the island, then converters whose other side hosts storage, then storage, then
-  sources. A single candidate balances alone; several get `balance_priority` 1, 2, ...
-  Passive units get mode `passive`, all others `P`. The owner's `v_ref_pu` becomes the unit's
-  setpoint.
-
-Per-type rules (`V01_TYPE_MAP`): v1 type and port names, parameter drops and renames (for
-example `i_in_max_a` to `i_primary_max_a`), the `eta` shortcut and efficiency or SFOC type aliases
-to the strict v1 specs, voltage references (`vdc_ref_pu`, `v_lv_ref_pu`, `v_ac_ref_pu`, genset
-`v_ref_pu`, `v_set_pu`) to the unit field `v_ref_pu`, and `DCLinkConverter` as a forward-only
-`DcDcConverter` (`p_reverse_max_pu: 0`). A v0.1 `manual_setpoint` makes the unit a `P`-mode
-follower with the reference `-p_ref_pu * S_base` at its output port. `FcLvdcConv` modes CC and CP
-becomes an `I` follower; CP and CV, which followed the v0.1 dispatcher setpoint, are balancing
-candidates. `FuelCell` CSV references drop `type: csv`.
-
-Step 5 rules:
-
-- The v0.1 battery charging plan (battery parameters `charge_enable`, `soc_ref`, `charge_via`,
-  `k_charge`, `p_charge_max_pu`) becomes a supervisor `SocChargePlan` with the roles `battery`
-  and `bess_converter`; an inactive plan is dropped with a note. A plan together with an enabled
-  supervisor is an error.
-- An enabled supervisor keeps its `type` (the average-fuel modes of v0.1 select
-  `AverageFuelStrategicLoadingPms`), its `units` roles and its other keys as `config`. The bus
-  roles are derived from the units: `lvdc` is the LV port bus of the `dab` (else the output bus
-  of the `bess_converter`), `lvac` the AC bus of an inverter fed from `lvdc`. `enabled` defaults
-  to false, as in v0.1.
-- The top-level key `controls`, which v0.1 did not read, is dropped with a note.
-
-The tool carries trailing comments of unit parameter lines (`key: value  # comment`) over to the
-same, possibly renamed, parameter and starts the file with a header line; other comments are not
-carried.
-
 ## Scenario files
 
 Scenario files are kept in three places (WP7):
@@ -240,9 +195,7 @@ Data paths written as `data/generic/...` resolve against the repository root, so
 keeps working when it moves inside the repository; `extends` is resolved relative to the
 overlay file.
 
-The fixture scenarios were migrated in WP1 step 5 from the v0.1 files with
-`tools/migrate_v01.py` (the v0.1 files and the v0.1 engine were removed in WP1 step 7). Two files
-were edited after migration: `tests/fixtures/scenarios/units/dab_reverse.yaml` (a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB
-in mode `P` does not regulate) and `tests/fixtures/scenarios/subsystems/genset_transformer_afe_dab.yaml` (DAB
-`i_lv_max_a` 1300 A and LVDC load 900 kW: the chain of 1 MW units with about 5 % losses cannot
-serve 1 MW at LVDC).
+Two fixture files carry deliberate settings: `tests/fixtures/scenarios/units/dab_reverse.yaml`
+(a `PowerSource` in mode `Vdc` on MVDC, which the reverse DAB in mode `P` does not regulate) and
+`tests/fixtures/scenarios/subsystems/genset_transformer_afe_dab.yaml` (DAB `i_lv_max_a` 1300 A and
+LVDC load 900 kW: the chain of 1 MW units with about 5 % losses cannot serve 1 MW at LVDC).

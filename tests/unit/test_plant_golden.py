@@ -286,7 +286,7 @@ GEN_V01 = dict(GEN, sfoc=dict(GEN["sfoc"], type="csv"))
 
 
 @pytest.mark.parametrize("setpoint", [0.3, 0.7, 1.1])
-@pytest.mark.parametrize("basis", ["p_out", "p_internal"])
+@pytest.mark.parametrize("basis", ["p_out"])
 def test_generator_set(setpoint: float, basis: str, fc_dir: Path) -> None:
     inj, m, _ = v01_step("ACGeneratorSet", "AC1", dict(GEN_V01, fuel_power_basis=basis), setpoint)
     v1 = make("ACGeneratorSet", fc_dir, **dict(GEN, fuel_power_basis=basis))

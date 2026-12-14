@@ -1,5 +1,5 @@
 """FuelCell in engine runs (WP3 step b): stack-bus voltage in Vdc, states and unit KPIs in the
-run summary, the report by unit type, and a migrated v0.1 fuel cell.
+run summary and the report by unit type.
 
 Synthetic stack (``plant_samples.write_fuel_cell_tables``): V = 300 - 0.3 i, BoP = 2 kW + 20 W/A.
 """
@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 from plant_samples import write_fuel_cell_tables
 
-from mcpowersimpy.config.migrate_v01 import migrate
 from mcpowersimpy.config.schema import validate_scenario
 from mcpowersimpy.core.engine import Engine
 from mcpowersimpy.io.writers import write_run
@@ -145,38 +144,3 @@ def test_lifecycle_labels_and_unit_kpis_in_the_summary(tmp_path: Path) -> None:
         rows[-1]["unit.stack1.m_h2_kg"]
     )
     assert set(out.summary["kpis"]["units"]) == {"stack1"}  # no other unit reports unit KPIs
-
-
-def test_migrated_v01_fuel_cell_still_validates_and_runs(tmp_path: Path) -> None:
-    params = write_fuel_cell_tables(tmp_path)
-    v01 = {
-        "runtime": {"dt": 1.0, "steps": 3},
-        "buses": [{"name": "LV", "kind": "DC", "v_base_v": 800.0, "s_base_va": 1.0e5}],
-        "modules": [
-            {
-                "name": "fc",
-                "type": "FuelCell",
-                "bus": "LV",
-                "params": {
-                    **{k: v for k, v in params.items() if not isinstance(v, dict)},
-                    **{k: {"type": "csv", **v} for k, v in params.items() if isinstance(v, dict)},
-                },
-            },
-        ],
-    }
-    res = migrate(v01)
-    unit = res.document["units"][0]
-    assert unit["params"]["sfc_curve"] == params["sfc_curve"]  # "type: csv" dropped
-    doc = res.document
-    doc["units"].append({"name": "grid", "type": "PowerSource", "bus": "LV", "mode": "Vdc"})
-    doc["units"].append(
-        {"name": "load", "type": "ConstantPowerLoad", "bus": "LV", "params": {"p_w": 30e3}}
-    )
-    assert unit["mode"] == "Vdc"  # v0.1 sources balance their bus after migration
-    doc["units"][0].update(mode="P", reference={"p_w": -10.0e3})
-    rows = Engine(validate_scenario(doc)).run().timeseries
-    # 50 A/s from 0 A: P_net(50 A) = 11.25 kW covers the 10 kW reference in the first step.
-    assert [-r["unit.fc.dc.P_W"] for r in rows] == pytest.approx([10e3, 10e3, 10e3])
-    assert rows[-1]["unit.fc.eta_net"] == pytest.approx(
-        1000.0 / (33.33 * rows[-1]["unit.fc.sfc_g_per_kwh"])
-    )

@@ -86,9 +86,9 @@ def test_strategy_plugin_runs_with_validated_config(fake_eps) -> None:
 
     fake_eps.append(FakeEntryPoint("FixedOutput", "plugin_fixtures:FixedOutput", GROUP_STRATEGIES))
     fake_eps.append(
-        FakeEntryPoint("LegacyFn", "plugin_fixtures:function_supervisor", GROUP_STRATEGIES)
+        FakeEntryPoint("PlainFn", "plugin_fixtures:function_supervisor", GROUP_STRATEGIES)
     )
-    assert {"FixedOutput", "LegacyFn", "RuleBasedPmsEems"} <= set(available_strategies())
+    assert {"FixedOutput", "PlainFn", "GensetPeakShaving"} <= set(available_strategies())
     reg = ideal_registry()
     sc = validate_scenario(
         _doc({"type": "FixedOutput", "config": {"p_out_pu": 0.03}}), registry=reg
@@ -100,16 +100,16 @@ def test_strategy_plugin_runs_with_validated_config(fake_eps) -> None:
         assert r["unit.extra.dc.P_W"] == pytest.approx(-70.0e3, abs=1e-2)  # solver tol
     with pytest.raises(ValueError, match="supervisor.config of 'FixedOutput'"):
         validate_scenario(_doc({"type": "FixedOutput", "config": {}}), registry=reg)
-    # A plain supervisor function from a plugin is wrapped (WP1 interface).
-    cls = resolve_strategy("LegacyFn")
-    assert cls.config_model is None and cls.__name__ == "LegacyFn"
+    # A plain function is not a strategy (only EemsStrategy subclasses are accepted).
+    with pytest.raises(PluginError, match="'PlainFn' is not an EemsStrategy subclass"):
+        resolve_strategy("PlainFn")
 
 
 def test_plugin_errors_name_the_entry_point_and_distribution(fake_eps) -> None:
     fake_eps.append(
-        FakeEntryPoint("RuleBasedPmsEems", "plugin_fixtures:FixedOutput", GROUP_STRATEGIES, "a")
+        FakeEntryPoint("GensetPeakShaving", "plugin_fixtures:FixedOutput", GROUP_STRATEGIES, "a")
     )
-    with pytest.raises(PluginError, match="'RuleBasedPmsEems'.*from 'a' clashes with a built-in"):
+    with pytest.raises(PluginError, match="'GensetPeakShaving'.*from 'a' clashes with a built-in"):
         available_strategies()
     fake_eps.clear()
     plugins.clear_cache()
@@ -127,7 +127,7 @@ def test_plugin_errors_name_the_entry_point_and_distribution(fake_eps) -> None:
     fake_eps.clear()
     plugins.clear_cache()
     fake_eps.append(FakeEntryPoint("Future", "plugin_fixtures:FutureApi", GROUP_STRATEGIES))
-    with pytest.raises(PluginError, match="EEMS API 2.0; the core provides 1.1"):
+    with pytest.raises(PluginError, match="EEMS API 2.0; the core provides 1.0"):
         resolve_strategy("Future")
     errors = validate_errors(_doc({"type": "Future"}))
     assert "EEMS API 2.0" in errors

@@ -1,4 +1,4 @@
-"""Commanded limits (core.contract) and the supervisor view (control.interface)."""
+"""Commanded limits (core.contract), the command set and the bus demand (control.interface)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import pytest
 from ideal_units import EtaTwoPort, IdealLoad, IdealSource
 from plant_samples import ctx, make
 
-from mcpowersimpy.control.interface import Commands, SupervisorView
+from mcpowersimpy.control.interface import Commands, bus_demand_w
 from mcpowersimpy.core.contract import BusState, Mode, PortCapability, PortKind, StepContext
 from mcpowersimpy.core.network import Network
 from mcpowersimpy.core.per_unit import PUBase
@@ -54,23 +54,22 @@ def test_set_limit_accumulates_and_clears() -> None:
     assert conv.limited_capability(ctx)["b"].p_min_w == -math.inf
 
 
-def test_view_demand_roles_and_commands() -> None:
+def test_bus_demand_and_commands() -> None:
     net = _net()
+    demand = bus_demand_w(net, StepContext(0.0, 1.0, net.buses))
+    assert demand["B"] == 120.0e3  # the load in mode off does not count
     cmds = Commands()
-    view = SupervisorView(net, StepContext(0.0, 1.0, net.buses), {"c": "conv"}, {"lv": "B"}, cmds)
-    assert view.demand_w(view.bus("lv")) == 120.0e3  # the load in mode off does not count
-    assert view.demand_w(None) == 0.0 and view.unit("missing") is None
-    conv = view.unit("c")
-    assert view.output_bus(conv) == "B" and view.input_bus(conv) == "A"
-    view.limit_output(conv, 0.05)
+    conv = net.units["conv"]
+    cmds.limit(conv, "b", p_min_w=-50.0e3)
     assert cmds.limits == {"conv": [("b", -50.0e3, math.inf)]}
-    view.follow_output(conv, -0.02)  # draw 20 kW from B (reverse)
+    cmds.follow(conv, 20.0e3)  # draw 20 kW from B (reverse)
     assert cmds.references["conv"].p_w == 20.0e3
+    assert cmds.issued == {"limit": 1, "p": 1}
     with pytest.raises(ValueError):
         cmds.follow(conv, math.nan)
     # The ideal two-port has no mode I.
     with pytest.raises(ValueError, match="no mode I"):
-        view.set_current(conv, 10.0)
+        cmds.follow_current(conv, 10.0)
 
 
 # -- current reference of mode I (WP3 step a) -------------------------------------------------

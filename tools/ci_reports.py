@@ -25,10 +25,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAIRS = [
-    ("sst_vessel_c2_bess_peak_shaving", "sst_vessel_c3_bess_strategic_loading"),
-    ("sst_vessel_c2_bess_peak_shaving", "sst_vessel_c2_generic_eems"),
+    ("sst_vessel", "sst_vessel_eems"),
     ("scale_up", "scale_up_eems"),
-    ("scale_up_split", "scale_up_split_eems"),
 ]
 ITEMS = ("1", "2", "3", "4", "5", "6")
 
@@ -164,7 +162,7 @@ def main() -> int:
             "stated limitation: proxies, per-unit curves, dt not assessed) and N/A (with the "
             "reason in `verify.md`). Item 4 uses `data/generic/efficiency/fit_evidence.json`, "
             "item 5 `docs/verification/dt_study.json`, item 6 states that the D4.2 targets are "
-            "assessed with optimised strategies in T4.4 (`docs/verification/wp8_generic_eems.md`).",
+            "assessed with optimised strategies in T4.4 (`docs/verification/generic_eems.md`).",
             "",
             *_table(results, False),
             "",

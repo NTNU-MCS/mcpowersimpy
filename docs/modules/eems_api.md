@@ -1,9 +1,13 @@
 # EEMS API and plugins
 
 Modules: `mcpowersimpy.control.eems` (`api`, `io`, `runner`, `measurement`, `forecast`,
-`plugins`, `strategies`), `mcpowersimpy.core.plugins`. API version 1.1 (WP5; 1.1 in WP8: units
-addressed by name, `UnitObs.rating_w` and `output_port`; additive, plugins written for 1.0 run
-unchanged).
+`plugins`, `strategies`), `mcpowersimpy.core.plugins`. API version 1.0 (`API_VERSION`).
+
+Versioning: the API version changes only when the strategy contract changes, independent of the
+simulator version: additions raise the minor version (strategies written for an earlier minor
+version run unchanged), breaking changes the major version. A strategy declares the version it
+targets (`EemsStrategy.api_version`); a plugin whose major version differs from the core's is
+rejected at load.
 
 D4.2 Sec. 6.4 defines the EEMS plugin interface `observe(t)`, `set_objectives(obj)`,
 `forecast(h)` and `plan(t, h)` with a timing contract, and Ch. 7 places the EEMS under the PMS:
@@ -60,7 +64,7 @@ commit, measurement update and `achieved` values.
 |---|---|
 | `t_s`, `k`, `age_s` | time and step of the EEMS run; age of the measured data (one step) |
 | `buses[b]` | `v_pu`, `v_v`, `f_hz` (AC), `p_in_w` (sum of the power injected into the bus), `i_a` (p_in / V on DC, p_in / (sqrt(3) V) on AC), `energised`, `residual_pu`, `unserved_w`, `base` |
-| `units[u]` | `type`, `category`, `state` and `state_label` (lifecycle), `mode`, `role` (`balancing`, `following`, `none`: the GFM/GFL role family), `locked` (role locked by the active PMS sequence), `ports[p]` (`bus`, `p_w`, `q_var`, `i_a`), `p_loss_w`, `flags` (all `flag_*`), `soc`, `soh`, `temp_c`, `k_eol`, `fc_state`, `n_starts` (None where the type has none), `capability[p]` ((p_min_w, p_max_w) of the unit's own window), `margins` (`soc_to_min`, `soc_to_max`, `p_headroom_w` at the output port); since 1.1 `rating_w` (rated active power, static: `rated_power_w()` where the type defines it, the genset PMS rating; else `p_max_w` of the run-record ratings; else None) and `output_port` (the port of `p_out` and `limit`) |
+| `units[u]` | `type`, `category`, `state` and `state_label` (lifecycle), `mode`, `role` (`balancing`, `following`, `none`: the GFM/GFL role family), `locked` (role locked by the active PMS sequence), `ports[p]` (`bus`, `p_w`, `q_var`, `i_a`), `p_loss_w`, `flags` (all `flag_*`), `soc`, `soh`, `temp_c`, `k_eol`, `fc_state`, `n_starts` (None where the type has none), `capability[p]` ((p_min_w, p_max_w) of the unit's own window), `margins` (`soc_to_min`, `soc_to_max`, `p_headroom_w` at the output port); `rating_w` (rated active power, static: `rated_power_w()` where the type defines it, the genset PMS rating; else `p_max_w` of the run-record ratings; else None) and `output_port` (the port of `p_out` and `limit`) |
 | `pms` | state machine state, sequence, step, alarm; connected gensets of the genset groups |
 | `kpis` | `cumulative` and `window` (last `observation.kpi_window_s`): fuel, hydrogen and CO2 mass, prime energy (producer terminal output), unserved and clipped energy |
 | `results` | `CommandResult`s since the previous EEMS run |
@@ -70,10 +74,22 @@ Sec. 6.3: inputs sampled at t_k) through the measurement layer. Status quantitie
 role, lock) and the capability are those of the present step. At k = 0 no step is committed:
 port powers are 0 and the measured unit fields are None.
 
+## Present-state estimates
+
+Two read-only estimates for the present EEMS run (no state change), addressed by role or unit
+name, give what the observation cannot:
+
+| Call | Value | Why the observation does not give it |
+|---|---|---|
+| `io.soc(role)` | present state of charge (the unit state at the start of the EEMS run, through the measurement layer); None for a unit without a SoC | the observation's `soc` is the last committed step, None at k = 0 |
+| `io.transfer(role, port, p_w)` | active power at every port (W, port sign) when the unit carries p_w at `port`, from its loss model at the present operating point | the observation holds measured flows, not the loss model, so a strategy cannot size a reference through a converter |
+
+`SocChargePlan` (`docs/modules/supervisors.md`) uses both.
+
 ## References and command results
 
-The first argument of every reference and PMS request is a role of `supervisor.units`; since 1.1
-a unit name that is not a declared role addresses that unit directly (a declared role wins over a
+The first argument of every reference and PMS request is a role of `supervisor.units`; a unit
+name that is not a declared role addresses that unit directly (a declared role wins over a
 unit of the same name), so strategies configured by unit lists need no role map.
 
 | Call | Command (held until the next EEMS run) |
@@ -98,7 +114,7 @@ for `tap` (None for `i`). The results reach the strategy again in the next obser
 
 | Code | Reason |
 |---|---|
-| `unknown_role` | neither a role of `supervisor.units` nor (since 1.1) a unit name |
+| `unknown_role` | neither a role of `supervisor.units` nor a unit name |
 | `non_finite` | non-finite value |
 | `not_running` | unit not in RUN |
 | `mode_not_supported` | the type has no mode for the command, or the port is not its reference port |
@@ -107,14 +123,13 @@ for `tap` (None for `i`). The results reach the strategy again in the next obser
 | `sequence_owned` | `limit`, `tap` or a unit request to a unit of the active sequence |
 | `invalid` | other invalid input |
 
-The legacy view's commands (baselines) pass the same role lock in the engine; a rejection is
-returned as a result with `source: eems:view`.
+A reference held over several plant steps (EEMS slower than the plant step) passes the role lock
+again when the engine applies it; a rejection then is returned as a result with code `role_lock`.
 
-Run KPIs `kpis.eems`: `commands` (issued through `io.refs` and through the legacy view, so
-baselines and API strategies compare in paired runs; every issued command counts, also one that a
-later command of the same unit replaces in the same run), `accepted`, `rejected`, `via_view`
-(issued through the legacy view), `pms_requests`, `by_kind` (`p` for `p` and `p_out`, `i`, `v`,
-`limit`, `tap`, and rejected PMS requests), `by_reason` (rejection codes).
+Run KPIs `kpis.eems`: `commands` (issued through `io.refs`; every issued command counts, also one
+that a later command of the same unit replaces in the same run), `accepted`, `rejected`,
+`pms_requests`, `by_kind` (`p` for `p` and `p_out`, `i`, `v`, `limit`, `tap`, and rejected PMS
+requests), `by_reason` (rejection codes).
 
 ## PMS requests
 
@@ -185,8 +200,8 @@ supervisor:
     - {channels: ["bus.*.demand_w"], sigma_pu: 0.02}
 ```
 
-Signals are the committed-row channels and the synthetic `bus.<b>.demand_w` (the base demand of
-the baselines). A signal takes the first latency rule and the first noise rule that match it.
+Signals are the committed-row channels and the synthetic `bus.<b>.demand_w` (the base demand per
+bus, `control.interface.bus_demand_w`). A signal takes the first latency rule and the first noise rule that match it.
 
     pure delay, n = round(delay_s / dt):  y_k = x_(k-n)            (first sample held)
     first-order lag:                      y_k = y_(k-1) + (1 - exp(-dt / tau)) (x_k - y_(k-1)),  y_0 = x_0
@@ -197,8 +212,7 @@ the baselines). A signal takes the first latency rule and the first noise rule t
 independent of the stochastic load streams. Discrete signals (states, flags, counters, codes) are
 rejected as noise targets. Measured signals are logged as `meas.<signal>` (standard profile).
 
-Scope: the EEMS observation and the two measured inputs of the baselines (`view.soc`,
-`view.demand_w`), so baselines and new strategies see the same sensors. PMS guards and
+Scope: the EEMS observation and `io.soc`, so every strategy sees the same sensors. PMS guards and
 interlocks stay noise-free (the PMS is the protection authority); actuation latency is planned
 for v1.1. Without rules every value passes unchanged and runs are bit-identical.
 
@@ -224,28 +238,27 @@ External packages extend the simulator through entry points, without changes to 
 
 | Group | Entry | Use |
 |---|---|---|
-| `mcpowersimpy.strategies` | `EemsStrategy` subclass, or a supervisor function `f(view, settings)` | `supervisor.type` |
+| `mcpowersimpy.strategies` | `EemsStrategy` subclass | `supervisor.type` |
 | `mcpowersimpy.units` | callable `register(registry)` | unit types for `units[].type` |
 | `mcpowersimpy.data_roots` | callable returning a directory | data paths `@<root>/<path>` |
 
-Built-in names (strategies `RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms`,
-`SocChargePlan`; data root `generic` = `data/generic`) cannot be reused; the same name from two
+Built-in names (strategies `GensetPeakShaving`, `SocChargePlan`; data root `generic` =
+`data/generic`) cannot be reused; the same name from two
 distributions, a load error and an API major version other than 1 are errors at load that name
 the entry point and its distribution. `supervisor.config` is validated by the strategy's
 `config_model` at load (D4.2 Sec. 6.4: hooks typed, versioned and validated at load time). All
 data roots resolve through `core.resources.data_root`, so the generic data can later be served
 as package data without a change in scenario syntax.
 
-## Baselines
+## Built-in strategies
 
-`RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms` and `SocChargePlan` are `FunctionStrategy`
-classes around the unchanged supervisor functions (`docs/modules/supervisors.md`); they read the
-legacy `SupervisorView` (`io.view`) and give bit-identical results to the WP4 engine.
-
-`GensetPeakShaving` (WP8, `docs/modules/genset_peak_shaving.md`) is a native strategy on the API:
-configured by unit lists (groups of watched gensets and the BESS converters they may command), it
-reads only `io.observe()` and issues `p_out` references; the PMS keeps sole authority over genset
-start/stop, breakers and ties.
+`GensetPeakShaving` (WP8, `docs/modules/genset_peak_shaving.md`): configured by unit lists
+(groups of watched gensets and the BESS converters they may command), it reads only
+`io.observe()` and issues `p_out` references; the PMS keeps sole authority over genset
+start/stop, breakers and ties. `SocChargePlan` (`docs/modules/supervisors.md`): charging towards
+a SoC reference through a converter, on the present-state estimates. Both are rule-based
+baselines; optimised strategies, including strategic loading with genset disconnection
+(Miyazaki et al. 2016), are planned as plugins (T4.4, v1.1).
 
 ## Verification
 
@@ -253,12 +266,12 @@ start/stop, breakers and ties.
 code, `achieved`, v* hold and restore, objectives event, plan follower, KPI window, load-time
 checks), `tests/unit/test_measurement.py` (delay of three steps, lag step response to 1e-12,
 noise mean and standard deviation over 10^5 draws, seeds and independence, clipping, errors),
-`tests/integration/test_eems_measurement.py` (a baseline reads the delayed SoC; no rules is
-bit-identical), `tests/integration/test_eems_pms.py` (EEMS sequence commands equal the timeline
+`tests/integration/test_eems_measurement.py` (`SocChargePlan` reads the delayed SoC; no rules
+is bit-identical), `tests/integration/test_eems_pms.py` (EEMS sequence commands equal the timeline
 commands to the bit; genset start and stop by the EEMS at the hand-derived times; rejections),
 `tests/integration/test_forecast.py` (perfect forecast equal to the realised demand with a
 timeline switch-off), `tests/unit/test_plugins.py` (fake entry points: strategy with a validated
-config, function plugin, clashes, load error, version, unit-type plugin, data roots).
+config, a plain function rejected, clashes, load error, version, unit-type plugin, data roots).
 
 ## References
 

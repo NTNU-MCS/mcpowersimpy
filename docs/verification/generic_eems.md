@@ -1,96 +1,83 @@
-# WP8: generic rule-based EEMS on the SST vessel and the scale-up exemplar
+# Generic rule-based EEMS on the SST vessel and the scale-up exemplar
 
 `GensetPeakShaving` (`docs/modules/genset_peak_shaving.md`) runs unchanged on the SST vessel (one
 chain) and on the two-sided scale-up exemplar, configured only by unit lists in the scenario
 (D4.2 Ch. 7: "for scale-up studies, the EEMS operates unchanged; only scenario YAMLs, maps, and
-ratings differ"). This page compares each EEMS case with its base and states the reasons for the
-differences, each backed by the numbers of the runs. All runs: dt = 1 s, verified
-(`verify_run`: no unserved or curtailed energy, residual <= 1e-3 pu, terminal closure <= 1e-8),
-no rejected EEMS command. Values at the WP8 close (regenerated after the battery charge-loss
-booking and the canonical unit order of WP8): the loss totals include the charge-efficiency loss
-of the battery; fuel, energies, SoC and loading are unchanged by those two changes at the
-precision shown.
+ratings differ"). This page compares each EEMS case with its base (the paired runs
+`sst_vessel` vs `sst_vessel_eems` and `scale_up` vs `scale_up_eems` of the CI recipe, and the split
+variant) and states the reasons for the differences, each backed by the numbers of the runs. All
+runs: dt = 1 s, verified (`verify_run`: no unserved or curtailed energy, residual <= 1e-3 pu,
+terminal closure <= 1e-8), no rejected EEMS command. The loss totals include the
+charge-efficiency loss of the battery (booked since WP8).
 
 **What the strategy is and is not.** `GensetPeakShaving` is a rule-based baseline. It
 demonstrates D4.2 Ch. 7: the same code runs on one chain and on two sides, configured by unit
 lists, with references only and the PMS in charge of genset start/stop. It is not a fuel-saving
-strategy. On these SFOC curves it costs fuel: C2 +0.15 % against the legacy rule, scale-up
-+0.034 % (base) and +0.021 % (split) against no EEMS. In the scale-up it raises the peak loading
-of the online gensets (0.910 against 0.880) because it defers the second genset start. The
-reasons, with numbers, are in Sections 1 and 2. Miyazaki et al. (2016) show that a storage device
-saves fuel only through the concavity of the fuel-rate curve between the discharge and charge
-points, and that the largest savings need generator disconnection (the storage carries the load
-with the genset off); a monotonically falling SFOC curve with one genset online leaves no such
-saving (`docs/verification/wp7_v0_1_to_v1.md`, strategic loading in C3). Savings need genset
-disconnection or optimisation (for example over the forecast mission), which is the scope of
-T4.4. The D4.2 Ch. 8 targets (10 to 20 % energy-efficiency gain, 5 to 10 % lifetime improvement)
+strategy. On these SFOC curves it costs fuel against no EEMS: SST vessel +0.22 %, scale-up
++0.034 % (base) and +0.021 % (split). In the scale-up it raises the peak loading of the online
+gensets (0.910 against 0.880) because it defers the second genset start. The reasons, with
+numbers, are in Sections 1 and 2. Miyazaki et al. (2016) show that a storage device saves fuel
+only through the concavity of the fuel-rate curve between the discharge and charge points, and
+that the largest savings need generator disconnection (the storage carries the load with the
+genset off); a monotonically falling SFOC curve with one genset online leaves no such saving.
+Savings need genset disconnection or optimisation (for example over the forecast mission), which
+is the scope of T4.4 (strategic loading and optimised strategies are planned as plugins, v1.1 or
+T4.4). The D4.2 Ch. 8 targets (10 to 20 % energy-efficiency gain, 5 to 10 % lifetime improvement)
 are assessed there with optimised strategies; this page is the evidence-based statement of
 verification item 6 for the rule-based EEMS.
 
 All EEMS cases pass `verify_run` without any declaration: zero unserved and curtailed energy
 (`scale_up_eems`: 1.2e-13 kWh, the solver residue), so no shortfall is declared. Before the
-genset offload ramp of WP8 commit (a1), `scale_up_eems` booked 0.93 Wh unserved at one PMS
-offload step; that was the reason for the ramp.
+genset offload ramp of WP8, `scale_up_eems` booked 0.93 Wh unserved at one PMS offload step; that
+was the reason for the ramp.
 
-## 1. SST vessel: C2 plant, legacy rule vs generic strategy
+## 1. SST vessel: without and with the generic EEMS
 
-`sst_vessel_c2_bess_peak_shaving.yaml` (legacy `RuleBasedPmsEems`, the paired-run reference,
-unchanged) and `sst_vessel_c2_generic_eems.yaml` (same plant and loads, `GensetPeakShaving` with
-the C2 thresholds: start = target 0.78, recharge below 0.70 up to 0.70 towards SoC 0.5, support
-down to SoC 0.25, charge up to 0.78, charge power 0.2 of the 1 MW converter rating, k 10). C1 (no
-BESS) for reference. Genset loading on the 1 MVA rating, 6 h at 1 s.
+`sst_vessel.yaml` (no BESS, no EEMS: the genset follows the load) and `sst_vessel_eems.yaml`
+(same plant and loads plus an LVDC BESS, its DC/DC converter and `GensetPeakShaving`: start =
+target 0.78, recharge below 0.70 up to 0.70 towards SoC 0.5, support down to SoC 0.25, charge up
+to 0.78, charge power 0.2 of the 1 MW converter rating, k 10). Genset loading on the 1 MVA
+rating, 6 h at 1 s.
 
-| KPI | C1 | C2 legacy | C2 generic |
-|---|---|---|---|
-| Genset loading max | 0.9891 | 0.8177 | 0.7805 |
-| P99 / P95 / P90 | 0.9706 / 0.8616 / 0.8400 | 0.8174 / 0.8159 / 0.8151 | 0.7805 / 0.7802 / 0.7801 |
-| P50 | 0.7454 | 0.7454 | 0.7454 |
-| SoC min / max / final | n/a | 0.45958 / 0.5 / 0.49999 | 0.40939 / 0.5 / 0.49980 |
-| BESS discharge / charge at the battery (kWh) | 0 | 48.71 / 50.08 | 89.94 / 92.51 |
-| Throughput (kWh), (Ah) | 0 | 98.79, 124.06 | 182.44, 230.41 |
-| EFC (Ah basis) | 0 | 0.04923 | 0.09143 |
-| Mean / max abs C-rate (1/h) | 0 | 0.01641 / 0.1980 | 0.03048 / 0.2039 |
-| BESS aging proxy, ratio to C2 legacy | n/a | 1 | 1.857 |
-| Genset terminal energy (kWh) | 4075.694 | 4078.273 | 4080.211 |
-| Specific fuel (g per terminal kWh) | 222.064 | 222.080 | 222.308 |
-| Fuel (kg) | 905.0652 | 905.7028 | 907.0636 |
-| SoC-corrected prime energy (kWh) | 4075.6945 | 4078.2841 | 4080.4179 |
+| KPI | `sst_vessel` | `sst_vessel_eems` |
+|---|---|---|
+| Genset loading max | 0.9891 | 0.7805 |
+| P99 / P95 / P90 | 0.9706 / 0.8616 / 0.8400 | 0.7805 / 0.7802 / 0.7801 |
+| P50 | 0.7454 | 0.7454 |
+| SoC min / max / final | n/a | 0.40939 / 0.5 / 0.49980 |
+| BESS discharge / charge at the battery (kWh) | 0 | 89.94 / 92.51 |
+| Throughput (kWh), (Ah) | 0 | 182.44, 230.41 |
+| EFC (Ah basis) | 0 | 0.09143 |
+| Mean / max abs C-rate (1/h) | 0 | 0.03048 / 0.2039 |
+| Genset terminal energy (kWh) | 4075.694 | 4080.211 |
+| Specific fuel (g per terminal kWh) | 222.064 | 222.308 |
+| Fuel (kg) | 905.0652 | 907.0636 |
+| SoC-corrected prime energy (kWh) | 4075.6945 | 4080.4179 |
 
-Generic strategy: shaving 5402 s (88.5 kWh at LVDC), recharge 3379 s (94.7 kWh).
+Strategy: shaving 5402 s (88.5 kWh at LVDC), recharge 3379 s (94.7 kWh). The genset peak falls
+from 0.989 to 0.781 pu (0.78 plus the one-step lag of the measured loading), which is the purpose
+of peak shaving here. BESS aging proxy (D4.2 Ch. 8, Aging = alpha_cyc EFC + alpha_rate mean abs
+C-rate): positive with the EEMS and zero without a battery, so the D4.2 lifetime gain is not
+defined for this pair (`compare` reports it as None). The SoH law is not enabled (dSoH 0).
 
-BESS aging proxy (D4.2 Ch. 8): Aging = alpha_cyc EFC + alpha_rate mean abs C-rate. D4.2 gives no
-weights (`compare --weights`). Both inputs are proportional to the Ah throughput over the same
-mission (EFC = throughput / (2 Q_nom), mean abs C-rate = throughput / (Q_nom T)), so their ratio
-generic / legacy is 1.857 for both and the aging proxy rises by 85.7 % for any weights
-(Gain_BESS,life = -85.7 %). The SoH law is not enabled in these cases (dSoH 0).
+Reasons for the differences (EEMS minus no EEMS):
 
-Reasons for the differences (generic minus legacy):
-
-1. **Loading measure.** The legacy rule caps the load demand summed over all buses (load
-   references, without the chain losses) at 0.78 of the genset bus S_base; the genset terminal
-   output then reaches 0.818 (the generator, transformer, AFE, DAB and inverter losses of about
-   4.6 % on top). The generic strategy acts on the measured genset terminal output, so it holds
-   the genset at 0.78 itself (max 0.7805, the one-step lag of the measurement).
-2. **More battery energy.** Shaving 0.037 pu deeper needs 41.2 kWh more discharge and 42.4 kWh
-   more charge; the SoC falls to 0.409 instead of 0.460.
-3. **Energy (+1.938 kWh at the genset terminals, +0.430 kg).** The BESS path costs more (DC/DC
-   converter +1.813 kWh; battery +1.405 kWh, of which ohmic 0.564 kWh and the charge-efficiency
-   loss (1 - eta_c) 0.841 kWh, booked as a battery loss since WP8). Lower peaks reduce the
-   quadratic losses upstream (generator -1.141, transformer -0.371, AFE -0.734 kWh). All-stage
-   losses: 725.028 (legacy) and 726.021 kWh (generic), +0.993 kWh; net +1.938 kWh at the
-   terminals with the stored-energy difference.
-4. **Specific fuel (+0.228 g/kWh, +0.930 kg).** The SFOC curve of record (Sørensen et al. 2017,
+1. **Energy (+4.517 kWh at the genset terminals, +1.003 kg).** The BESS path costs energy: DC/DC
+   converter 3.671 kWh and battery 2.778 kWh (ohmic and the charge-efficiency loss
+   (1 - eta_c)). Lower peaks reduce the quadratic losses between genset and loads
+   (transformer -0.581, AFE -1.139, DAB -0.005 kWh). Net +4.725 kWh of losses downstream of the
+   genset terminals, less 0.206 kWh released from the battery (end SoC 0.4998).
+2. **Specific fuel (+0.244 g/kWh, +0.995 kg).** The SFOC curve of record (Sørensen et al. 2017,
    per-unit shape) falls monotonically up to the engine rating (206.6 g/kWh at 0.75 pu, 202.3 at
    0.875 pu of the 1.1 MW engine). Lowering the genset in the peaks and raising it during the
-   recharge moves energy from efficient high-load points to less efficient lower-load points.
-5. **One-step lag.** The generic strategy reads the last committed row, the legacy rule the load
-   references of the present step (feed-forward). On this profile the difference is visible only
-   in the peak (0.7805 instead of 0.78).
+   recharge moves energy from efficient high-load points to less efficient lower-load points;
+   the lower generator loss (-1.744 kWh) does not offset it.
+3. **One-step lag.** The strategy reads the last committed row; on this profile the lag is
+   visible only in the peak (0.7805 instead of 0.78).
 
-Decomposition of the fuel difference (+1.3608 kg): energy 1.938 kWh x 222.080 g/kWh = 0.4304 kg,
-specific fuel 4080.211 kWh x 0.228 g/kWh = 0.9303 kg. Both strategies use slightly more fuel than
-C1 (no BESS): peak shaving on a monotonically falling SFOC curve does not save fuel; it lowers the
-genset peak (0.989 to 0.818 or 0.781 pu), which is its purpose here.
+Decomposition of the fuel difference (+1.9984 kg): energy 4.517 kWh x 222.064 g/kWh = 1.0030 kg,
+specific fuel 4080.211 kWh x 0.244 g/kWh = 0.9953 kg. Peak shaving on a monotonically falling
+SFOC curve does not save fuel; it lowers the genset peak.
 
 ## 2. Scale-up exemplar: base and split, without and with the EEMS
 
@@ -159,11 +146,11 @@ converters in the step of the AFE trip (`hold_off_units`), and the PMS rules act
 ## 3. Reading
 
 `GensetPeakShaving` is a rule-based baseline that demonstrates D4.2 Ch. 7, not a fuel-saving
-strategy. On these missions it does not save fuel: +0.15 % on the SST vessel
-(versus the legacy rule) and +0.02 to +0.03 % on the scale-up (versus no EEMS). It lowers the
+strategy. On these missions it does not save fuel against no EEMS: +0.22 % on the SST vessel
+and +0.02 to +0.03 % on the scale-up. It lowers the
 genset peak on the SST vessel and defers genset starts on the scale-up. The losses of the battery
 path and the falling SFOC curve outweigh the benefit of the deferred start. It also ages the
-battery more (C2: aging proxy x 1.857 against the legacy rule; scale-up: from an idle battery).
+battery (from no battery on the SST vessel, from an idle battery on the scale-up).
 This is the expected behaviour of a threshold rule on a monotonically falling SFOC curve with no
 genset disconnection (Miyazaki et al. 2016) and the reference for the optimised strategies of
 T4.4.
@@ -176,5 +163,5 @@ T4.4.
   disconnection).
 - STEESMAT D4.2, Ch. 7 and Ch. 8.
 
-Run time (development machine, single process): C2 legacy 24.5 s, C2 generic 30.1 s; scale-up
+Run time (development machine, single process): SST vessel 15 s, with EEMS 30.1 s; scale-up
 34.9 s, with EEMS 44.3 s (measured with four runs in parallel).

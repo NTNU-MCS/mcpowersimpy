@@ -1,4 +1,4 @@
-"""Generic rule-based EEMS: genset peak shaving and low-load recharge (WP8, EEMS API 1.1).
+"""Generic rule-based EEMS: genset peak shaving and low-load recharge (WP8, EEMS API).
 
 ``GensetPeakShaving`` is configured by unit lists, not by role names: each group names the
 gensets it watches and the BESS converters it may command, so the same strategy runs on one

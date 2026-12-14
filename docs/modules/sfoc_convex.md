@@ -17,7 +17,7 @@ model of it.
 ## Models
 
 The model samples the plant's own mapping `fuel_rate_at(P)`: the stator and fixed losses, the
-fuel power basis (`p_out`, `electrical`, `p_internal`, `mechanical` with the engine rating) and
+fuel power basis (`p_out`, `electrical`, `mechanical` with the engine rating) and
 the SFOC curve, exactly as in `ACGeneratorSet.commit` (checked to 1e-14), on n + 1 equidistant
 outputs over the window [p_min_w, p_max_w]. Default window: from the larger of p_min_pu S_r and
 the first point of the SFOC data (an extrapolation below the data is not a measurement) to
@@ -64,11 +64,6 @@ cuts = model.segments()                     # [(slope kg/J, intercept kg/s), ...
 
 No optimised strategy is part of the core; strategies come as plugins
 (`docs/modules/eems_api.md`).
-
-`AverageFuelStrategicLoadingPms` (baseline) evaluates the SFOC curve itself on the electrical
-output on the generator rating; it does not use `fuel_power_basis` and `engine_rated_power_w`.
-This is a known limitation of the baseline (it affects no tracked scenario, all of which use the
-electrical basis).
 
 ## Verification
 

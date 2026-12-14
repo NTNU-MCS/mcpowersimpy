@@ -108,20 +108,6 @@ SfocSpec = Annotated[
     Field(discriminator="type"),
 ]
 
-# v0.1 type names, mapped to the v1 names (used by the v0.1 migration).
-V01_SFOC_TYPES = {
-    "constant": "constant",
-    "points": "points",
-    "pwl": "points",
-    "pwl_load_pu": "points",
-    "csv": "load_pu_csv",
-    "csv_load_pu": "load_pu_csv",
-    "load_pu_csv": "load_pu_csv",
-    "csv_power": "power_csv",
-    "power_csv": "power_csv",
-    "power_kw_csv": "power_csv",
-}
-
 
 def _to_g(value: float, unit: str) -> float:
     return 1000.0 * value if unit == "kg/kWh" else value

@@ -132,7 +132,7 @@ def test_observation_equals_the_last_committed_row(monkeypatch) -> None:
 
 
 def test_api_1_1_unit_names_rating_and_output_port(monkeypatch) -> None:
-    """API 1.1 (WP8): a unit name that is not a declared role addresses the unit; a declared
+    """A unit name that is not a declared role addresses the unit; a declared
     role wins over a unit of the same name; ``UnitObs.output_port`` and ``rating_w``."""
     results: list[CommandResult] = []
     seen: list[Observation] = []
@@ -202,7 +202,7 @@ def test_command_results_rejections_and_achieved(monkeypatch) -> None:
     assert len(rejected) == 5 and all(e["accepted"] is False and e["reason"] for e in rejected)
     k = out.summary["kpis"]["eems"]
     assert (k["commands"], k["accepted"], k["rejected"]) == (7, 2, 5)
-    assert k["by_kind"] == {"i": 1, "limit": 1, "p": 4, "v": 1} and k["via_view"] == 0
+    assert k["by_kind"] == {"i": 1, "limit": 1, "p": 4, "v": 1} and "via_view" not in k
     assert k["by_reason"] == {
         "mode_not_supported": 2,
         "non_finite": 1,
@@ -342,21 +342,3 @@ def test_recent_kpi_window(monkeypatch) -> None:
     assert k.window_s == 2.0
     assert k.cumulative["prime_energy_kwh"] == pytest.approx(4 * per_step, rel=1e-12)
     assert k.window["prime_energy_kwh"] == pytest.approx(2 * per_step, rel=1e-12)
-
-
-def test_legacy_view_commands_are_counted(monkeypatch) -> None:
-    """Commands a supervisor function issues through the legacy view count in kpis.eems (by
-    kind, ``via_view``), so baselines and API strategies compare in paired runs."""
-
-    def sup(view, cfg):  # noqa: ANN001 - legacy supervisor signature
-        u = view.unit("dc_link")
-        view.follow_output(u, 0.01)
-        view.follow_output(u, 0.02)  # replaces the first; both are issued commands
-        view.limit_output(view.unit("path"), 0.5)
-        return {}
-
-    _, out = run_with(monkeypatch, sup)
-    k = out.summary["kpis"]["eems"]
-    assert (k["commands"], k["accepted"], k["rejected"], k["via_view"]) == (12, 12, 0, 12)
-    assert k["by_kind"] == {"limit": 4, "p": 8}
-    assert out.timeseries[0]["unit.link.b.P_W"] == pytest.approx(-20.0e3, abs=1e-6)

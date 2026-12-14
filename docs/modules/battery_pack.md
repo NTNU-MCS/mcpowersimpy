@@ -26,7 +26,7 @@ D4.2 internal loss p_loss,int = p_r0 + p_rp plus the charge-efficiency loss, and
 non-negative also when the current reverses. i_eff is the current that changes the SoC (the SoC
 update below), so v_oc i_eff is the power into the chemical store and the loss closure books the
 (1 - eta_c) part of the charge as a loss (WP8; until WP7 P_int was v_oc i - P_C and this part
-was in neither the loss nor the SoC, C2 0.962 kWh over 6 h). Only the booking changed: SoC,
+was in neither the loss nor the SoC, about 1 kWh over the 6 h SST vessel mission). Only the booking changed: SoC,
 current, terminal power, v_p, temperature and SoH are as before; the thermal model keeps the
 ohmic loss r0 i^2 + v_p^2 / r_p (the coulombic loss is not counted as heat).
 `P_ocv_W` (v_oc i_eff), `P_eta_c_W` ((1 - eta_c) v_oc |i| on charge) and `P_cap_W` (P_C) are

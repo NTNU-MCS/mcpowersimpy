@@ -107,8 +107,8 @@ def test_unknown_and_mistyped_params_are_rejected() -> None:
     rejects(doc, "less than or equal to 1")
 
 
-def test_v01_document_is_rejected_with_migration_hint() -> None:
-    rejects({"runtime": {"dt": 1.0}, "modules": []}, "tools/migrate_v01.py")
+def test_document_without_schema_version_is_rejected() -> None:
+    rejects({"runtime": {"dt": 1.0}, "modules": []}, "no 'schema_version: 1'")
     doc = base_doc()
     del doc["schema_version"]
     rejects(doc, "schema_version")
@@ -277,8 +277,9 @@ def test_timeline_events_parse_and_cross_check() -> None:
 def test_supervisor_references() -> None:
     doc = base_doc()
     doc["supervisor"] = {
-        "type": "RuleBasedPmsEems",
+        "type": "SocChargePlan",
         "units": {"dab": "conv"},
+        "config": {"soc_ref": 0.8},
         "bus_roles": {"lvdc": "LV"},
     }
     assert validate(doc).supervisor.every_n_steps == 1
@@ -294,7 +295,8 @@ def test_eems_specs() -> None:
     """WP5: objectives, plan, forecast and observation blocks of ``supervisor``."""
     doc = base_doc()
     doc["supervisor"] = {
-        "type": "RuleBasedPmsEems",
+        "type": "SocChargePlan",
+        "config": {"soc_ref": 0.8},
         "objectives": {"soc_min": 0.2, "soc_ref": 0.5, "soc_max": 0.8, "fuel_price_per_kg": {}},
         "plan": {"every_s": 2.0, "horizon_s": 10.0, "step_s": 2.5},
         "forecast": {"kind": "persistence", "sigma_pu": 0.1},

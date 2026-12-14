@@ -259,7 +259,7 @@ H2 consistency, EoL fallback and k_eol lerp, linear polarization, PR and CR curr
 ramp, minimum load, reference filter, F8 cap and rating check, states and timers, voltage decay
 per regime, Phi_J and charge throughput, parameter validation, v0.1 mapping),
 `tests/integration/test_fuel_cell_runs.py` (stack-bus voltage in Vdc, report by unit type and H2,
-lifecycle labels and unit KPIs, migrated v0.1 FC), `tests/unit/test_contract_suite.py`,
+lifecycle labels and unit KPIs), `tests/unit/test_contract_suite.py`,
 `tests/unit/test_plant_golden.py` (v0.1 values, eta_net conversion),
 `tests/system/test_wp3_scenarios.py` (generic scenarios: ramp, efficiency, H2, voltage decay by
 regime, trip with BESS), `tests/unit/test_generic_data_fits.py` (generic data and scenario

@@ -122,15 +122,14 @@ Loads have no ratings.
 ## Report
 
 `mcpowersimpy report RUN_DIR` (alias `mcpowersimpy-report`) regenerates the report of any v1
-run folder from its KPI book and logged channels (WP5, `docs/modules/cli.md`); v0.1 run folders
-are no longer read.
+run folder from its KPI book and logged channels (WP5, `docs/modules/cli.md`).
 
 ## Performance
 
 Generic SST vessel missions, 6 h at dt = 1 s (21 601 steps), `standard` profile, one Windows 11
-workstation: C1 12 s (139 channels, 24 MB buffer, 160 MB process peak), C2 15 s (235 channels),
-C3 27 s (293 channels, 51 MB buffer, 199 MB process peak); Parquet files 10 to 16 MB, written in
-0.5 s. The v0.1 engine kept a list of row dicts (about 1.2 GB for the same mission).
+workstation (WP5 measurement): without BESS 12 s (139 channels, 24 MB buffer, 160 MB process
+peak), with BESS and a rule-based EEMS 15 to 27 s (235 to 293 channels, up to 51 MB buffer and
+199 MB process peak); Parquet files 10 to 16 MB, written in 0.5 s.
 
 ## Verification
 

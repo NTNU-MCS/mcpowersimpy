@@ -1,6 +1,6 @@
 """AC generator set (v1 contract; averaged power port, L1). Not specified in D4.2 Ch. 4;
 equations from the PowerSysSim and HES background notes (diesel gensets, droop and isochronous
-load sharing); used by the SST vessel cases (DeWaTra type). Model reference for the genset in a
+load sharing); used by the generic SST vessel examples. Model reference for the genset in a
 marine power plant simulator: T. I. Bø et al., "Marine vessel and power plant system simulator",
 IEEE Access 3 (2015) 2065-2079, doi:10.1109/ACCESS.2015.2496122.
 
@@ -18,8 +18,8 @@ isochronous units share the residual (``core.solver.share_mixed``). ``f_hz`` is 
 frequency from the solved law: f_ref (1 - delta), delta = (D - p0) / k; f_ref for isochronous
 units. Swing equation and governor dynamics (L2) are planned for v1.1.
 
-Port ``ac`` (AC). Delivered power D = -P_ac, reactive Q_out = -Q_ac. Equations unchanged from
-v0.1 (``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base of the bus):
+Port ``ac`` (AC). Delivered power D = -P_ac, reactive Q_out = -Q_ac
+(``docs/modules/ac_generator_set.md``), on the rating S_r (default S_base of the bus):
 
     P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)          (v = bus voltage in pu)
     P_fixed  = p_fixed_loss_w if D > 0 else 0
@@ -44,8 +44,6 @@ against engine (shaft) power, such as engine data sheets, need the mechanical ba
 power x is both the SFOC lookup argument and the fuel-flow multiplier. Curves on power in kW use
 x directly; curves on load in pu use x / P_base with P_base = ``engine_rated_power_w`` (the
 engine rating, required by validation with ``mechanical``; no fallback to the generator rating).
-``p_internal`` is the v0.1 name of the shaft-power basis and keeps its v0.1 per-unit base, the
-generator rating S_r.
 
 Window of D (pu of S_base) for one step: max(0, p_prev - rho_p dt) <= D <= min(p_max,
 p_prev + rho_p dt, D_cap), D_cap = min(sqrt(S_r^2 - Q^2), sqrt((sqrt(3) V I_max)^2 - Q^2)) with
@@ -99,7 +97,7 @@ class ACGeneratorSetParams(BaseModel):
     # Generator loss fit in pu of its rating (default rating: s_rating, else the bus S_base).
     generator_loss: QuadraticLossPuEff | None = None
     sfoc: SfocSpec | None = None
-    fuel_power_basis: Literal["p_out", "p_internal", "electrical", "mechanical"] = "p_out"
+    fuel_power_basis: Literal["p_out", "electrical", "mechanical"] = "p_out"
     engine_rated_power_w: float | None = Field(None, gt=0.0)
     # CO2 per kg of fuel; None (not given): C_F of ``fuel`` (WP5, ``kpi.fuels``), else 0. A
     # given factor that differs from the fuel's C_F overrides it with a build warning (biofuel,
@@ -262,7 +260,7 @@ class ACGeneratorSet(PlantUnit):
         d = float(p_out_w)
         stator, fixed, gen = self.losses_w(ctx, d, q_out_var, on=True)
         p_int = d + stator + fixed + gen
-        x = p_int if c.fuel_power_basis in ("p_internal", "mechanical") else d
+        x = p_int if c.fuel_power_basis == "mechanical" else d
         base = (
             c.engine_rated_power_w
             if c.fuel_power_basis == "mechanical" and c.engine_rated_power_w is not None
@@ -422,7 +420,7 @@ class ACGeneratorSet(PlantUnit):
         d, q_out = -flows["ac"].p_w, -flows["ac"].q_var
         stator, fixed, gen = self.losses_w(ctx, d, q_out)
         p_int = d + stator + fixed + gen
-        mech = c.fuel_power_basis in ("p_internal", "mechanical")
+        mech = c.fuel_power_basis == "mechanical"
         x = p_int if mech else d
         base = (
             c.engine_rated_power_w

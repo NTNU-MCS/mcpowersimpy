@@ -13,7 +13,7 @@ N = ceil(h / step).
 - ``none``: empty forecast.
 
 Bus demand = sum of the consumer forecasts at the bus (reference port), clipped at 0 (as
-``SupervisorView.demand_w``). With ``sigma_pu`` > 0 every bus value is multiplied by
+``control.interface.bus_demand_w``). With ``sigma_pu`` > 0 every bus value is multiplied by
 (1 + sigma_pu e), e ~ N(0, 1) from ``numpy.random.default_rng([seed, crc32("eems.forecast")])``
 (one generator per run, draws in bus order per call).
 """

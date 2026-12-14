@@ -21,8 +21,6 @@ basis), Ghimire et al. (2022) generator loss, and the Ghimire inverter and motor
 | Peak genset loading (pu of 1 MVA) | 0.882 |
 | Unserved energy (kWh) | 0 |
 
-v0.1 values and the attribution: `docs/verification/wp7_v0_1_to_v1.md`.
-
 ```bash
 mcpowersimpy run scenarios/examples/conventional_ac/conventional_ac_baseline.yaml --out outputs/ac
 ```

@@ -1,4 +1,4 @@
-"""Charging command through the BESS converter (control.charging; subsystems/bess_charge).
+"""Charging through the BESS converter (strategy ``SocChargePlan``; subsystems/bess_charge).
 
 Hand calculation, first step: soc = 0.30, soc_ref = 0.80, k_charge = 1, p_charge_max_pu = 0.10
 on S_ESS = 1 MVA:

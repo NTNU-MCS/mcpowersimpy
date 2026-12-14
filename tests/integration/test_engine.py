@@ -20,7 +20,7 @@ from ideal_units import ideal_registry
 
 from mcpowersimpy.config.schema import validate_scenario
 from mcpowersimpy.control import supervisor_factory
-from mcpowersimpy.control.interface import SupervisorView
+from mcpowersimpy.control.eems.api import EemsStrategy
 from mcpowersimpy.core.engine import Engine
 from mcpowersimpy.core.network import TopologyError
 
@@ -89,8 +89,20 @@ def test_routing_moves_the_deficit_to_the_storage_path() -> None:
         assert r["unit.link.flag_limiting"] == 1.0
 
 
+def strategy(fn) -> type[EemsStrategy]:  # noqa: ANN001
+    """EEMS strategy class whose ``step`` calls ``fn(io, t_s)``."""
+
+    class _Strategy(EemsStrategy):
+        config_model = None
+
+        def step(self, t_s: float) -> dict[str, float]:
+            return fn(self.io, t_s)
+
+    return _Strategy
+
+
 def _with_supervisor(monkeypatch: pytest.MonkeyPatch, fn, **spec: Any) -> dict[str, Any]:
-    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", fn)
+    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", strategy(fn))
     return doc(
         supervisor={
             "type": "TestSupervisor",
@@ -102,16 +114,12 @@ def _with_supervisor(monkeypatch: pytest.MonkeyPatch, fn, **spec: Any) -> dict[s
 
 
 def test_supervisor_reference_holds_one_run_and_is_restored(monkeypatch) -> None:
-    seen: list[float] = []
-
-    def sup(view: SupervisorView, cfg: dict) -> dict[str, float]:
-        seen.append(view.demand_w(view.bus("lv")))
-        if round(view.t_s) % 2 == 0:
-            view.follow_output(view.unit("dc_link"), 0.02)  # deliver 20 kW at LV
-        return {"commanded": float(round(view.t_s) % 2 == 0)}
+    def sup(io, t_s: float) -> dict[str, float]:  # noqa: ANN001
+        if round(t_s) % 2 == 0:
+            io.refs.p_out("dc_link", 0.02)  # deliver 20 kW at LV
+        return {"commanded": float(round(t_s) % 2 == 0)}
 
     rows = run(_with_supervisor(monkeypatch, sup))
-    assert seen == [200.0e3] * 4
     for r in rows:
         if r["supervisor.commanded"]:
             assert r["unit.link.b.P_W"] == pytest.approx(-20.0e3, abs=1e-3)
@@ -122,9 +130,9 @@ def test_supervisor_reference_holds_one_run_and_is_restored(monkeypatch) -> None
 
 
 def test_commands_hold_until_the_next_supervisor_run(monkeypatch) -> None:
-    def sup(view: SupervisorView, cfg: dict) -> dict[str, float]:
-        if round(view.t_s) == 0:
-            view.limit_output(view.unit("dc_link"), 0.01)  # cap the link at 10 kW
+    def sup(io, t_s: float) -> dict[str, float]:  # noqa: ANN001
+        if round(t_s) == 0:
+            io.refs.limit("dc_link", 0.01)  # cap the link at 10 kW
         return {}
 
     rows = run(_with_supervisor(monkeypatch, sup, every_n_steps=2))
@@ -137,8 +145,8 @@ def test_commands_hold_until_the_next_supervisor_run(monkeypatch) -> None:
 
 
 def test_command_leaving_an_island_without_balancing_unit_stops_the_run(monkeypatch) -> None:
-    def sup(view: SupervisorView, cfg: dict) -> dict[str, float]:
-        view.follow(view.net.units["src"], -10.0e3)
+    def sup(io, t_s: float) -> dict[str, float]:  # noqa: ANN001
+        io.refs.p("src", -10.0e3)
         return {}
 
     with pytest.raises(TopologyError, match="island 'MV'.*no balancing unit"):

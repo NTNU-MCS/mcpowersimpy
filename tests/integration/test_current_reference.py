@@ -19,7 +19,7 @@ import pytest
 
 from mcpowersimpy.config.schema import CurrentReferenceEvent, validate_scenario
 from mcpowersimpy.control import supervisor_factory
-from mcpowersimpy.control.interface import SupervisorView
+from mcpowersimpy.control.eems.api import EemsStrategy
 from mcpowersimpy.core.contract import Mode
 from mcpowersimpy.core.engine import Engine
 
@@ -111,13 +111,22 @@ def test_fc_converter_follows_the_lvdc_current_reference() -> None:
         assert_balanced(r)
 
 
-def test_supervisor_current_command_holds_and_is_restored(monkeypatch) -> None:
-    def sup(view: SupervisorView, cfg: dict) -> dict[str, float]:
-        if round(view.t_s) == 0:
-            view.set_current(view.unit("hub"), 150.0)
-        return {}
+def _current_at(t_cmd: float, i_a: float) -> type[EemsStrategy]:
+    """EEMS strategy issuing the current reference i_a to role ``hub`` at t_cmd."""
 
-    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", sup)
+    class _Strategy(EemsStrategy):
+        config_model = None
+
+        def step(self, t_s: float) -> dict[str, float]:
+            if round(t_s) == t_cmd:
+                self.io.refs.i("hub", i_a)
+            return {}
+
+    return _Strategy
+
+
+def test_supervisor_current_command_holds_and_is_restored(monkeypatch) -> None:
+    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", _current_at(0, 150.0))
     d = doc(dict(DCDC, mode="P", reference={"p_w": 50.0e3}))
     d["supervisor"] = {"type": "TestSupervisor", "units": {"hub": "conv"}, "every_n_steps": 2}
     eng, rows = run(d)
@@ -133,13 +142,7 @@ def test_supervisor_current_command_holds_and_is_restored(monkeypatch) -> None:
 def test_supervisor_command_expiry_restores_the_timeline_state(monkeypatch) -> None:
     """Restore order: timeline 200 A (and mode I) at 1 s, supervisor 50 A for one run from 2 s;
     on expiry the timeline values return, not i_set_a or the configured P mode."""
-
-    def sup(view: SupervisorView, cfg: dict) -> dict[str, float]:
-        if round(view.t_s) == 2:
-            view.set_current(view.unit("hub"), 50.0)
-        return {}
-
-    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", sup)
+    monkeypatch.setitem(supervisor_factory.SUPERVISORS, "TestSupervisor", _current_at(2, 50.0))
     d = doc(dict(DCDC, mode="P", reference={"p_w": 30.0e3}), steps=6)
     d["timeline"] = [
         {"at_s": 1.0, "action": "current_reference", "unit": "conv", "i_a": 200.0},

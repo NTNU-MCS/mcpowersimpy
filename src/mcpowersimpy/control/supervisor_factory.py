@@ -1,40 +1,29 @@
 """Built-in EEMS strategies by name (``supervisor.type``).
 
-Since WP5 the strategies are ``EemsStrategy`` classes (``control.eems``); external packages add
-strategies through the entry-point group ``mcpowersimpy.strategies`` (``control.eems.plugins``).
-``SUPERVISORS`` maps the built-in names to their classes; an entry may also be a supervisor
-function ``f(view, settings) -> metrics`` (the WP1 interface; wrapped by ``FunctionStrategy``).
+The strategies are ``EemsStrategy`` classes (``control.eems``); external packages add strategies
+through the entry-point group ``mcpowersimpy.strategies`` (``control.eems.plugins``).
+``SUPERVISORS`` maps the built-in names to their classes:
 
-- ``RuleBasedPmsEems``: genset-cap peak shaving and low-load recharge;
-- ``AverageFuelStrategicLoadingPms``: strategic loading after Miyazaki et al. (2016);
-- ``SocChargePlan``: charging towards a SoC reference through a converter;
 - ``GensetPeakShaving`` (WP8): generic genset peak shaving and recharge by BESS converters,
-  configured by unit lists (EEMS API 1.1).
+  configured by unit lists;
+- ``SocChargePlan``: charging towards a SoC reference through a converter.
 """
 
 from __future__ import annotations
 
-from typing import Any
-
-from mcpowersimpy.control.eems.strategies.baselines import (
-    AverageFuelStrategicLoadingPms,
-    RuleBasedPmsEems,
-    SocChargePlan,
-    SupervisorFn,
-)
+from mcpowersimpy.control.eems.api import EemsStrategy
 from mcpowersimpy.control.eems.strategies.peak_shaving import GensetPeakShaving
+from mcpowersimpy.control.eems.strategies.soc_charge import SocChargePlan
 
-__all__ = ["SUPERVISORS", "SupervisorFn", "get_supervisor"]
+__all__ = ["SUPERVISORS", "get_supervisor"]
 
-SUPERVISORS: dict[str, Any] = {
-    "RuleBasedPmsEems": RuleBasedPmsEems,
-    "AverageFuelStrategicLoadingPms": AverageFuelStrategicLoadingPms,
-    "SocChargePlan": SocChargePlan,
+SUPERVISORS: dict[str, type[EemsStrategy]] = {
     "GensetPeakShaving": GensetPeakShaving,
+    "SocChargePlan": SocChargePlan,
 }
 
 
-def get_supervisor(type_name: str) -> Any:
+def get_supervisor(type_name: str) -> type[EemsStrategy]:
     """Strategy class of a built-in or plugin type (``control.eems.plugins.resolve_strategy``)."""
     from mcpowersimpy.control.eems.plugins import resolve_strategy
 

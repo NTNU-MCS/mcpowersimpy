@@ -1,12 +1,10 @@
 """In-memory regression KPIs of v1 runs (no file is written).
 
-``reference/sst_vessel_v1.json`` is a behaviour snapshot of the curated SST vessel examples C1
-to C3 on the v1 models with public data (WP7; ``scenarios/examples/sst_vessel/``), captured with
-``capture_reference.py`` from the files with the recorded SHA-256. It replaced the v0.1 snapshot
-``sst_vessel_v0_1.json`` (v0.1 values in ``docs/verification/wp7_v0_1_to_v1.md`` and in git
-history). It is re-captured with a CHANGELOG entry whenever a deliberate physics change shifts its
-KPIs or its scenarios change. ``reference/dewatra_paper_v0_1.json`` is an archive record (see
-``reference/README.md``).
+``reference/sst_vessel.json`` is a behaviour snapshot of the curated SST vessel examples
+``sst_vessel`` (no BESS, no EEMS) and ``sst_vessel_eems`` (LVDC BESS, ``GensetPeakShaving``)
+(``scenarios/examples/sst_vessel/``), captured with ``capture_reference.py`` from the files with
+the recorded SHA-256. It is re-captured with a CHANGELOG entry whenever a deliberate physics
+change shifts its KPIs or its scenarios change.
 
 Units are identified by type, category and logged channels, never by name:
 
@@ -14,10 +12,9 @@ Units are identified by type, category and logged channels, never by name:
   output is minus the sum of their port powers;
 - loads: units of category consumer, energy from |port power|;
 - batteries: units of type ``BatteryPack``; SoC from ``soc``, throughput from the terminal power
-  (discharge + charge at the battery terminals, as in the DeWaTra 2026 paper, Table 3).
+  (discharge + charge at the battery terminals).
 
-Fuel follows paper Eq. (5): m_fuel = sum_k max(mdot_k, 0) * dt (the v0.1 report integration;
-the KPI book of WP5 gives the same value for these cases).
+Fuel: m_fuel = sum_k max(mdot_k, 0) * dt (the KPI book gives the same value for these cases).
 """
 
 from __future__ import annotations
@@ -35,11 +32,10 @@ REFERENCE_DIR = Path(__file__).resolve().parent / "reference"
 # Regression sets: name -> (reference file, {case id: scenario path relative to repo root}).
 CASE_SETS: dict[str, tuple[str, dict[str, str]]] = {
     "sst_vessel": (
-        "sst_vessel_v1.json",
+        "sst_vessel.json",
         {
-            "c1": "scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml",
-            "c2": "scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml",
-            "c3": "scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml",
+            "sst_vessel": "scenarios/examples/sst_vessel/sst_vessel.yaml",
+            "sst_vessel_eems": "scenarios/examples/sst_vessel/sst_vessel_eems.yaml",
         },
     ),
 }

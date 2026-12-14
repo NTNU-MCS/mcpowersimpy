@@ -54,7 +54,7 @@ the battery.
 ## Parameters
 
 `efficiency` (default constant 0.98), `efficiency_axis` (`port`, `quantity`), `p_max_pu` (1.0),
-`p_reverse_max_pu` (default `p_max_pu`; the migration sets 0 for v0.1 `DCLinkConverter`),
+`p_reverse_max_pu` (default `p_max_pu`; 0 for a forward-only link),
 `control_port` (`dc_out`), `i_set_a`, `i_max_a`, `di_max_a_per_s`, `tau_i_s` (0), `v_min_pu`,
 `v_max_pu`, `interlock_voltage_window` (false), `i_init_a`. Defaults reproduce the v0.1 model.
 

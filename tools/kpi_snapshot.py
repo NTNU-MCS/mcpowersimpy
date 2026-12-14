@@ -2,13 +2,15 @@
 
 Used before every commit proposal that touches the engine, solver, PMS, EEMS or plant models:
 capture a snapshot on the previous commit and on the working tree, then compare them. The
-regression tests check C1 to C3 only to 0.1 %; this tool compares every KPI of every scenario.
+regression tests check the SST vessel examples only to 0.1 %; this tool compares every KPI of
+every scenario.
 
 Usage (from the repository root)::
 
     python tools/kpi_snapshot.py capture [--out FILE] [--glob PATTERN ...] [--jobs N]
                                          [--include-local]
     python tools/kpi_snapshot.py compare OLD NEW [--rel 1e-12] [--abs 0] [--by-content]
+                                         [--map OLD_PATH=NEW_PATH ...]
 
 ``capture`` runs every scenario (default: every runnable file found by
 ``tests/scenario_discovery.py`` below ``scenarios/templates/``, ``scenarios/examples/`` and
@@ -28,7 +30,8 @@ new and removed scenarios and run errors. Exit code 0 when nothing changed or wa
 otherwise (new keys and new scenarios alone do not count as a change). Snapshots key scenarios
 by path, so a moved file appears as removed plus new; ``--by-content`` pairs a removed and a new
 scenario with the same file SHA-256 as MOVED and compares their KPIs key by key (a moved file
-with identical KPIs is clean).
+with identical KPIs is clean). ``--map OLD_PATH=NEW_PATH`` pairs a renamed or edited scenario
+explicitly (reported as MOVED and compared key by key).
 """
 
 from __future__ import annotations
@@ -252,10 +255,14 @@ def compare_snapshots(
     rel: float = 1e-12,
     abs_tol: float = 0.0,
     by_content: bool = False,
+    mapping: dict[str, str] | None = None,
 ) -> Comparison:
     o, n = old["scenarios"], new["scenarios"]
     res = Comparison()
-    pairs = _pair_by_content(o, n) if by_content else []
+    pairs = [(a, b) for a, b in (mapping or {}).items() if a in o and b in n]
+    if by_content:
+        mapped = {x for pair in pairs for x in pair}
+        pairs += [(a, b) for a, b in _pair_by_content(o, n) if a not in mapped and b not in mapped]
     paired_old = {a for a, _ in pairs}
     paired_new = {b for _, b in pairs}
     for s in sorted(set(o) | set(n)):
@@ -326,13 +333,21 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("--rel", type=float, default=1e-12)
     m.add_argument("--abs", dest="abs_tol", type=float, default=0.0)
     m.add_argument("--by-content", action="store_true", help="pair moved scenarios by file SHA-256")
+    m.add_argument(
+        "--map",
+        action="append",
+        default=[],
+        metavar="OLD_PATH=NEW_PATH",
+        help="pair a renamed scenario explicitly (repeatable)",
+    )
     args = ap.parse_args(argv)
     if args.cmd == "capture":
         capture(args.out, args.glob, args.jobs, args.include_local)
         return 0
     old = json.loads(args.old.read_text(encoding="utf-8"))
     new = json.loads(args.new.read_text(encoding="utf-8"))
-    res = compare_snapshots(old, new, args.rel, args.abs_tol, args.by_content)
+    mapping = dict(item.split("=", 1) for item in args.map)
+    res = compare_snapshots(old, new, args.rel, args.abs_tol, args.by_content, mapping)
     print_comparison(res, old.get("commit", str(args.old)), new.get("commit", str(args.new)))
     return 0 if res.clean else 1
 

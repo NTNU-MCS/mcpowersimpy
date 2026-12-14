@@ -16,7 +16,7 @@
  },
  "scenarios": {
   "scenarios/examples/conventional_ac/conventional_ac_baseline.yaml": {
-   "sha256": "104539c87cc5c8189e51aade5000dea9a85fe60da703ac41b913ea70958e96a2",
+   "sha256": "ee1cb6d1610aa1cf0af62d84478b829c594db96dd315b531abc99bdbbda9c394",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 3.9e-06 % of dt 0.25 s for dt <= 2 s",
@@ -1119,8 +1119,8 @@
     }
    }
   },
-  "scenarios/examples/sst_vessel/sst_vessel_c1_no_bess.yaml": {
-   "sha256": "d9193c8bb36bba0178a80964a70abfbe5564fa646be5b4e3b8b566f2e2ac86cb",
+  "scenarios/examples/sst_vessel/sst_vessel.yaml": {
+   "sha256": "2452af6be54b04abc4bd8c79dee138136c8622f2c1941f4af8ec17e94de2a547",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 1.5e-05 % of dt 0.25 s for dt <= 2 s",
@@ -1223,130 +1223,8 @@
     }
    }
   },
-  "scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml": {
-   "sha256": "d8d10f6bb76f46d19196a6ec09446acd41b78645e29f789d5afb20bd8eff9417",
-   "verdict": "PASS",
-   "fails": [],
-   "summary": "specific fuel within 3.2e-05 % of dt 0.25 s for dt <= 2 s",
-   "dt": {
-    "0.25": {
-     "steps": 86400,
-     "fuel_kg": 905.6888595031263,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.52190333077723,
-     "losses_kwh": 725.0132893063656,
-     "prime_soc_corrected_kwh": 4078.2325655836503,
-     "served_kwh": 3895.0690086805553,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.4999889453346908
-     },
-     "soc_min": {
-      "battery_pack": 0.45957843150526084
-     },
-     "genset_starts": 0,
-     "closure_rel": -1.4158507394784982e-11,
-     "soc_basis_rest_rel": -1.4154199849617515e-11,
-     "notes": [],
-     "dev": {
-      "fuel_kg": 0.0,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 0.0,
-      "losses_kwh": 0.0
-     },
-     "dsoc": 0.0,
-     "bounded": false
-    },
-    "0.5": {
-     "steps": 43200,
-     "fuel_kg": 905.6888319373118,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.52188081135492,
-     "losses_kwh": 725.0134839985817,
-     "prime_soc_corrected_kwh": 4078.2328081998717,
-     "served_kwh": 3895.069267361111,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.49998894527324345
-     },
-     "soc_min": {
-      "battery_pack": 0.45957826391334744
-     },
-     "genset_starts": 0,
-     "closure_rel": -2.3045967225760122e-11,
-     "soc_basis_rest_rel": -2.303753302976755e-11,
-     "notes": [],
-     "dev": {
-      "fuel_kg": 3.0436296371634565e-08,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 9.684860649106612e-08,
-      "losses_kwh": 2.68536065513166e-07
-     },
-     "dsoc": 1.6759191340254276e-07,
-     "bounded": true
-    },
-    "1": {
-     "steps": 21600,
-     "fuel_kg": 905.6887763539075,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.52183565653291,
-     "losses_kwh": 725.0138745786408,
-     "prime_soc_corrected_kwh": 4078.2332936614093,
-     "served_kwh": 3895.069784722222,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.49998894515033604
-     },
-     "soc_min": {
-      "battery_pack": 0.459577928718199
-     },
-     "genset_starts": 0,
-     "closure_rel": -3.963473596930865e-11,
-     "soc_basis_rest_rel": -3.962108340814003e-11,
-     "notes": [],
-     "dev": {
-      "fuel_kg": 9.180770845828054e-08,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 2.910445998893441e-07,
-      "losses_kwh": 8.072573066383148e-07
-     },
-     "dsoc": 5.027870618179442e-07,
-     "bounded": true
-    },
-    "2": {
-     "steps": 10800,
-     "fuel_kg": 905.6889897179461,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.52182866526803,
-     "losses_kwh": 725.0149126547213,
-     "prime_soc_corrected_kwh": 4078.234606346697,
-     "served_kwh": 3895.070819444444,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.4999890423322743
-     },
-     "soc_min": {
-      "battery_pack": 0.4595782097544157
-     },
-     "genset_starts": 0,
-     "closure_rel": -3.909836434124835e-11,
-     "soc_basis_rest_rel": -3.9085182737708617e-11,
-     "notes": [
-      "supervisor period 1 s -> 2 s"
-     ],
-     "dev": {
-      "fuel_kg": 1.437743419861293e-07,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 3.2111172381369346e-07,
-      "losses_kwh": 2.239060138257156e-06
-     },
-     "dsoc": 2.217508451307637e-07,
-     "bounded": true
-    }
-   }
-  },
-  "scenarios/examples/sst_vessel/sst_vessel_c2_generic_eems.yaml": {
-   "sha256": "99638713c84f498ee91dacb3854960c9539b96c33648f9b18e372b34f823162a",
+  "scenarios/examples/sst_vessel/sst_vessel_eems.yaml": {
+   "sha256": "bcd2c7f2627722c82ddb7b79fcff5c255d8833202bb7fe979800912381f81e20",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 0.00016 % of dt 0.25 s for dt <= 2 s",
@@ -1463,128 +1341,6 @@
       "losses_kwh": 4.4093275889513256e-06
      },
      "dsoc": 3.6940498027160373e-07,
-     "bounded": true
-    }
-   }
-  },
-  "scenarios/examples/sst_vessel/sst_vessel_c3_bess_strategic_loading.yaml": {
-   "sha256": "5c2b8661ec3b9429e30fe42fa69d733269a3f43f08d97869540fe959a793d196",
-   "verdict": "PASS",
-   "fails": [],
-   "summary": "specific fuel within 4.9e-05 % of dt 0.25 s for dt <= 2 s",
-   "dt": {
-    "0.25": {
-     "steps": 86400,
-     "fuel_kg": 906.025898421685,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.60843297063923,
-     "losses_kwh": 723.9331536327786,
-     "prime_soc_corrected_kwh": 4077.861840175906,
-     "served_kwh": 3895.0690086805553,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.4990020166593518
-     },
-     "soc_min": {
-      "battery_pack": 0.45119651430995344
-     },
-     "genset_starts": 0,
-     "closure_rel": -6.811776216436811e-11,
-     "soc_basis_rest_rel": -6.811124305155954e-11,
-     "notes": [],
-     "dev": {
-      "fuel_kg": 0.0,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 0.0,
-      "losses_kwh": 0.0
-     },
-     "dsoc": 0.0,
-     "bounded": false
-    },
-    "0.5": {
-     "steps": 43200,
-     "fuel_kg": 906.0258351398168,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.6084012759148,
-     "losses_kwh": 723.9333498440992,
-     "prime_soc_corrected_kwh": 4077.86208188864,
-     "served_kwh": 3895.069267361111,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.4990020116656717
-     },
-     "soc_min": {
-      "battery_pack": 0.4511963453483021
-     },
-     "genset_starts": 0,
-     "closure_rel": -1.3376432458591954e-11,
-     "soc_basis_rest_rel": -1.3375211350300774e-11,
-     "notes": [],
-     "dev": {
-      "fuel_kg": 6.984554016513446e-08,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 1.3625784773427767e-07,
-      "losses_kwh": 2.7103513579188057e-07
-     },
-     "dsoc": 1.689616513367298e-07,
-     "bounded": true
-    },
-    "1": {
-     "steps": 21600,
-     "fuel_kg": 906.0257079854697,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.60833773484836,
-     "losses_kwh": 723.9337434000385,
-     "prime_soc_corrected_kwh": 4077.862565100153,
-     "served_kwh": 3895.069784722222,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.49900200167736447
-     },
-     "soc_min": {
-      "battery_pack": 0.45119600741424
-     },
-     "genset_starts": 0,
-     "closure_rel": -5.587504606726572e-12,
-     "soc_basis_rest_rel": -5.5862803983514486e-12,
-     "notes": [],
-     "dev": {
-      "fuel_kg": 2.1018848984332943e-07,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 4.094253576693011e-07,
-      "losses_kwh": 8.146708807019986e-07
-     },
-     "dsoc": 5.068957134590768e-07,
-     "bounded": true
-    },
-    "2": {
-     "steps": 10800,
-     "fuel_kg": 906.0267612193752,
-     "h2_kg": 0.0,
-     "specific_fuel_g_per_kwh": 232.60854634437743,
-     "losses_kwh": 723.9347552467218,
-     "prime_soc_corrected_kwh": 4077.8638152869,
-     "served_kwh": 3895.070819444444,
-     "unserved_kwh": 0.0,
-     "soc_final": {
-      "battery_pack": 0.49900471487674325
-     },
-     "soc_min": {
-      "battery_pack": 0.4511962504791625
-     },
-     "genset_starts": 0,
-     "closure_rel": 2.481122764071356e-12,
-     "soc_basis_rest_rel": 2.4811752913606626e-12,
-     "notes": [
-      "supervisor period 1 s -> 2 s"
-     ],
-     "dev": {
-      "fuel_kg": 9.522881097149024e-07,
-      "h2_kg": 0.0,
-      "specific_fuel_g_per_kwh": 4.874016679192461e-07,
-      "losses_kwh": 2.2123782218799405e-06
-     },
-     "dsoc": 2.698217391461366e-06,
      "bounded": true
     }
    }

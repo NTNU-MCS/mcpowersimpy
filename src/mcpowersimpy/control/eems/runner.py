@@ -5,11 +5,11 @@ PMS requests. The engine calls, per plant step:
    queued at the previous EEMS run);
 2. ``sample(t)`` before the EEMS stage (synthetic measurement signals);
 3. ``tick(k, t)`` on EEMS ticks: plan (if due), then ``step``; returns the metrics;
-4. ``reject_engine(name, t)`` for a legacy-view reference dropped by the role lock;
+4. ``reject_engine(name, t)`` for a held reference dropped by the role lock when it is applied
+   (a sequence locked the unit after the EEMS run that issued it);
 5. ``after_commit(row, dt)``: measurement samples, ``achieved`` of the run's results, recent KPIs.
 
-The legacy view is built exactly as before WP5 (bus voltages applied, one ``Commands`` per run),
-so the baseline strategies give bit-identical results without measurement rules.
+Bus voltages are applied and one ``Commands`` is collected per EEMS run.
 """
 
 from __future__ import annotations
@@ -24,8 +24,7 @@ from mcpowersimpy.control.eems.forecast import Forecaster
 from mcpowersimpy.control.eems.io import EemsIO, Roles, build_observation, unit_rating_w
 from mcpowersimpy.control.eems.measurement import Measurement
 from mcpowersimpy.control.eems.plugins import resolve_strategy, validate_config
-from mcpowersimpy.control.eems.strategies.baselines import FunctionStrategy
-from mcpowersimpy.control.interface import Commands, SupervisorView, bus_demand_w
+from mcpowersimpy.control.interface import Commands, bus_demand_w
 from mcpowersimpy.core.contract import Category, StepContext, Unit
 
 if TYPE_CHECKING:
@@ -101,11 +100,7 @@ class EemsRunner:
         self.n_pms_requests = 0
         self.by_reason: Counter[str] = Counter()
         self.by_kind: Counter[str] = Counter()
-        self.n_view = 0
-        self._sink: Counter[str] = Counter()  # commands the sink issued in this run, by kind
-        # Recent KPIs (only for strategies other than the supervisor functions).
         cls = resolve_strategy(spec.type)
-        self.track = not issubclass(cls, FunctionStrategy)
         self._cum = dict.fromkeys(_KPI_KEYS, 0.0)
         n_win = int(math.ceil(spec.observation.kpi_window_s / dt - 1e-9))
         # Cumulative values at the end of each step; the start (zeros) is the first entry, so the
@@ -188,7 +183,6 @@ class EemsRunner:
         self.n_commands += 1
         self.n_accepted += 1
         self.by_kind[kind] += 1
-        self._sink[kind] += 1
         self._issued.append((res, unit, port))
         return res
 
@@ -198,9 +192,9 @@ class EemsRunner:
         return res
 
     def reject_engine(self, name: str, t_s: float, kind: str = "p") -> None:
-        """A legacy-view reference dropped by the role lock (counted by the engine). The command
-        was counted as issued and accepted at the end of its EEMS run; it becomes rejected."""
-        res = CommandResult(t_s, kind, name, None, True, source="eems:view")
+        """A held reference dropped by the role lock when the engine applies it (counted by the
+        engine). The command was counted as accepted at its EEMS run; it becomes rejected."""
+        res = CommandResult(t_s, kind, name, None, True)
         self.n_accepted -= 1
         res.accepted = False
         res.code = "role_lock"
@@ -300,16 +294,6 @@ class EemsRunner:
         self.delivered, self.inbox = self.inbox, []
         if self.meas.active:
             self.meas.draw()
-        measure = self.meas.measured if self.meas.active else None
-        self.io.view = SupervisorView(
-            net,
-            self.ctx,
-            self.spec.units,
-            self.spec.bus_roles,
-            self.commands,
-            measure,
-            self._demand,
-        )
         if self.plan_every is not None and k % self.plan_every == 0:
             assert self.rates.horizon_s is not None
             plan = self.strategy.plan(t_s, self.rates.horizon_s)
@@ -325,17 +309,7 @@ class EemsRunner:
                     self.io.pms.sequence(cmd, name)
                 else:
                     self.io.pms.unit(name or "", cmd)
-        self._sink = Counter()
-        metrics = {k_: float(v) for k_, v in self.strategy.step(t_s).items()}
-        # Commands issued through the legacy view (baselines): those not issued by the sink.
-        for kind, n in self.commands.issued.items():
-            legacy = n - self._sink.get(kind, 0)
-            if legacy > 0:
-                self.n_commands += legacy
-                self.n_accepted += legacy
-                self.n_view += legacy
-                self.by_kind[kind] += legacy
-        return metrics
+        return {k_: float(v) for k_, v in self.strategy.step(t_s).items()}
 
     def set_objectives(self, changes: dict[str, Any], t_s: float) -> dict[str, Any]:
         self.objectives = ObjectivesSpec.model_validate({**self.objectives.model_dump(), **changes})
@@ -356,8 +330,7 @@ class EemsRunner:
                 res.achieved = self._achieved(res, u, port, row)
                 self.inbox.append(res)
             self._issued = []
-        if self.track:
-            self._track(row, dt)
+        self._track(row, dt)
         if not self.meas.active:
             return {}
         self.meas.update_row(row)
@@ -408,7 +381,6 @@ class EemsRunner:
             "commands": self.n_commands,
             "accepted": self.n_accepted,
             "rejected": self.n_rejected,
-            "via_view": self.n_view,
             "pms_requests": self.n_pms_requests,
             "by_kind": dict(sorted(self.by_kind.items())),
             "by_reason": dict(sorted(self.by_reason.items())),

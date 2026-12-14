@@ -51,8 +51,8 @@ Units are selected by category and type from the run record, never by name (pack
 S4). The figures come from the KPI book in `run.json`; a folder without a book (written before
 WP5), or `--recompute-book`, recomputes it from the logged channels (`kpi.book.from_run`): exact
 for the `full` profile at decimation 1, otherwise marked approximate. Plots use the logged
-channels and are skipped when a channel was not logged. Run folders of the v0.1 engine
-(`summary.json`) are no longer read (tag `v0.1-dewatra`).
+channels and are skipped when a channel was not logged. A folder without `run.json` is
+rejected.
 
 ## compare
 
@@ -83,8 +83,8 @@ Varies dotted paths of the merged scenario document; list items with a `name` (b
 units, genset groups) are addressed by name, as in overlays:
 
 ```
-mcpowersimpy sweep scenarios/examples/sst_vessel/sst_vessel_c2_bess_peak_shaving.yaml \
-    --set supervisor.config.peak_shaving.genset_cap_pu=0.7,0.8 --set runtime.dt_s=1,2 --jobs 4
+mcpowersimpy sweep scenarios/examples/sst_vessel/sst_vessel_eems.yaml \
+    --set supervisor.config.shaving.start_pu=0.75,0.8 --set runtime.dt_s=1,2 --jobs 4
 ```
 
 Values are YAML scalars. `grid` runs every combination, `zip` pairs the i-th values. Each case is
@@ -123,7 +123,8 @@ so an overlay outside the repository that extends a repository scenario keeps it
 ## Verification
 
 `tests/system/test_cli_smoke.py` (run, CSV and Parquet, `pms_events` and bus bases),
-`tests/system/test_paired_runs.py` (C2 and C3 through `run` and `compare`, gains equal to the
+`tests/system/test_paired_runs.py` (`sst_vessel` and `sst_vessel_eems` through `run` and
+`compare`, gains equal to the
 in-memory gains bit for bit, fair pair; short and full missions), `tests/system/test_cli_tools.py`
 (sweep grid and zip, failing case, an unfair pair with `--strict`, report with a recomputed book),
 `tests/unit/test_trace_format.py` (`trace mission`), `tests/system/test_mcsimpy_regen.py`

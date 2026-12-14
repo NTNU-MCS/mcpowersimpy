@@ -1,9 +1,9 @@
 """Command line in process (WP8): run, verify, report, compare and sweep through
-``mcpowersimpy.cli.main``, so that the C3 strategy, ``compare`` and ``verify`` are exercised in the
-fast tier on every OS and Python version (package review WP7, Sec. 8 item 3).
+``mcpowersimpy.cli.main``, so that the generic EEMS, ``compare`` and ``verify`` are exercised in
+the fast tier on every OS and Python version (package review WP7, Sec. 8 item 3).
 
-C2 and C3 run 1800-step windows (overlays of the examples in a temporary folder); the C3 strategy
-starts a cycle every 300 s, so its candidate selection runs several times.
+The SST vessel examples without and with the generic EEMS run 1800-step windows (overlays of the
+examples in a temporary folder).
 """
 
 from __future__ import annotations
@@ -40,10 +40,7 @@ def _window(tmp: Path, name: str) -> Path:
 def pair(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     tmp = tmp_path_factory.mktemp("pair")
     out = {}
-    for key, name in (
-        ("c2", "sst_vessel_c2_bess_peak_shaving"),
-        ("c3", "sst_vessel_c3_bess_strategic_loading"),
-    ):
+    for key, name in (("base", "sst_vessel"), ("eems", "sst_vessel_eems")):
         run_dir = tmp / key
         assert main(["run", str(_window(tmp, name)), "--out", str(run_dir)]) == 0
         out[key] = run_dir
@@ -51,12 +48,12 @@ def pair(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
 
 
 def test_compare_in_process_equals_the_books(pair: dict[str, Path], tmp_path: Path) -> None:
-    rc = main(["compare", str(pair["c2"]), str(pair["c3"]), "--out", str(tmp_path / "cmp")])
+    rc = main(["compare", str(pair["base"]), str(pair["eems"]), "--out", str(tmp_path / "cmp")])
     assert rc == 0
     res = json.loads((tmp_path / "cmp" / "compare.json").read_text(encoding="utf-8"))
     books = [
         json.loads((pair[k] / "run.json").read_text(encoding="utf-8"))["kpis"]["book"]
-        for k in ("c2", "c3")
+        for k in ("base", "eems")
     ]
     expected = compare_books(*books)
     assert res["fair"] and res["gains"] == json.loads(json.dumps(expected["gains"]))
@@ -64,14 +61,16 @@ def test_compare_in_process_equals_the_books(pair: dict[str, Path], tmp_path: Pa
 
 
 def test_verify_and_report_in_process(pair: dict[str, Path]) -> None:
-    for key in ("c2", "c3"):
+    for key in ("base", "eems"):
         assert main(["verify", str(pair[key]), "--strict"]) == 0
         res = json.loads((pair[key] / "verify.json").read_text(encoding="utf-8"))
         assert res["verified"]
         items = {k: v["verdict"] for k, v in res["items"].items()}
         assert items["1"] == items["2"] == items["3"] == "PASS"
         assert items["4"] == "PASS (flagged)"  # AFE and drive-chain proxies flagged
-        assert items["6"] == "N/A" and "T4.4" in res["items"]["6"]["reasons"][0]
+        assert items["6"] == "N/A"
+        reason = res["items"]["6"]["reasons"][0]
+        assert ("T4.4" in reason) if key == "eems" else (reason == "no EEMS in the scenario")
         units = res["items"]["4"]["units"]
         assert units["afe1"]["verdict"] == "N/A" and units["afe1"]["flags"] == ["proxy"]
         assert units["genset1"]["verdict"] == "PASS"
@@ -85,7 +84,7 @@ def test_verify_rejects_a_changed_scenario(pair: dict[str, Path], tmp_path: Path
     other = tmp_path / "other.yaml"
     other.write_text(SMALL.read_text(encoding="utf-8"), encoding="utf-8")
     with pytest.raises(ValueError, match="does not belong"):
-        verify_run_dir(pair["c2"], other)
+        verify_run_dir(pair["eems"], other)
 
 
 def test_sweep_in_process(tmp_path: Path) -> None:

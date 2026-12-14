@@ -918,13 +918,9 @@ class Scenario(Strict):
 
     @model_validator(mode="before")
     @classmethod
-    def _not_v01(cls, data: Any) -> Any:
-        if isinstance(data, dict) and ("modules" in data or "schema_version" not in data):
-            raise ValueError(
-                "not a schema v1 scenario (no 'schema_version: 1'"
-                + (", has v0.1 'modules'" if "modules" in data else "")
-                + "); convert v0.1 files with tools/migrate_v01.py"
-            )
+    def _schema_version(cls, data: Any) -> Any:
+        if isinstance(data, dict) and "schema_version" not in data:
+            raise ValueError("not a schema v1 scenario (no 'schema_version: 1')")
         return data
 
     @model_validator(mode="after")

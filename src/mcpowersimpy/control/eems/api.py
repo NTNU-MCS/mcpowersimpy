@@ -1,4 +1,4 @@
-"""EEMS plugin API, version 1.1 (WP5, WP8; D4.2 Sec. 6.4 and Ch. 7; ``docs/modules/eems_api.md``).
+"""EEMS plugin API, version 1.0 (D4.2 Sec. 6.4 and Ch. 7; ``docs/modules/eems_api.md``).
 
 A strategy subclasses ``EemsStrategy``. The engine gives it an ``EemsIO`` (simulator side) and
 calls, in this order:
@@ -16,12 +16,16 @@ Accepted references carry the value reached in the step (``achieved``) in the ne
 Commands hold until the next EEMS run; then the configured modes, references, setpoints, taps
 and limits return.
 
-Units and buses are addressed by role (``supervisor.units``, ``supervisor.bus_roles``); the
-observation is keyed by unit and bus name (``io.roles`` maps roles to names).
+Units and buses are addressed by role (``supervisor.units``, ``supervisor.bus_roles``) or, when
+the name is not a declared role, by unit name (strategies configured by unit lists); the
+observation is keyed by unit and bus name (``io.roles`` maps roles to names). Two present-state
+estimates complement the observation: ``io.soc(role)`` (state of charge at the start of the EEMS
+run, defined also at k = 0) and ``io.transfer(role, port, p_w)`` (port powers from the unit's loss
+model).
 
-Version 1.1 (WP8) adds, without changing 1.0 behaviour: a unit name that is not a declared role
-addresses that unit directly (strategies configured by unit lists), and ``UnitObs.rating_w``
-(rated active power). Plugins written for 1.0 run unchanged (same major version).
+Versioning: ``API_VERSION`` changes only when the strategy contract changes, independent of the
+simulator version: additions raise the minor version, breaking changes the major version. A
+strategy declares the version it targets (``api_version``); its major must equal the core's.
 """
 
 from __future__ import annotations
@@ -40,7 +44,7 @@ from mcpowersimpy.config.schema import ObjectivesSpec
 if TYPE_CHECKING:
     from mcpowersimpy.control.eems.io import EemsIO
 
-API_VERSION = "1.1"
+API_VERSION = "1.0"
 
 Objectives = ObjectivesSpec
 
@@ -99,10 +103,10 @@ class UnitObs:
     step through the measurement layer; status (lifecycle state, mode, role, lock) and the
     capability are those of the present step. Fields a type does not have are None.
 
-    ``rating_w`` (API 1.1): rated active power in W, static for the run: ``rated_power_w()``
+    ``rating_w``: rated active power in W, static for the run: ``rated_power_w()``
     where the type defines it (gensets: ``p_rated_for_droop_w``, else ``s_rating_va``; the
     rating of the genset PMS), else ``p_max_w`` of the run-record ratings, else None.
-    ``output_port`` (API 1.1): the port of ``p_out`` and ``limit`` (the class output port; None
+    ``output_port``: the port of ``p_out`` and ``limit`` (the class output port; None
     for a unit without one).
     """
 

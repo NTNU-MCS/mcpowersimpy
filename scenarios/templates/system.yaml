@@ -1,4 +1,4 @@
-# Template: complete system, the generic SST vessel of the curated example C1 (diesel genset,
+# Template: complete system, the generic SST vessel of the curated example sst_vessel (diesel genset,
 # transformer, AFE, MVDC propulsion with its drive chain, DAB, LVDC, LV inverter, hotel load) on a
 # 15 min horizon. Start here for a new architecture: change buses and units, keep the bases and
 # the port signs consistent (docs/modules/scenario_schema.md, docs/modules/unit_contract.md).
@@ -8,7 +8,7 @@
 schema_version: 1
 meta:
   name: system
-  description: Template, complete SST system (as example C1) on a 15 min horizon
+  description: Template, complete SST system (as example sst_vessel) on a 15 min horizon
 runtime:
   dt_s: 1.0
   duration_s: 900.0  # 15 min of the 6 h profile (acceleration and transit)

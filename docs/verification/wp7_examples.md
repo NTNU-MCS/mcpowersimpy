@@ -2,7 +2,8 @@
 
 Every scenario under `scenarios/examples/` and `scenarios/templates/` passes
 `tests/system/verification.py: verify_run` (`tests/system/test_examples.py`; the 6 h SST vessel
-cases in the slow tier). The checks follow the D4.2 Ch. 8 "verified" list plus terminal energy
+examples in the slow tier; the record of WP7, with the C2 and C3 rows of the removed v0.1 cases
+dropped in WP9 and the C1 row renamed; current verdicts: `wp8_verification.md`). The checks follow the D4.2 Ch. 8 "verified" list plus terminal energy
 closure:
 
 1. generic run checks: all channels finite, max |bus residual| <= 1e-3 pu, every unit loss >= 0,
@@ -26,9 +27,7 @@ Results (working tree of WP7 commit c):
 | `examples/gunnerus/mcsimpy_gunnerus_transit` | 2100 | 156.31 | -5.75e-10 | n/a | none | verified |
 | `examples/sst_sequences/sst_gfl_sequence` | 200 | 18.34 | 4.05e-11 | `battery` 0.5998 to 0.6036 | none | verified |
 | `examples/sst_sequences/sst_gfm_sequence` | 200 | 9.24 | 6.21e-13 | `battery` 0.5922 to 0.6001 | none | verified |
-| `examples/sst_vessel/sst_vessel_c1_no_bess` | 21601 | 4075.69 | -7.30e-12 | n/a | none | verified |
-| `examples/sst_vessel/sst_vessel_c2_bess_peak_shaving` | 21601 | 4076.91 | -3.97e-11 | `battery_pack` 0.4596 to 0.5000 | none | verified |
-| `examples/sst_vessel/sst_vessel_c3_bess_strategic_loading` | 21601 | 4076.50 | -5.57e-12 | `battery_pack` 0.4512 to 0.5000 | none | verified |
+| `examples/sst_vessel/sst_vessel` | 21601 | 4075.69 | -7.30e-12 | n/a | none | verified |
 | `templates/mission` | 900 | 69.72 | 2.09e-10 | `battery_pack` 0.5000 to 0.5000 | none | verified |
 | `templates/subsystem` | 300 | 25.69 | 9.74e-13 | `battery` 0.4943 to 0.5000 | none | verified |
 | `templates/system` | 900 | 81.82 | -1.02e-09 | n/a | none | verified |

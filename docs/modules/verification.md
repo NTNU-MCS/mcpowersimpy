@@ -28,7 +28,7 @@ verified when no item is FAIL.
 | 3 Limits | battery SoC inside its window; DC links within `kpi.dc_link_tol_pu` while live; unserved and curtailed energy zero, or equal to the declared values within `rel_tol` |
 | 4 Loss maps | stage efficiency in (0, 1] at every step with through power; each loss-model source of a unit classified against the fit evidence (below) |
 | 5 Numerics | every channel finite, solver converged at every step; time-step sensitivity from the dt-study record of the scenario (matched by fingerprint) |
-| 6 KPI targets | N/A without an EEMS; with a rule-based EEMS (`RuleBasedPmsEems`, `AverageFuelStrategicLoadingPms`, `SocChargePlan`, `GensetPeakShaving`) N/A: the D4.2 targets (10 to 20 % energy-efficiency gain, 5 to 10 % lifetime improvement) are assessed with optimised strategies in T4.4, evidence `docs/verification/wp8_generic_eems.md`; with another strategy N/A: assess by paired runs (`compare`) |
+| 6 KPI targets | N/A without an EEMS; with a rule-based EEMS (`GensetPeakShaving`, `SocChargePlan`) N/A: the D4.2 targets (10 to 20 % energy-efficiency gain, 5 to 10 % lifetime improvement) are assessed with optimised strategies in T4.4, evidence `docs/verification/generic_eems.md`; with another strategy N/A: assess by paired runs (`compare`) |
 
 The equations of the energy closures are in the docstring of `verification/checks.py`
 (terminal basis and SoC basis with the quadrature, capacity-fade and book-basis terms).
@@ -87,7 +87,8 @@ locally (`--page`).
 
 `tests/unit/test_verification_evidence.py` (classification, coefficient and path matching,
 declared outcomes, dt record, tracked evidence current), `tests/system/test_cli_inprocess.py`
-(verify and report of C2 and C3 windows, a changed scenario rejected, profile check),
+(verify and report of windows of the two SST vessel examples, a changed scenario rejected,
+profile check),
 `tests/system/test_examples.py` (every example and template verified; dt records current),
 `tests/system/test_energy_closure.py` (closures over all generic scenarios).
 

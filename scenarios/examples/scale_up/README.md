@@ -95,7 +95,7 @@ recharge (-0.14 g/kWh, -2.00 kg), and it raises the peak loading (0.910 against 
 the battery holds the load below the PMS start bound until its discharge window (2.66 MW) binds,
 so the second gensets start later, in a steeper part of the load ramp. Savings need genset
 disconnection or optimisation (Miyazaki et al. 2016), the scope of T4.4. Details:
-`docs/verification/wp8_generic_eems.md`.
+`docs/verification/generic_eems.md`.
 
 **Split.** A load change on side B leaves side A unchanged to the solver tolerance (differences
 of at most 0.01 W in the genset and AFE outputs).

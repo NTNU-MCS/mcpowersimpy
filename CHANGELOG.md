@@ -6,6 +6,14 @@ All notable changes to this project are documented in this file. The format foll
 
 ## [Unreleased] - 0.9.0.dev0
 
+WP9 (cleanup and release) in progress. The DeWaTra v0.1 paper material is removed from the
+package: the SST vessel examples C1 to C3 become one generic SST vessel example in two variants,
+`sst_vessel.yaml` (no BESS, no EEMS; the former C1) and `sst_vessel_eems.yaml` (LVDC BESS with
+`GensetPeakShaving`; the former C2 plant with the generic EEMS), both with KPIs identical to their
+predecessors (relative tolerance 0). `GensetPeakShaving` is the rule-based baseline; the paired
+runs are `sst_vessel` vs `sst_vessel_eems` and `scale_up` vs `scale_up_eems`. Strategic loading
+with genset disconnection and optimised EEMS strategies are planned as plugins (T4.4, v1.1).
+
 WP8 (verification) is complete: a generic rule-based EEMS (`GensetPeakShaving`) configured by unit
 lists runs unchanged on the SST vessel and on both sides of the scale-up exemplar (D4.2 Ch. 7;
 a baseline, not a fuel-saving strategy: `docs/verification/wp8_generic_eems.md`); the genset
@@ -93,6 +101,14 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 (`docs/d42_deviations.md`).
 
 ### Added
+- EEMS API released as version 1.0 (WP9; `docs/modules/eems_api.md`). The development steps 1.1
+  (WP8: units addressed by name, `UnitObs.rating_w` and `output_port`) and 1.2 (WP9) were
+  internal and are not published; from 1.0 on the API version changes only with the strategy
+  contract (additions minor, breaking changes major), independent of the simulator version. New
+  present-state estimates `io.soc(role)` (state at the start of the EEMS run, defined at k = 0)
+  and `io.transfer(role, port, p_w)` (loss model of a unit); `SocChargePlan` is ported to them
+  and `io.observe()` (bit-identical KPIs of `subsystems/bess_charge`).
+- `tools/kpi_snapshot.py compare --map OLD=NEW` (WP9): explicit pairing of a renamed scenario.
 - Strategic loading (C3 strategy) options (WP8; `docs/modules/supervisors.md`): memo of the
   fuel-rate function per operating point (results unchanged, every KPI at relative tolerance 0),
   `fuel_basis: legacy | plant` (default `legacy`; `plant` = the genset's own `fuel_rate_at`) and
@@ -547,6 +563,16 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
   checks in `tests/system/test_wp3_scenarios.py`.
 
 ### Changed
+- Examples (WP9): `sst_vessel_c1_no_bess.yaml` renamed `sst_vessel.yaml`;
+  `sst_vessel_c2_generic_eems.yaml` replaced by `sst_vessel_eems.yaml`, an overlay of
+  `sst_vessel.yaml`; KPIs unchanged. Regression reference `sst_vessel.json` (replaces
+  `sst_vessel_v1.json`; `sst_vessel` values equal to C1). `templates/mission.yaml` uses
+  `GensetPeakShaving`, starts the battery at SoC 0.45, below the strategy's 0.5 target, and its
+  `bess_online` sequence no longer locks the BESS converter in `Vdc` (with the lock all 895
+  references would be rejected), so the template shows a recharge (with SoC 0.5 neither strategy
+  issued a command); its KPIs change by that cause only (895 accepted references, battery throughput 42.7 kWh, SoC 0.45 to 0.492,
+  fuel 17.33 to 26.74 kg over the 15 min). EEMS evidence page `docs/verification/generic_eems.md`
+  (was `wp8_generic_eems.md`) on the two paired runs; dt study regenerated.
 - KPI book `supply` (WP8; `docs/modules/kpi_book.md`): `blackout` counts unserved power on dead
   islands only; new `saturation` (events, longest and total duration, by bus) counts unserved
   power on energised islands whose balancing set cannot cover the demand; both with
@@ -761,6 +787,15 @@ the v0.1 golden values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 
 - Licence changed from GPL-2.0 to GPL-3.0-or-later.
 
 ### Removed
+- DeWaTra v0.1 paper content (WP9): the examples `sst_vessel_c2_bess_peak_shaving` and
+  `sst_vessel_c3_bess_strategic_loading`; the legacy supervisors `RuleBasedPmsEems` and
+  `AverageFuelStrategicLoadingPms` (with the WP8 fuel-rate options), `control/charging.py`,
+  `SupervisorView` and the supervisor-function path (`FunctionStrategy`; plugin strategies must
+  be `EemsStrategy` subclasses), the KPI `eems.via_view`, the genset fuel basis `p_internal`,
+  the v0.1 migration (`config/migrate_v01.py`, `tools/migrate_v01.py`, the v0.1 efficiency and
+  SFOC type aliases), the fixtures `systems/sst_vessel_bess_avg_fuel_duration.yaml` and
+  `systems/hybrid_bess_support.yaml`, the archive record `dewatra_paper_v0_1.json`, and the
+  transition pages `docs/verification/wp7_v0_1_to_v1.md` and `wp5_paired_runs.md`.
 - `tests/regression/reference/sst_vessel_v0_1.json` (WP7; replaced by `sst_vessel_v1.json`).
 - Scenarios `subsystems/genset_transformer.yaml` and `subsystems/genset_transformer_afe.yaml`
   (WP7): v0.1 smoke chains, strict prefixes of `genset_transformer_afe_dab.yaml`.

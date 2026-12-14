@@ -532,14 +532,14 @@ def build_efficiency_model(
     if t == "constant":
         return ConstantEfficiency(float(cfg.get("eta", 0.98)))
 
-    if t in ("pwl_1d", "piecewise", "piecewise_linear"):
+    if t == "pwl_1d":
         pts = cfg.get("points", None)
         if not pts or len(pts) < 2:
             raise ValueError("pwl_1d efficiency requires >= 2 points")
         points = tuple(sorted(((float(a), float(b)) for a, b in pts), key=lambda p: p[0]))
         return PiecewiseLinearEfficiency(points=points, rating_w=_opt_rating(cfg))
 
-    if t in ("pwl_csv_1d", "csv_1d"):
+    if t == "pwl_csv_1d":
         if base_dir is None or provenance_list is None:
             raise ValueError("pwl_csv_1d requires base_dir and provenance_list")
         file_path = cfg.get("file")
@@ -563,7 +563,7 @@ def build_efficiency_model(
             rating_w=_opt_rating(cfg),
         )
 
-    if t in ("current_csv_si", "csv_current_si", "eff_vs_current_si"):
+    if t == "current_csv_si":
         if base_dir is None or provenance_list is None:
             raise ValueError("current_csv_si requires base_dir and provenance_list")
         file_path = cfg.get("file")
@@ -579,7 +579,7 @@ def build_efficiency_model(
             extrapolate_above_max=bool(cfg.get("extrapolate_above_max", False)),
         )
 
-    if t in ("power_csv_si", "csv_power_si", "eff_vs_power_si"):
+    if t == "power_csv_si":
         if base_dir is None or provenance_list is None:
             raise ValueError("power_csv_si requires base_dir and provenance_list")
         file_path = cfg.get("file")
@@ -596,7 +596,7 @@ def build_efficiency_model(
             extrapolate_above_max=bool(cfg.get("extrapolate_above_max", False)),
         )
 
-    if t in ("quadratic_loss", "loss_model_fit", "poly2_loss"):
+    if t == "quadratic_loss":
         return QuadraticLossEfficiency(
             a0_w=float(cfg.get("a0_w", 0.0)),
             a1=float(cfg.get("a1", 0.0)),

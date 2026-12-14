@@ -123,8 +123,6 @@ def test_mechanical_basis_uses_shaft_power() -> None:
     assert out_me["sfoc_g_per_kwh"] == pytest.approx(sfoc_mech)
     assert out_me["fuel_flow_kg_s"] == pytest.approx(sfoc_mech * p_mech / 1e3 / 3.6e6)
     assert out_el["sfoc_g_per_kwh"] == pytest.approx(t[300])
-    p_int = genset(fuel_power_basis="p_internal").commit(c, flows, 1.0)["fuel_flow_kg_s"]
-    assert genset(fuel_power_basis="mechanical").commit(c, flows, 1.0)["fuel_flow_kg_s"] == p_int
 
 
 def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
@@ -132,8 +130,7 @@ def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
     P_fixed = 5 kW. P_mech = 300 + 0.02 (0.6)^2 500 + 5 = 308.6 kW.
     Engine base: load = 308.6 / 400 = 0.7715 pu, SFOC = 210 + (0.0215 / 0.25)(205 - 210)
     = 209.57 g/kWh; fuel = 209.57 * 308.6 / 3.6e6 kg/s. Without the engine rating the
-    mechanical basis is rejected for a per-unit curve; the v0.1 name p_internal keeps the generator
-    base: load = 308.6 / 500 = 0.6172 pu, SFOC = 220 + (0.1172 / 0.25)(210 - 220) = 215.312."""
+    mechanical basis is rejected for a per-unit curve."""
     pts = {"type": "points", "points": [[0.25, 240.0], [0.5, 220.0], [0.75, 210.0], [1.0, 205.0]]}
     flows = {"ac": PortFlow(-300e3)}
     out = genset(sfoc=pts, fuel_power_basis="mechanical", engine_rated_power_w=400e3).commit(
@@ -143,8 +140,8 @@ def test_mechanical_basis_per_unit_on_the_engine_rating() -> None:
     assert out["fuel_flow_kg_s"] == pytest.approx(209.57 * 308.6 / 3.6e6)
     with pytest.raises(ValueError, match="engine_rated_power_w"):
         genset(sfoc=pts, fuel_power_basis="mechanical")
-    out = genset(sfoc=pts, fuel_power_basis="p_internal").commit(ctx(), flows, 1.0)
-    assert out["sfoc_g_per_kwh"] == pytest.approx(215.312)
+    with pytest.raises(ValueError, match="fuel_power_basis"):
+        genset(sfoc=pts, fuel_power_basis="p_internal")  # removed v0.1 name
     # A curve on power in kW needs no rating with the mechanical basis.
     genset(
         sfoc={"type": "power_csv", "file": str(G / "sfoc_perkins_4008tag1a.csv")},

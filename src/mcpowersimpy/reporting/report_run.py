@@ -45,9 +45,7 @@ def read_run(run_dir: Path, recompute_book: bool = False) -> tuple[dict[str, Any
     """Run record, time series and the source of the book (``engine`` or ``recomputed``)."""
     run_path = run_dir / "run.json"
     if not run_path.exists():
-        raise FileNotFoundError(
-            f"no run.json in {run_dir} (v1 run folders only; v0.1 folders: tag v0.1-dewatra)"
-        )
+        raise FileNotFoundError(f"no run.json in {run_dir}")
     rec = json.loads(run_path.read_text(encoding="utf-8"))
     df = read_timeseries(run_dir / (rec.get("logging", {}).get("file") or "timeseries.parquet"))
     kpis = rec.setdefault("kpis", {})
@@ -647,9 +645,7 @@ def write_kpi_report(
     if eems:
         L += ["", "## EEMS", ""]
         rows = [
-            [k, eems[k]]
-            for k in ("commands", "accepted", "rejected", "via_view", "pms_requests")
-            if k in eems
+            [k, eems[k]] for k in ("commands", "accepted", "rejected", "pms_requests") if k in eems
         ]
         rows += [[f"commands of kind {k}", v] for k, v in eems.get("by_kind", {}).items()]
         rows += [[f"rejected: {k}", v] for k, v in eems.get("by_reason", {}).items()]
