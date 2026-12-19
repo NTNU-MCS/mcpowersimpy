@@ -27,10 +27,13 @@ jobs:
       - name: Install mcpowersimpy (pinned release) and the pack
         run: |
           python -m pip install --upgrade pip
-          # The public release this pack is tested against (same pin as pyproject.toml), with the
-          # constraints file of that release for the library versions.
-          python -m pip install "mcpowersimpy @ git+https://github.com/<owner>/mcpowersimpy@v1.0"
-          python -m pip install ".[test]"
+          # The public release this pack is tested against, from its git tag, with the constraints
+          # file of that release for the library versions. The pack's own pin in pyproject.toml
+          # (mcpowersimpy>=1.0,<1.1) is then met by the installed release.
+          REF=v1.0
+          C=https://raw.githubusercontent.com/NTNU-MCS/mcpowersimpy/$REF/constraints/py3.12.txt
+          python -m pip install "mcpowersimpy @ git+https://github.com/NTNU-MCS/mcpowersimpy@$REF" -c "$C"
+          python -m pip install ".[test]" -c "$C"
 
       - name: Verify every scenario of the pack
         run: python -m pytest -q

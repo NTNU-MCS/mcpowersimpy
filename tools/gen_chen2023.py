@@ -15,19 +15,10 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from mcpowersimpy.core.resources import data_root
+
 ROOT = Path(__file__).resolve().parents[1]
-CONV = (
-    ROOT
-    / "src"
-    / "mcpowersimpy"
-    / "share"
-    / "src"
-    / "mcpowersimpy"
-    / "share"
-    / "data"
-    / "generic"
-    / "converters"
-)
+CONV = data_root("generic") / "converters"
 SOURCE = CONV / "dab_chen2023_4kv1kv.csv"
 DIRECTIONS = {"forward": "forward_mv_to_lv", "reverse": "reverse_lv_to_mv"}
 

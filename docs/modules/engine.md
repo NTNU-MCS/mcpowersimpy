@@ -15,8 +15,8 @@ the interval [t_k, t_k + dt] (loads with `resample: step_mean` average their tra
 Before the first step each unit receives the time base and the buses (`Unit.bind_run`; the
 time-series load checks its trace coverage there). The supervisor runs at the
 steps with k mod `every_n_steps` = 0. A timeline event with time t_e applies at the first step
-with t_k >= t_e - 1e-9 max(1, dt); events of the same step apply in their configured order. The
-L2 fast electrical rate is planned for later (ROADMAP "should").
+with t_k >= t_e - 1e-9 max(1, dt); events of the same step apply in their configured order. An
+L2 fast electrical rate is planned for v1.1 together with the L2 dynamics (deviation No. 2).
 
 ## Initialization
 
@@ -24,8 +24,8 @@ L2 fast electrical rate is planned for later (ROADMAP "should").
 (for example `p_init_pu`, `i_init_a`), so ramp limits apply from step 0. With `steady_state`,
 step 0 is solved and committed without ramp limits (`StepContext.ramp_free`, units use
 `ramp_dt_s` = infinity for their ramp windows; state integration keeps dt): units start at the
-operating point of the first step. Ramps apply from step 1. Start-up sequences and interlocks
-are planned for WP4.
+operating point of the first step. Ramps apply from step 1. Start-up sequences, permissives and
+interlocks act from step 0 through the PMS state machine (step 3 below, `pms_fsm.md`).
 
 ## Step
 

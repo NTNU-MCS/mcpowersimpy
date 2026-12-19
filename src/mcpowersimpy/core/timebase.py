@@ -3,7 +3,7 @@
 Step k runs at t_k = round(k * dt, 9) for k = 0 .. steps - 1. A task with period n steps runs at
 the steps with k mod n = 0. A timeline event with time t_e is due at the first step with
 t_k >= t_e - eps (eps = 1e-9 * max(1, dt)); events due at the same step are applied in their
-configured order. The L2 fast electrical rate is planned for later (ROADMAP "should").
+configured order. An L2 fast electrical rate is planned for v1.1 together with the L2 dynamics.
 """
 
 from __future__ import annotations

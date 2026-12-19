@@ -89,7 +89,7 @@ and temperature (thermal state; else `soh_model.temperature_c`; else 25 degC), a
 above uses these values; a non-positive value inside the clamp ranges is an error. Channels (only
 with a law): `r0_ohm`, `rp_ohm`, `tau_p_s`, `ecm_clamped` (1 when an input was clamped). The run
 record holds `ratings.ecm` (type, n_s, n_p, initial values). Example dataset:
-`share/data/generic/battery/tran2021_lfp_ecm_coefficients.csv` (20 Ah LFP cells; clamp SOH 65 to 100 %,
+`@generic/battery/tran2021_lfp_ecm_coefficients.csv` (20 Ah LFP cells; clamp SOH 65 to 100 %,
 T 5 to 45 degC, SOC 10 to 90 %; SOH above 92 % is an extrapolation). Cross-check: the
 steady-state pack efficiency through the hook agrees with the Ghimire et al. (2022) battery
 models within 1.6 % abs at SOH 100 % and 1.8 % at SOH 92 % (0.5 to 2 C, SoC 30 to 80 %;

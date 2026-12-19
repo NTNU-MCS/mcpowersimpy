@@ -6,11 +6,11 @@ their own. The module pages ([docs index](README.md)) give the equations and par
 ## 1. Install
 
 ```bash
-python -m pip install "mcpowersimpy @ git+https://github.com/<owner>/mcpowersimpy@v1.0"
+python -m pip install "mcpowersimpy @ git+https://github.com/NTNU-MCS/mcpowersimpy@v1.0"
 mcpowersimpy examples          # the examples and templates shipped with the package
 ```
 
-Python 3.10 or newer. The library versions that CI tests with are listed in `constraints/`
+Python 3.10 or newer; the package is installed from the release tag on GitHub. The library versions that CI tests with are listed in `constraints/`
 (`python -m pip install ... -c constraints/py3.12.txt`).
 
 ## 2. Run an example

@@ -19,6 +19,12 @@ import numpy as np
 
 from mcpowersimpy.core.efficiency import ETA_FIT_TOL, LossFit, fit_quadratic_loss
 
+GENERIC_TITLE = "Loss-fit report: generic efficiency data"
+GENERIC_NOTE = (
+    "Reproduced step by step, with the error at every point and plots, in the calibration "
+    "notebook [notebooks/calibration.ipynb](../../notebooks/calibration.ipynb) of the repository."
+)
+
 
 @dataclass(frozen=True)
 class Dataset:
@@ -119,8 +125,11 @@ def datasets_from_manifest(entries: list[dict[str, Any]]) -> list[Dataset]:
     return [Dataset(**e) for e in entries]
 
 
-def render_markdown(fits: list[DatasetFit], title: str, show_values: bool = True) -> str:
-    """Report table. ``show_values=False`` reports pass or fail only (no fitted values)."""
+def render_markdown(
+    fits: list[DatasetFit], title: str, show_values: bool = True, note: str = ""
+) -> str:
+    """Report table. ``show_values=False`` reports pass or fail only (no fitted values);
+    ``note``: a paragraph after the target statement."""
     tol = ETA_FIT_TOL * 100.0
     lines = [
         f"# {title}",
@@ -131,6 +140,8 @@ def render_markdown(fits: list[DatasetFit], title: str, show_values: bool = True
         "table (linear interpolation of the points).",
         "",
     ]
+    if note:
+        lines += [note, ""]
     if show_values:
         lines += [
             "| Dataset | Points | x | Reference | a0 (W) | a1 | a2 | Quadratic max abs "

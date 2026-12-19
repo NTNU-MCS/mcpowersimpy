@@ -22,7 +22,7 @@ The v1 engine declares every channel before the run (`docs/modules/engine.md`):
   `solver.{iterations, converged}`, `k`, `t_s`.
 - `supervisor.<metric>`: the metrics returned by the supervisor. The present supervisors return
   some metrics only in some branches; such a channel is added when it first appears and is NaN
-  at the rows where it was not returned. Declared supervisor channels are planned for WP5.
+  at the rows where it was not returned. Declared supervisor channels are planned for v1.1.
 
 Values are float64 in SI units (lower-case per-unit mirrors on the S_base of the port's bus).
 

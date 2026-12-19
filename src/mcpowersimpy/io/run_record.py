@@ -1,4 +1,4 @@
-"""Run record of a v1 run (``run.json``; WP1 plan Section 3.6).
+"""Run record of a v1 run (``run.json``; ``docs/modules/logging.md``).
 
 The record makes a run traceable and repeatable:
 

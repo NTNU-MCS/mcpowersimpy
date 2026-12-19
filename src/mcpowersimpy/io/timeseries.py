@@ -5,7 +5,8 @@ ceil(steps / decimation) rows; a row is recorded at the steps with k mod decimat
 recorded row has a value for every declared channel; a unit that does not return a declared
 metric stops the run. The only channels added during the run are the supervisor metrics
 (``supervisor.<name>``): the present supervisors return some metrics only in some branches
-(WP5 is planned to declare them); such a channel is NaN at the rows where it was not returned.
+(declared supervisor channels are planned for v1.1); such a channel is NaN at the rows where it
+was not returned.
 
 Profiles (each contains the previous one; ``logging.channels`` adds channels matching
 shell-style patterns, for example ``unit.genset1.*``):

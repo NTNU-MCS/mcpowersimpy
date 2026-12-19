@@ -194,8 +194,10 @@ class ConvexFuelModel:
     linear and convex). The measured curve of the plant is kept; only strategies use this model.
 
     - ``hull``: lower convex envelope of the samples (P_j, F_j) of the plant mapping on the window
-      [p_min_w, p_max_w] (monotone chain); exact at its vertices, below the plant curve
-      elsewhere. ``segments()`` gives the LP form F >= s_i P + c_i.
+      [p_min_w, p_max_w] (monotone chain); exact at its vertices and at or below the
+      plant curve at every sample; between the samples the plant curve may dip below a hull
+      chord (generic SST vessel genset, 200 samples: up to about 0.16 g/kWh above the plant,
+      ``notebooks/calibration.ipynb``). ``segments()`` gives the LP form F >= s_i P + c_i.
     - ``quadratic``: least-squares fit F = a + b P + c P^2 with c >= 0 (smoothed, the quadratic
       fuel-rate form of Zahedi et al. 2014); with c < 0 unconstrained, the linear fit is used.
 

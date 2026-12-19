@@ -7,15 +7,16 @@ system (PMS), the energy management strategy (EEMS) and load profiles. A run pro
 balances, per-unit losses, fuel, emissions and storage KPIs with a recorded provenance of all
 input data, and every run can be verified against the D4.2 Ch. 8 "verified" list.
 
-Version 1.0. Documentation: [docs/README.md](docs/README.md) (index) and the
-[user guide](docs/user_guide.md).
+Version 1.0. Documentation:
+[docs/README.md](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/docs/README.md) (index) and the
+[user guide](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/docs/user_guide.md).
 
 ## Install
 
-Python 3.10 or newer.
+Python 3.10 or newer. From the release tag on GitHub:
 
 ```bash
-python -m pip install "mcpowersimpy @ git+https://github.com/<owner>/mcpowersimpy@v1.0"
+python -m pip install "mcpowersimpy @ git+https://github.com/NTNU-MCS/mcpowersimpy@v1.0"
 ```
 
 For development, from a checkout, with the tested library versions:
@@ -26,7 +27,8 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 python -m pip install -e ".[dev]" -c constraints/py3.12.txt   # py3.10.txt on Python 3.10
 ```
 
-The constraints files (`constraints/`) list the library versions that CI tests with.
+The constraints files ([constraints/](https://github.com/NTNU-MCS/mcpowersimpy/tree/main/constraints)) list the library versions
+that CI tests with.
 
 ## Quickstart
 
@@ -113,16 +115,21 @@ under any order of its units list. The examples and templates pass `mcpowersimpy
 ## Data and case packs
 
 `src/mcpowersimpy/share/data/generic/` contains data from public sources with the values cited,
-or synthetic data labelled as such (`SOURCES.md`). Project data and scenarios (configured
-simulators of a specific project) belong in a separate case pack that depends on this package
-(`docs/case_packs.md`, template `examples/case_pack_template/`).
+or synthetic data labelled as such
+([SOURCES.md](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/src/mcpowersimpy/share/data/generic/SOURCES.md)).
+Project data and scenarios (configured simulators of a specific project) belong in a separate
+case pack that depends on this package
+([docs/case_packs.md](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/docs/case_packs.md),
+template
+[examples/case_pack_template/](https://github.com/NTNU-MCS/mcpowersimpy/tree/main/examples/case_pack_template)).
 
 ## Citation
 
-Please cite the software (`CITATION.cff`): S. Sakhrieh and R. Skjetne, "mcpowersimpy: a generic,
-transparent system-level simulator of hybrid ship power systems", version 1.0, 2026. The earlier
-version of the simulator is described in S. Sakhrieh and R. Skjetne, "Modular Scenario-Driven
-Simulator for Hybrid-Electric Ship Power Systems", DeWaTra 2026.
+Please cite the software ([CITATION.cff](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/CITATION.cff)):
+S. Sakhrieh, C. Kamizoulis, M. Zadeh and R. Skjetne, "mcpowersimpy: a generic, transparent
+system-level simulator of hybrid ship power systems", version 1.0, 2026. The earlier version of
+the simulator is described in S. Sakhrieh and R. Skjetne, "Modular Scenario-Driven Simulator for
+Hybrid-Electric Ship Power Systems", DeWaTra 2026.
 
 ## Acknowledgement
 
@@ -136,4 +143,5 @@ Union nor the granting authority can be held responsible for them.
 
 ## License
 
-GNU General Public License v3.0 or later. See [LICENSE](LICENSE).
+GNU General Public License v3.0 or later. See
+[LICENSE](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/LICENSE).

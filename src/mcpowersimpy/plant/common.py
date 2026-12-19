@@ -238,8 +238,8 @@ class PlantUnit(Unit):
 class IdealConsumer(PlantUnit):
     """Consumer that turns all consumed electrical power into useful power.
 
-    P_int = -P_useful = -(sum of port powers), so P_loss = 0. Loads with a drive or other
-    conversion model are planned to set P_useful = eta * P (loss = drive loss, WP2).
+    P_int = -P_useful = -(sum of port powers), so P_loss = 0. Loads with a drive set
+    P_useful = eta * P (loss = drive loss; ``DriveConsumer``).
     """
 
     def internal_power_w(

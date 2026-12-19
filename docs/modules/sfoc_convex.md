@@ -25,14 +25,16 @@ p_max_pu S_r.
 
 | Method | Model | Properties |
 |---|---|---|
-| `hull` (default) | lower convex envelope of the samples (Andrew's monotone chain), piecewise linear | convex; equal to the plant at its vertices, below it elsewhere; `segments()` gives the LP epigraph form F >= s_i P + c_i |
+| `hull` (default) | lower convex envelope of the samples (Andrew's monotone chain), piecewise linear | convex; equal to the plant at its vertices, at or below it at every sample (between samples it may lie slightly above, see below); `segments()` gives the LP epigraph form F >= s_i P + c_i |
 | `quadratic` | least squares F = a + b P + c P^2 with c >= 0 (the quadratic fuel-rate form of Zahedi et al. 2014); with c < 0 unconstrained, the linear fit | convex and smooth; may lie above or below the plant |
 
 `max_dev_g_per_kwh` reports the largest gap |SFOC_model - SFOC_plant| over the samples.
 
-The hull is the model of record. It lies on or below the plant curve, so a strategy that plans
-with it under-predicts the fuel by up to `max_dev_g_per_kwh` times the energy (the run itself
-uses the measured curve, so the KPIs are not affected).
+The hull is the model of record. It lies on or below the plant curve at every sample, so a
+strategy that plans with it under-predicts the fuel by up to `max_dev_g_per_kwh` times the energy
+(the run itself uses the measured curve, so the KPIs are not affected). Between two samples the
+plant curve may dip below a hull chord: for the generic SST vessel genset with 200 samples the
+hull lies up to about 0.16 g/kWh above the plant there (`notebooks/calibration.ipynb`, Sec. 6).
 
 ## Sørensen variable-speed curve
 

@@ -7,6 +7,12 @@ name = "mcpowersimpy"
 version = "1.0"
 description = "Generic, transparent system-level simulator of hybrid ship power systems."
 authors = [
+  { name="Saber Sakhrieh" },
+  { name="Christos Kamizoulis" },
+  { name="Mehdi Zadeh" },
+  { name="Roger Skjetne" },
+]
+maintainers = [
   { name="Saber Sakhrieh", email="saber.sakhrieh@ntnu.no" },
 ]
 readme = "README.md"
@@ -20,7 +26,6 @@ classifiers = [
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Topic :: Scientific/Engineering",
 ]
@@ -38,6 +43,11 @@ dev = [
   "pytest>=8.0",
   "ruff>=0.14.10,<0.15",
 ]
+
+[project.urls]
+Repository = "https://github.com/NTNU-MCS/mcpowersimpy"
+Documentation = "https://github.com/NTNU-MCS/mcpowersimpy/blob/main/docs/README.md"
+Changelog = "https://github.com/NTNU-MCS/mcpowersimpy/blob/main/CHANGELOG.md"
 
 [project.scripts]
 mcpowersimpy = "mcpowersimpy.cli:main"

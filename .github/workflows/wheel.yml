@@ -1,0 +1,96 @@
+name: Wheel check
+
+# The release check, called by ci.yml (every push) and release.yml (version tags): build the wheel
+# and the sdist with the library versions of the constraints file, check the metadata (twine check)
+# and the contents, install the wheel (not editable) in a fresh environment and, outside the
+# checkout, run and verify every packaged example and template and the case-pack template's own
+# test against it. The checked files are kept as the artifact "dist".
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  MPLBACKEND: Agg
+
+jobs:
+  wheel:
+    name: wheel / ubuntu / Python 3.12
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build the wheel and the sdist
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install build twine==7.0.0 -c constraints/py3.12.txt
+          python -m build --outdir dist
+          python -m twine check --strict dist/*
+
+      - name: Check the distribution contents
+        run: |
+          python - <<'PY'
+          import glob, re, tarfile, zipfile
+          whl = zipfile.ZipFile(glob.glob("dist/*.whl")[0]).namelist()
+          sdist = [m.name for m in tarfile.open(glob.glob("dist/*.tar.gz")[0]).getmembers()]
+          bad = [n for n in whl + sdist if re.search("steesmat", n, re.I)]
+          outside = [n for n in whl if not n.startswith(("mcpowersimpy/", "mcpowersimpy-"))]
+          notebooks = [n for n in whl if n.endswith(".ipynb")]
+          assert not bad, f"project files in the distribution: {bad}"
+          assert not outside, f"wheel files outside the package: {outside}"
+          assert not notebooks, f"notebooks in the wheel: {notebooks}"
+          assert any(n.startswith("mcpowersimpy/share/examples/") for n in whl)
+          print(f"wheel {len(whl)} files, sdist {len(sdist)} entries: ok")
+          PY
+
+      - name: Install the wheel in a fresh environment
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip
+          "$RUNNER_TEMP/venv/bin/python" -m pip install dist/*.whl pytest -c constraints/py3.12.txt
+          cp -r examples/case_pack_template "$RUNNER_TEMP/case_pack_template"
+          # The template pins "mcpowersimpy >=1.0,<1.1": the installed wheel satisfies the pin.
+          "$RUNNER_TEMP/venv/bin/python" -m pip install "$RUNNER_TEMP/case_pack_template" \
+            -c constraints/py3.12.txt
+          "$RUNNER_TEMP/venv/bin/python" -m pip check
+
+      - name: Run and verify every example and template from the wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          "$RUNNER_TEMP/venv/bin/mcpowersimpy" examples
+          "$RUNNER_TEMP/venv/bin/mcpowersimpy" reports --out "$RUNNER_TEMP/reports" --jobs 2
+
+      - name: Case-pack template test from the wheel
+        working-directory: ${{ runner.temp }}/case_pack_template
+        run: |
+          "$RUNNER_TEMP/venv/bin/python" -c "import mcpowersimpy, sys; p = mcpowersimpy.__file__; print(p); sys.exit('site-packages' not in p)"
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q tests
+
+      - name: Keep the checked distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Upload the wheel reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-reports
+          path: |
+            ${{ runner.temp }}/reports/summary.md
+            ${{ runner.temp }}/reports/**/verify.md
+          retention-days: 14
+          if-no-files-found: warn

@@ -109,7 +109,7 @@ Usable current (F8): P_net(i) must be non-decreasing for the root search. If the
 maximum below i_max, the usable current i_cap is the first maximum, with a warning. i_cap is
 recomputed when the voltage decay has grown by 0.1 % of the reference stack voltage.
 
-Rating (change 2 of the WP3 plan): P_cap = `p_rated_w`, the maximum net rating (D4.2: the system
+Rating: P_cap = `p_rated_w`, the maximum net rating (D4.2: the system
 designation). `rating_check: reject` (default) refuses p_rated_w above the maximum P_net of the
 polarization and BoP model; `cap` warns and uses that maximum. `p_max_w` (default p_rated_w) is
 the load base of `hours_at_load` only.

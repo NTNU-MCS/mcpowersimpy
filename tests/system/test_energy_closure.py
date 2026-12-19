@@ -1,4 +1,4 @@
-"""Energy closure of every generic scenario (WP8; ROADMAP WP8 row).
+"""Energy closure of every generic scenario (D4.2 Ch. 8; ``docs/modules/verification.md``).
 
 Every runnable scenario under ``share/templates``, ``share/examples`` and
 ``tests/fixtures/scenarios`` closes its energy balance on two bases

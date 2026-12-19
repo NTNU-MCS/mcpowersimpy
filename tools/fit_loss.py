@@ -20,6 +20,8 @@ import yaml
 
 from mcpowersimpy.core.resources import data_root
 from mcpowersimpy.reporting.fit_report import (
+    GENERIC_NOTE,
+    GENERIC_TITLE,
     datasets_from_manifest,
     fit_dataset,
     generic_datasets,
@@ -35,7 +37,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--manifest", type=Path)
     ap.add_argument("--out", type=Path, default=ROOT / "docs/verification/fit_report.md")
-    ap.add_argument("--title", default="Loss-fit report: generic efficiency data")
+    ap.add_argument("--title", default=GENERIC_TITLE)
     ap.add_argument("--pass-fail", action="store_true", help="report pass or fail only")
     ap.add_argument(
         "--evidence",
@@ -58,7 +60,10 @@ def main() -> None:
     root = ROOT if args.manifest is not None else SHARE
     fits = [fit_dataset(d, root) for d in datasets]
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(render_markdown(fits, args.title, not args.pass_fail), encoding="utf-8")
+    note = GENERIC_NOTE if args.manifest is None else ""
+    args.out.write_text(
+        render_markdown(fits, args.title, not args.pass_fail, note), encoding="utf-8", newline="\n"
+    )
     from mcpowersimpy.verification.evidence import build_fit_evidence, dump
 
     if args.manifest is None:

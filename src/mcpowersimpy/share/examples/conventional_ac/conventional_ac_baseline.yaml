@@ -94,7 +94,7 @@ units:
       extrapolate_above_max: false
     fuel_power_basis: mechanical  # SFOC on engine shaft power P_int = D + P_gen
     engine_rated_power_w: 1100000.0  # rule: >= 1.0 MW + P_gen(1 pu) = 1.0666 MW, rounded up
-    co2_kg_per_kg_fuel: 3.206
+    fuel: diesel  # LHV and CO2 factor C_F 3.206 from fuels.csv (IMO MEPC.364(79))
 - name: hotel_tr
   type: AcTransformer
   ports:

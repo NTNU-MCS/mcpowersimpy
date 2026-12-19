@@ -1,4 +1,4 @@
-"""Mode-based network balance at L1 (ROADMAP Section 2.2; WP1 plan Section 3.3).
+"""Mode-based network balance at L1 (``docs/modules/network_balance.md``).
 
 Unknowns. For every island I the net active power x_I that its balancing set must deliver,
 and for AC islands the net reactive power y_I.

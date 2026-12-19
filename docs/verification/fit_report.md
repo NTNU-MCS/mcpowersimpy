@@ -2,6 +2,8 @@
 
 Target: efficiency within +-0.3 % absolute at every supplied point (D4.2 Ch. 8). Quadratic: P_loss = a0 + a1 x + a2 x^2, a_i >= 0, x in W or A at the reference port. Model of record: the quadratic if it meets the target, else the table (linear interpolation of the points).
 
+Reproduced step by step, with the error at every point and plots, in the calibration notebook [notebooks/calibration.ipynb](../../notebooks/calibration.ipynb) of the repository.
+
 | Dataset | Points | x | Reference | a0 (W) | a1 | a2 | Quadratic max abs error (%) | Quadratic | Model of record | Record max abs error (%) | Source |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | ghimire2022_generator | 20 | power | output | 7262.52 | 0.0310429 | 2.82511e-08 | 0.017 | pass | quadratic | 0.017 | Ghimire et al. 2022, Table VIII, sampled 5-100 % (scaled to 1 MW) |

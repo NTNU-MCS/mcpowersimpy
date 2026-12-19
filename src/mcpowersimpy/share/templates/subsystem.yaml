@@ -62,7 +62,7 @@ units:
     rp_ohm: 0.0127060
     tau_p_s: 44.4177
     # Alternative: SOH-, T- and SoC-dependent parameters (replace the three lines above):
-    # ecm: {type: linear_cell, file: share/data/generic/battery/tran2021_lfp_ecm_coefficients.csv,
+    # ecm: {type: linear_cell, file: "@generic/battery/tran2021_lfp_ecm_coefficients.csv",
     #       n_series: 242, n_parallel: 63,
     #       clamp: {soh_pct: [65, 100], t_c: [5, 45], soc_pct: [10, 90]}}
     i_discharge_max_a: 750.0

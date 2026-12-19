@@ -1,4 +1,4 @@
-"""Scenario overlays: ``extends`` with deep merge and removal (WP1 plan Section 3.5).
+"""Scenario overlays: ``extends`` with deep merge and removal (``docs/modules/scenario_schema.md``).
 
 A scenario file may name a base file with ``extends: <path>`` (relative to the file) or with a
 root-qualified ``extends: "@<root>/<path>"`` (for example

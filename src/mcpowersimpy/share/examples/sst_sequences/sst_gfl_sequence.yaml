@@ -65,7 +65,7 @@ units:
       extrapolate_below_min: true
     fuel_power_basis: mechanical
     engine_rated_power_w: 1100000.0  # rule: >= 1.0 MW + P_gen(1 pu), rounded up (SOURCES)
-    co2_kg_per_kg_fuel: 3.206
+    fuel: diesel  # LHV and CO2 factor C_F 3.206 from fuels.csv (IMO MEPC.364(79))
 - name: transformer
   type: AcTransformer
   ports: {primary: GEN_AC, secondary: MVAC}

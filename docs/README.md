@@ -58,6 +58,7 @@ tests of each part, with references.
 | [Examples and templates](verification/examples.md) | D4.2 Ch. 8 verdicts of every example and template |
 | [Time-step study](verification/dt_study.md) | sensitivity of the examples to the time step |
 | [Fit report](verification/fit_report.md) | loss fits of the generic efficiency data (+-0.3 %) |
+| [Calibration notebook](../notebooks/calibration.ipynb) | the fits step by step: error at every point, fit evidence, DAB table, generator loss, battery ECM scaling, SFOC convex hull |
 | [Generic EEMS](verification/generic_eems.md) | paired runs of the rule-based EEMS |
 
 ## Acknowledgement

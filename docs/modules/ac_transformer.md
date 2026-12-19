@@ -41,8 +41,10 @@ The tap position starts at `tap_index` and changes with the timeline event `tap`
 (`scenario_schema.md`). At L1 the bus voltages are held by the balancing units, so the tap acts on
 the ratio and on the secondary-voltage estimate (`v_secondary_est_pu`, flagged outside
 [v_secondary_min_pu, v_secondary_max_pu]); the losses follow the bus voltages. Propagating the
-voltage across the transformer is planned for v1.1 together with the bus voltage states. A
-supervisor tap command (PMS voltage control) is planned for WP4.
+voltage across the transformer is planned for v1.1 together with the bus voltage states. The
+EEMS moves the tap with `refs.tap(role, index)` (`eems_api.md`; rejected as `sequence_owned` while
+the unit belongs to an active PMS sequence). A closed-loop tap controller (automatic voltage
+control) is not part of v1.0.
 
 ## Limits
 

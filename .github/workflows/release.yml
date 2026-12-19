@@ -1,0 +1,40 @@
+name: Release
+
+# On a version tag (v*): check that the tag equals the package version, then build and check the
+# distribution (wheel.yml: constraints file, twine check, contents, every example and template and
+# the case-pack template verified from the installed wheel). Nothing is published: the release is
+# installed from the git tag.
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: tag equals the package version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compare the tag with pyproject.toml
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os, tomllib
+          with open("pyproject.toml", "rb") as f:
+              version = tomllib.load(f)["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          assert tag == f"v{version}", f"tag {tag} does not match version {version}"
+          print(f"tag {tag} = version {version}")
+          PY
+
+  check:
+    needs: version
+    uses: ./.github/workflows/wheel.yml

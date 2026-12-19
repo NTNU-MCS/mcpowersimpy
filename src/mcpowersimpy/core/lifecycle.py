@@ -1,4 +1,4 @@
-"""Unit lifecycle state machine (D4.2 module lifecycle; ROADMAP Section 2.1).
+"""Unit lifecycle state machine (D4.2 module lifecycle; ``docs/modules/unit_contract.md``).
 
 States: OFF, PRECHARGE, READY, RUN, STOPPING, FAULT. D4.2 names the stopped state STOPPED;
 here it is OFF (deviation No. 6 in ``docs/d42_deviations.md``).

@@ -1,4 +1,4 @@
-"""v1 simulation engine (WP1 plan Section 3.4; D4.2 Sec. 6.3 step pattern).
+"""v1 simulation engine (D4.2 Sec. 6.3 step pattern; ``docs/modules/engine.md``).
 
 Per plant step k at t_k (``core.timebase``):
 

@@ -3,13 +3,21 @@ message: "If you use mcpowersimpy, please cite it as below."
 type: software
 title: "mcpowersimpy: a generic, transparent system-level simulator of hybrid ship power systems"
 version: "1.0"
-date-released: "2026-12-17"
+date-released: "2026-12-31"
 license: GPL-3.0-or-later
 authors:
   - family-names: Sakhrieh
     given-names: Saber
     affiliation: "Norwegian University of Science and Technology (NTNU), Department of Marine Technology"
     orcid: "https://orcid.org/0009-0000-1798-9685"
+  - family-names: Kamizoulis
+    given-names: Christos
+    affiliation: "Norwegian University of Science and Technology (NTNU), Department of Marine Technology"
+    orcid: "https://orcid.org/0009-0004-3085-3271"
+  - family-names: Zadeh
+    given-names: Mehdi
+    affiliation: "Norwegian University of Science and Technology (NTNU), Department of Marine Technology"
+    orcid: "https://orcid.org/0000-0002-9790-537X"
   - family-names: Skjetne
     given-names: Roger
     affiliation: "Norwegian University of Science and Technology (NTNU), Department of Marine Technology"

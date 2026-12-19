@@ -15,7 +15,13 @@ from mcpowersimpy.core.contract import PortFlow
 from mcpowersimpy.core.efficiency import ETA_FIT_TOL
 from mcpowersimpy.core.registry import default_registry
 from mcpowersimpy.core.resources import data_root
-from mcpowersimpy.reporting.fit_report import fit_dataset, generic_datasets, render_markdown
+from mcpowersimpy.reporting.fit_report import (
+    GENERIC_NOTE,
+    GENERIC_TITLE,
+    fit_dataset,
+    generic_datasets,
+    render_markdown,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 REG = default_registry()
@@ -52,8 +58,7 @@ def test_table_model_reproduces_the_points(name: str) -> None:
 
 
 def test_tracked_fit_report_is_current() -> None:
-    title = "Loss-fit report: generic efficiency data"
-    expected = render_markdown(list(FITS.values()), title)
+    expected = render_markdown(list(FITS.values()), GENERIC_TITLE, note=GENERIC_NOTE)
     text = (ROOT / "docs/verification/fit_report.md").read_text(encoding="utf-8")
     assert text.replace("\r\n", "\n") == expected
 

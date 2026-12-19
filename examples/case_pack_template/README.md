@@ -46,8 +46,8 @@ case_pack_template/
    pass it to verify (`--fit-evidence`). A time-step study of the pack's scenarios:
    `python tools/dt_study.py --root @<root>/scenarios --json FILE --md FILE` in a checkout of
    mcpowersimpy, then `mcpowersimpy verify RUN --dt-study FILE`.
-7. **CI.** Copy `.github/workflows/ci.yml` to the pack's repository and set the release it is
-   pinned to.
+7. **CI.** Copy `.github/workflows/ci.yml` to the pack's repository and set the release tag it
+   installs (`REF`, within the pin of step 2).
 
 Try the template here: `pip install examples/case_pack_template`, then
 `python -m pytest examples/case_pack_template/tests` or

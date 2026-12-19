@@ -23,7 +23,7 @@ Loss models P_loss(x) (D4.2 quadratic loss fits):
 In both cases P_loss = P_A + P_B >= 0. Given P_B, P_A follows from a bracketed root search;
 P_A - P_loss(P_A) is increasing for every physical loss model (dP_loss/dP < 1). The standby loss
 a0 is drawn while the unit is in RUN at zero transfer, from the port whose power is not
-prescribed (decision D5 of the WP2 plan). x = |P_A| or |I_A|, with I = |P| / V on DC ports and
+prescribed. x = |P_A| or |I_A|, with I = |P| / V on DC ports and
 I = |P| / (sqrt(3) V_LL) on AC ports at the bus voltage.
 
 | type | axis | model |

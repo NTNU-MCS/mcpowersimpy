@@ -57,14 +57,10 @@ profiles (each marked synthetic above).
 | `tests/fixtures/data/load_profiles/lvac_step_profile.csv` | LVAC load steps | Synthetic test profile | GPL-3.0-or-later | 2026-05-19 | None |
 | `tests/fixtures/data/load_profiles/ship_mvdc_lvac_profile.csv` | MVDC propulsion and LVAC hotel load steps | Synthetic test profile | GPL-3.0-or-later | 2026-05-19 | None |
 
-The fuel-cell curves stored in `share/data/generic/fuel_cell/` before WP0 were project partner data
-and were removed in WP0. The present files (WP3) are taken from the public sources listed above
-only.
-
-Loss fits of the efficiency curves against the +-0.3 % target: `docs/verification/wp2_fit_report.md`
-(`tools/fit_loss.py`). The four synthetic converter curves and the six Ghimire et al. (2022)
-component curves meet the target with a quadratic loss fit; the Chen et al. (2023) DAB curves do
-not (table model of record).
+Loss fits of the efficiency curves against the +-0.3 % target: `docs/verification/fit_report.md`
+(`tools/fit_loss.py`; reproduced step by step in `notebooks/calibration.ipynb` of the repository).
+The six Ghimire et al. (2022) component curves meet the target with a quadratic loss fit; the
+Chen et al. (2023) DAB curves do not (table model of record).
 
 ## Plant parameters in generic scenarios
 

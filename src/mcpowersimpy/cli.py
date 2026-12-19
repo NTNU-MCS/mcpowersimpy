@@ -209,7 +209,10 @@ def _snapshot_compare(args: argparse.Namespace) -> int:
 
 
 def _parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="mcpowersimpy", description=__doc__.split("\n")[0])
+    p = argparse.ArgumentParser(
+        prog="mcpowersimpy",
+        description="Simulate, verify and report hybrid ship power systems (docs/modules/cli.md).",
+    )
     sub = p.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="run a scenario and write the run folder")
     r.add_argument("scenario", help="schema v1 YAML scenario file")

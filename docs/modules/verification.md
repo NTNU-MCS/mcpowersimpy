@@ -10,6 +10,18 @@ forms one verdict per item from the run folder and the evidence files, writes `v
 `verify.md`, and `mcpowersimpy report` adds the verdict table to `kpi_report.md`. A run is
 verified when no item is FAIL.
 
+## Verification and validation
+
+Version 1.0 implements the D4.2 Ch. 8 verification: the "verified" list, items 1 to 6, as
+described on this page. D4.2 Ch. 8 also defines validation, the comparison of the simulator
+outputs with measurements, progressing from component validation to subsystem validation and
+system validation, with targets that include an SoC tracking error of at most 1 % absolute and a
+hydrogen use within 3 % relative to the measurements over a profile. Validation needs measured
+data from the Energy House tests; it is planned after those tests, and its results are planned
+to be reported with a later release. A verified run therefore states that the results are
+consistent with the model equations, the data and the limits; it does not state that the model
+reproduces a measured system.
+
 ## Verdicts
 
 | Verdict | Meaning |

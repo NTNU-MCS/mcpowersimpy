@@ -6,8 +6,11 @@ name: KPI reports
 # time-step study is long (about 20 min on four cores) and runs on manual dispatch only.
 
 on:
+  # Branch pushes run when one of the listed paths changes; version tags always run (GitHub does
+  # not evaluate path filters for tag pushes).
   push:
-    branches: [v1-dev]
+    branches: [main, v1-dev]
+    tags: ["v*"]
     paths:
       - "src/**"
       - "tests/fixtures/**"

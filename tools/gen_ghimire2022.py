@@ -10,12 +10,10 @@ share/data/generic/efficiency/ghimire2022_quadratic_loss_fits.csv.
 
 from __future__ import annotations
 
-from pathlib import Path
-
+from mcpowersimpy.core.resources import data_root
 from mcpowersimpy.reporting.ghimire2022 import LOAD_GRID_PCT, fit_component, load_models
 
-ROOT = Path(__file__).resolve().parents[1]
-G = ROOT / "src" / "mcpowersimpy" / "share" / "src" / "mcpowersimpy" / "share" / "data" / "generic"
+G = data_root("generic")
 
 
 def main() -> None:
@@ -30,7 +28,7 @@ def main() -> None:
         ]
         out = G / m.group / f"ghimire2022_{m.component}_eta_vs_load.csv"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        out.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         cf = fit_component(m)
         f = cf.fit
         rows.append(
@@ -40,7 +38,7 @@ def main() -> None:
         )
         print(rows[-1])
     (G / "efficiency" / "ghimire2022_quadratic_loss_fits.csv").write_text(
-        "\n".join(rows) + "\n", encoding="utf-8"
+        "\n".join(rows) + "\n", encoding="utf-8", newline="\n"
     )
 
 

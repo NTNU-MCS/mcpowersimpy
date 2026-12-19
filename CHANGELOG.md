@@ -1,10 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
-[Semantic Versioning](https://semver.org/).
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are numbered major.minor. All
+1.x releases keep the interfaces listed under "Interfaces kept stable in 1.x"; a minor release adds
+features and fixes without breaking them.
 
-## [1.0] - 2026-12-17
+## [1.0] - 2026-12-31
 
 First public release: a generic, transparent, system-level simulator of hybrid ship power
 systems, the public simulation library of STEESMAT deliverable D4.4 (specification: D4.2 "Report
@@ -45,7 +46,9 @@ Every example and template passes `mcpowersimpy verify` (D4.2 Ch. 8 items 1 to 6
 `docs/verification/examples.md`); every generic scenario closes its energy balance on the
 terminal and the SoC basis and is independent of the order of its units; all curated examples
 lie within the time-step study bounds (`docs/verification/dt_study.md`); the generic rule-based
-EEMS is assessed by paired runs (`docs/verification/generic_eems.md`). CI runs the test suite on
+EEMS is assessed by paired runs (`docs/verification/generic_eems.md`); the calibration notebook
+(`notebooks/calibration.ipynb`) reproduces the loss fits and their fit evidence from the generic
+data. CI runs the test suite on
 Linux and Windows with Python 3.10 and 3.12 and the library versions of `constraints/`, verifies
 every example from the installed wheel and regenerates the KPI reports.
 
@@ -54,8 +57,9 @@ every example from the installed wheel and regenerates the KPI reports.
 Online co-simulation with a hydrodynamic model (offline traces are supported), L2 dynamics
 (genset swing equation, DC-link voltage), thruster allocation and DP power, actuation latency,
 per-island Newton convergence, DC droop for parallel DC/DC converters, overlay deletion of
-mapping keys, a sourced OCV curve for the generic battery, a calibration notebook, strategic
-loading with genset disconnection and optimised EEMS strategies (STEESMAT T4.4).
+mapping keys, a sourced OCV curve for the generic battery, strategic loading with genset
+disconnection and optimised EEMS strategies (STEESMAT T4.4). Validation against measurements
+(D4.2 Ch. 8: component, subsystem and system validation) is planned after the Energy House tests.
 
 ## Development summaries (WP0 to WP9)
 
@@ -68,9 +72,14 @@ and verification records ship in the wheel with the data roots `@mcpowersimpy/` 
 and root-qualified `extends`; the commands `reports`, `snapshot` and `examples`; the case-pack
 template; a CI job that verifies every example from the installed wheel; the constraints files of
 the tested library versions; `verify --fit-evidence` adds to the packaged evidence; release
-records (CITATION, CONTRIBUTING, user guide, docs index, EU acknowledgement). KPIs: unchanged
-except the mission template (a recharge shown on purpose); the move to the library versions of the
-constraints files changed no KPI, event or verdict of the generic scenarios.
+records (CITATION, CONTRIBUTING, user guide, docs index, EU acknowledgement); the calibration
+notebook; a release workflow that checks the tag against the package version and the
+distribution built from the tag; the genset examples
+and templates declare `fuel: diesel` instead of an equal CO2 factor (fuel energy now reported;
+fuel mass and CO2 unchanged; SST vessel regression reference re-captured for the scenario hash).
+KPIs: unchanged except the mission template (a recharge shown on purpose) and the fuel-energy
+keys above; the move to the library versions of the constraints files changed no KPI, event or
+verdict of the generic scenarios.
 
 WP8 (verification) is complete: a generic rule-based EEMS (`GensetPeakShaving`) configured by unit
 lists runs unchanged on the SST vessel and on both sides of the scale-up exemplar (D4.2 Ch. 7;

@@ -1,4 +1,4 @@
-"""Scenario schema v1 (strict; WP1 plan Section 3.5).
+"""Scenario schema v1 (strict; ``docs/modules/scenario_schema.md``).
 
 Every model rejects unknown keys and non-finite numbers. Unit parameters are validated against
 the ``Params`` model of the unit type in the registry, which is passed in the validation context
