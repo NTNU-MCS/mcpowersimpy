@@ -11,13 +11,13 @@ start of the step (SoC s, polarization voltage v_p, SoH h, temperature T)
     P_int = v_oc i_eff - P_C,  P_C = v_p (i - v_p / r_p)   (power into the RC capacitor)
     P_loss = P_dc + P_int = r0 i^2 + v_p^2 / r_p + (1 - eta_c) v_oc |i| [i < 0] >= 0
 
-The last term (WP8) is the charge-efficiency (coulombic) loss: on charge the SoC rises by
-eta_c of the charge, so only v_oc i_eff enters the chemical store; until WP7 P_int booked
-v_oc i and the closure omitted that part. Only the booking changed: SoC, current, terminal
-power, polarization, temperature (the thermal model keeps the ohmic loss) and SoH are as before.
+The last term is the charge-efficiency (coulombic) loss: on charge the SoC rises by
+eta_c of the charge, so only v_oc i_eff enters the chemical store and the closure books the
+(1 - eta_c) part as a loss. The booking does not change SoC, current, terminal power,
+polarization, temperature (the thermal model keeps the ohmic loss) or SoH.
 Channels ``P_ocv_W`` = v_oc i_eff and ``P_eta_c_W`` = (1 - eta_c) v_oc |i| on charge.
 
-State update (v_p explicit Euler as in the reference model; T exact):
+State update (v_p explicit Euler; T exact):
 
     v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)
     s   <- clip(s - dt eta i / (3600 h Q_nom), soc_min, soc_max),  eta = 1 (i >= 0), eta_c (i < 0)
@@ -26,7 +26,7 @@ State update (v_p explicit Euler as in the reference model; T exact):
 
 with the life model of Wang et al. (2011), B(r, T) = A(r) exp((-E_a + b r) / (R T)), evaluated
 at cell level (HES background note): r = i / Q_nom is the pack C-rate, equal to the cell C-rate,
-and dAh = r C_cell dt / 3600 the cell Ah-throughput of a discharge step (no ageing on charge).
+and dAh = r C_cell dt / 3600 the cell Ah-throughput of a discharge step (no aging on charge).
 The constants are for LiFePO4 cells and must be refitted for other chemistries.
 
 Current limits (magnitudes), with C-rates on the nominal capacity (D4.2 r = I_b / C_nom):
@@ -48,8 +48,8 @@ law R0, R1, C1 (SOH, T, SOC) scaled to the pack, evaluated once per step at the 
 SOH, temperature (thermal state, else ``soh_model.temperature_c``, else 25 degC) and SoC; all
 equations above use these values.
 
-Change from the reference model: the terminal voltage uses v_p at the start of the step, so the terminal power
-equals the solved port power (the reference model used the updated v_p, which left a bus residual).
+The terminal voltage uses v_p at the start of the step, so the terminal power equals the solved port
+power.
 """
 
 from __future__ import annotations
@@ -159,7 +159,7 @@ class BatteryPackParams(_Strict):
     vp_init_v: float = 0.0
     i_init_a: float = 0.0
     q_nom_ah: float = Field(1000.0, gt=0.0)
-    # Nominal pack voltage (datasheet) for E_nom = Q_nom V_nom; default OCV(SoC = 0.5) (WP5).
+    # Nominal pack voltage (datasheet) for E_nom = Q_nom V_nom; default OCV(SoC = 0.5).
     v_nom_v: float | None = Field(None, gt=0.0)
     eta_c: float = Field(0.98, gt=0.0, le=1.0)
     soc_min: float = Field(0.05, ge=0.0, le=1.0)
@@ -391,7 +391,7 @@ class BatteryPack(PlantUnit):
 
     def power_range_w(self, ctx: StepContext) -> tuple[float, float]:
         """Battery power range p_b from the power, SoC and current limits, without the current
-        ramp (reference-model ``available_p_range_pu``; used by supervisors)."""
+        ramp (used by supervisors)."""
         c = self.cfg
         s = self.bus_of(ctx, "dc").base.s_base_va
         pmin, pmax = c.p_min_pu * s, c.p_max_pu * s
@@ -437,7 +437,7 @@ class BatteryPack(PlantUnit):
         return self.ocv_v(self.soc) * self.i_eff(i) - p_cap
 
     def i_eff(self, i: float) -> float:
-        """Current that changes the SoC: i on discharge, eta_c i on charge (WP8 booking)."""
+        """Current that changes the SoC: i on discharge, eta_c i on charge."""
         return i if i >= 0.0 else self.cfg.eta_c * i
 
     # -- state laws ----------------------------------------------------------------------------

@@ -7,7 +7,7 @@ loaded first (recursively; cycles are an error) and the file is merged onto it:
 
 - mappings merge key by key, recursively; a mapping that changes its ``type`` (for example
   ``supervisor`` with another strategy, or an ``efficiency`` model of another kind) replaces the
-  base mapping, as a named item that changes ``type`` does (WP8);
+  base mapping, as a named item that changes ``type`` does;
 - the top-level lists ``units``, ``buses`` and ``ties`` merge item by item on ``name``:
   an item with a new name is appended; an item with an existing name is deep-merged into it,
   unless it changes ``type``, in which case it replaces the base item; an item

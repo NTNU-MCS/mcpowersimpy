@@ -1,4 +1,4 @@
-"""Trace writer: data file and sidecar, trace format version 1 (WP6; ``docs/modules/load_traces.md``).
+"""Trace writer: data file and sidecar, trace format version 1 (``docs/modules/load_traces.md``).
 
 ``write_trace`` writes a time column ``t_s`` and float columns to CSV (shortest round-trip
 decimal of every float, so a reader with correctly rounded parsing gets the same doubles) or
@@ -52,7 +52,7 @@ def write_trace(
     *,
     t_end_s: float | None = None,
     source: dict[str, Any] | None = None,
-    licence: str = "GPL-3.0-or-later",
+    license: str = "GPL-3.0-or-later",
     generator: dict[str, Any] | None = None,
     created_utc: str | None = None,
 ) -> dict[str, Any]:
@@ -104,7 +104,7 @@ def write_trace(
             for n, a in cols.items()
             if info[n].get("unit") == "W"
         },
-        "licence": licence,
+        "license": license,
         "source": source or {},
     }
 

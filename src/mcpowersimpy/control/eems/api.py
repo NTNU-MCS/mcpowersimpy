@@ -81,7 +81,7 @@ class BusObs:
     f_hz: float | None
     p_in_w: float
     i_a: float
-    energised: bool
+    energized: bool
     residual_pu: float
     unserved_w: float
     base: BusBase

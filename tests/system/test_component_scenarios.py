@@ -1,4 +1,4 @@
-"""WP2 generic scenarios: each shows the behaviour stated in its header (hand-checked values)."""
+"""Generic scenarios: each shows the behavior stated in its header (hand-checked values)."""
 
 from __future__ import annotations
 

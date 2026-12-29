@@ -1,7 +1,7 @@
 """Isolated DC/DC converter of the fuel-cell interface (v1 contract; D4.2 Sec. 4.3.2, L1).
 
 Ports ``dc_in`` (fuel-cell stack side) and ``dc_out`` (LVDC). Two-port and efficiency axis as
-``DcDcConverter`` (default axis: power at dc_out, as in the reference model). D4.2 converter-only map
+``DcDcConverter`` (default axis: power at dc_out). D4.2 converter-only map
 (option A): ``quadratic_loss`` at dc_out, p_loss = d0 + d1 |p_out| + d2 p_out^2,
 p_in = p_out + p_loss, eta_dcfc = p_out / p_in. With i = -P_dc_out / V_out (current injected
 into the LVDC bus, D4.2 i_lvdc) the limits at dc_out are
@@ -23,15 +23,15 @@ bus absorbs the surplus. The network build warns when a ``FuelCell`` in ``Vdc`` 
 larger minimum than ``p_in_min_w``, or when the converter's power ramp at dc_out exceeds the
 power ramp of that fuel cell (the stack-side change is larger by the converter loss).
 
-Start-up (WP4, option A): the minimum draw is "armed" once the stack-side draw has reached
+Start-up (option A): the minimum draw is "armed" once the stack-side draw has reached
 ``p_in_min_w`` in RUN. After a start through the lifecycle it ramps in: where the minimum and the
 ramps do not overlap, the ramps take precedence until the minimum is reached; after that the
-minimum takes precedence as above. A converter configured to start in RUN starts armed (WP3
-behaviour); leaving RUN or mode ``standby`` disarms it. Optional interlock (``interlock_voltage_windows``): zero
+minimum takes precedence as above. A converter configured to start in RUN starts armed (as
+behavior); leaving RUN or mode ``standby`` disarms it. Optional interlock (``interlock_voltage_windows``): zero
 window while the stack voltage is outside [v_fc_min_pu, v_fc_max_pu] or the LV voltage outside
 [v_min_pu, v_max_pu].
 
-Modes (reference-model names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current reference
+Modes (D4.2 names in brackets): ``P`` (CP; reference at dc_out), ``I`` (CC; current reference
 i_lvdc*, positive into LVDC as in D4.2; initial value ``i_set_a``, then the timeline event
 ``current_reference`` or the supervisor command ``set_current``), ``Vdc`` (CV; regulates dc_out
 at v_ref clipped to [v_min_pu, v_max_pu]; ideal regulation at L1, the D4.2 PI voltage loop is

@@ -1,4 +1,4 @@
-# Fuel-cell chain (option A) started by a PMS sequence, with a fault rule (WP4). Overlay of
+# Fuel-cell chain (option A) started by a PMS sequence, with a fault rule. Overlay of
 # fc_bess_lvdc_trip.yaml: the stack and its converter start from OFF (synthetic warm-up 30 s,
 # converter pre-charge 2 s; illustrative values). The converter runs only when the stack runs
 # (permissive); its minimum draw ramps in (fc_lvdc_conv.md, start-up), then the request is ramped

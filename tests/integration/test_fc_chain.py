@@ -1,4 +1,4 @@
-"""Fuel-cell chains (WP3 step c): option A (FuelCell in Vdc + FcLvdcConv) against option B
+"""Fuel-cell chains: option A (FuelCell in Vdc + FcLvdcConv) against option B
 (FuelCellSystem), minimum load in option A, stack-current limit at the published stack voltage,
 no power into the stack.
 
@@ -20,7 +20,7 @@ from mcpowersimpy.config.schema import validate_scenario
 from mcpowersimpy.core.engine import Engine
 
 QUAD = {"type": "quadratic_loss", "a0_w": 200.0, "a1": 0.02}
-FARADAY = {"basis": "faraday", "n_cells": 400, "fuel_utilisation": 0.95}
+FARADAY = {"basis": "faraday", "n_cells": 400, "fuel_utilization": 0.95}
 REFS = [-10.0e3, -30.0e3, -45.0e3]  # LVDC references (W, port power of the delivering unit)
 
 
@@ -274,7 +274,7 @@ def test_no_power_flows_into_the_stack(tmp_path: Path) -> None:
         assert r["unit.stack.dc.P_W"] == pytest.approx(-200.0, rel=1e-9)  # the stack delivers
         assert r["unit.conv.flag_limiting"] == 1.0
     # Bidirectional window (p_min_pu = -1): the transfer clip of the network balance reduces the
-    # reverse request until nothing flows into the stack (WP4). The converter then draws only
+    # reverse request until nothing flows into the stack. The converter then draws only
     # its own loss from LVDC: P_out = a0 / (1 - a1) = 200 / 0.98 W, P_in = 0; the remainder of
     # the 10 kW request is booked as clipped (not curtailed or unserved).
     doc = option_a(stack(tmp_path), {"efficiency": QUAD}, [10.0e3, 10.0e3])
@@ -289,7 +289,7 @@ def test_no_power_flows_into_the_stack(tmp_path: Path) -> None:
         assert r["unit.conv.flag_limiting"] == 1.0
 
 
-# -- WP4: interlock on trip, start-up from OFF ----------------------------------------------------
+# -- Interlock on trip, start-up from OFF ----------------------------------------------------
 
 TRIP_SCENARIO = (
     Path(__file__).resolve().parents[2]
@@ -309,7 +309,7 @@ def run_rows(doc: dict[str, Any], base_dir: Path) -> tuple[Any, list[dict[str, f
 
 
 def test_fc_trip_stops_the_converter_with_one_event() -> None:
-    """WP3 used two events at 120 s (stack TRIP, converter STOP). With the bus-loss interlock the
+    """Used two events at 120 s (stack TRIP, converter STOP). With the bus-loss interlock the
     stack TRIP alone stops the converter in the same step; every channel equals the two-event
     run exactly."""
     base = TRIP_SCENARIO.parent

@@ -1,4 +1,4 @@
-"""GensetPeakShaving (WP8) on the full SST chain of ``full_chain_bess`` (genset 1 MVA, transformer,
+"""GensetPeakShaving on the full SST chain of ``full_chain_bess`` (genset 1 MVA, transformer,
 AFE, DAB holding LVDC, BESS converter as Vdc backup, inverter; constant efficiencies).
 
 A 400 kW load step on MVDC from 20 s to 50 s lifts the genset above the start level 0.85; the

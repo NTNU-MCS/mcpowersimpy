@@ -1087,6 +1087,6 @@
  },
  "metadata": {
   "git_commit_base": "a399860",
-  "note": "Reference-model plant classes (mcpowersimpy.legacy, removed in WP1 step 7) stepped once at fixed operating points; captured by tests/unit/test_plant_golden.py before the removal. Keys: [the reference model type, bus, params (file paths as base names), setpoint, dt, t, in_bus, out_bus]."
+  "note": "Golden values of plant units stepped once at fixed operating points (regression reference of tests/unit/test_plant_golden.py). Keys: [type name of the case, bus, params (file paths as base names), setpoint, dt, t, in_bus, out_bus]."
  }
 }

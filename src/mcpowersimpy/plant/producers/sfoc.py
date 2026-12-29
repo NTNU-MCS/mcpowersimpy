@@ -141,7 +141,7 @@ def _csv_points(
 
 
 def build_sfoc(spec: BaseModel | None, provenance: list[dict[str, Any]]) -> SfocCurve:
-    """Build the SFOC curve of a validated spec; None gives 200 g/kWh (reference-model default)."""
+    """Build the SFOC curve of a validated spec; None gives 200 g/kWh (default)."""
     if spec is None:
         return SfocCurve((0.0,), (200.0,))
     if isinstance(spec, ConstantSfocSpec):
@@ -182,7 +182,7 @@ def build_sfoc(spec: BaseModel | None, provenance: list[dict[str, Any]]) -> Sfoc
     )
 
 
-# -- convex fuel models for EEMS strategies (WP5) ------------------------------------------------
+# -- convex fuel models for EEMS strategies ------------------------------------------------
 
 
 @dataclass(frozen=True)
@@ -190,7 +190,7 @@ class ConvexFuelModel:
     """Convex fuel-rate model F(P) of a genset, P the electrical output (W), F in kg/s.
 
     Convexity matters for the fuel rate F(P) = SFOC(P) P, not for SFOC(P): an EEMS that adds
-    fuel rates of several gensets and minimises their sum needs F convex (an LP needs F piecewise
+    fuel rates of several gensets and minimizes their sum needs F convex (an LP needs F piecewise
     linear and convex). The measured curve of the plant is kept; only strategies use this model.
 
     - ``hull``: lower convex envelope of the samples (P_j, F_j) of the plant mapping on the window

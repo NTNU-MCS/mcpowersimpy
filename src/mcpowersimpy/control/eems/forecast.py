@@ -1,11 +1,11 @@
-"""Demand forecast of the EEMS (WP5; D4.2 Sec. 6.4 ``forecast(h)``).
+"""Demand forecast of the EEMS (D4.2 Sec. 6.4 ``forecast(h)``).
 
 Grid: t_j = t + j step (rounded to 1 ns as the engine time base), j = 0 .. N - 1,
 N = ceil(h / step).
 
 - ``perfect``: each consumer's ``forecast_p_w(t_j)`` (``TimeSeriesLoad``: its profile;
   ``ConstantPowerLoad``: ``p_w``; ``StochasticHotelLoad``: base and block loads without the
-  coloured noise), times its on/off state: the present state (running and not in mode ``off`` or
+  colored noise), times its on/off state: the present state (running and not in mode ``off`` or
   ``standby``), then the timeline events on that consumer after t (``mode`` off/standby or
   ``lifecycle`` STOP/TRIP switch it off; another mode or START/RUN switch it on). A consumer
   without the hook holds its present reference. Reference events are not forecast.

@@ -1,4 +1,4 @@
-# Back-to-back power circulation loop (WP4 commit a; generic ratings and names).
+# Back-to-back power circulation loop (generic ratings and names).
 # LVDC -> LV inverter (Vf, forms LVAC) -> transformer -> MVAC -> AFE (Vdc on MVDC) -> DAB (P) ->
 # LVDC. The DAB reference sets the circulated power; the battery behind its DC/DC converter
 # (Vdc on LVDC) supplies the loop losses and the LVAC hotel load. At 20 s the DAB reference

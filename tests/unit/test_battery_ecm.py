@@ -1,4 +1,4 @@
-"""ECM parameter hook of BatteryPack (WP7 D5): constant default, linear cell law (Tran et al.
+"""ECM parameter hook of BatteryPack: constant default, linear cell law (Tran et al.
 2021 form) scaled from cell to pack, clamping, temperature source, channels and the Ghimire et
 al. (2022) steady-state efficiency cross-check through the pack."""
 

@@ -1,4 +1,4 @@
-"""Measurement layer in a run (WP5): the baseline ``SocChargePlan`` reads the battery SoC through
+"""Measurement layer in a run: the baseline ``SocChargePlan`` reads the battery SoC through
 the legacy view, which applies latency and noise; without rules the run is unchanged."""
 
 from __future__ import annotations

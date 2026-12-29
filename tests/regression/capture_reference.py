@@ -3,7 +3,7 @@
 Usage (from the repository root):
     python tests/regression/capture_reference.py sst_vessel [--note TEXT]
 
-The reference is a behaviour snapshot: a deliberate physics change that shifts its KPIs (for
+The reference is a behavior snapshot: a deliberate physics change that shifts its KPIs (for
 example a model correction) is re-captured with this script and recorded in CHANGELOG.md.
 """
 

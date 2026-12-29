@@ -18,7 +18,7 @@ plugins add names through the entry-point group `mcpowersimpy.strategies`.
 | `GensetPeakShaving` | `control.eems.strategies.peak_shaving` | Generic rule-based EEMS: genset peak shaving and low-load recharge by BESS converters, configured by unit lists (`docs/modules/genset_peak_shaving.md`) |
 | `SocChargePlan` | `control.eems.strategies.soc_charge` | Charging of a battery towards a SoC reference through a DC/DC converter (below) |
 
-Both are rule-based baselines. The D4.2 KPI targets are assessed with optimised strategies in
+Both are rule-based baselines. The D4.2 KPI targets are assessed with optimized strategies in
 T4.4; such strategies (including strategic loading with genset disconnection after Miyazaki et al.,
 2016) are planned as plugins (v1.1 or T4.4).
 
@@ -38,10 +38,10 @@ The reference sink of the API (`io.refs`) collects the commands of one EEMS run 
 A unit holds one reference command per run; the last of `follow` and `follow_current` wins. On
 restore the configured mode, power reference, current reference, tap and setpoints return. The
 output port is the class default `Unit.output_port()`, independent of a grid-forming mode or a
-regulated-port choice (WP4).
+regulated-port choice.
 
 A unit in mode `P` or `I` leaves the balancing set of its island; the other balancing units of the
-island take over. A command that leaves an energised island without balancing unit stops the
+island take over. A command that leaves an energized island without balancing unit stops the
 run (`TopologyError`).
 
 ## SocChargePlan
@@ -74,4 +74,3 @@ LVDC.
 - M. R. Miyazaki, A. J. Sørensen and B. J. Vartdal, "Reduction of Fuel Consumption on Hybrid
   Marine Power Plants by Strategic Loading With Energy Storage Devices," IEEE Power and Energy
   Technology Systems Journal, 2016.
-- WP1 decision D5 (supervisors issue commands; bus-role mapping).

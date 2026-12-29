@@ -1,4 +1,4 @@
-"""Full-precision KPI snapshots of scenario runs and their comparison (WP5 tool, package API WP9).
+"""Full-precision KPI snapshots of scenario runs and their comparison (repository tool and package API).
 
 ``capture`` runs every scenario of the given roots (folders or ``@<root>/<path>``; discovery as
 ``config.discovery``) in a process pool and stores, per scenario label, the SHA-256 of the file
@@ -51,7 +51,7 @@ def flatten(obj: Any, prefix: str = "") -> dict[str, Any]:
 
 
 def text_sha256(path: Path) -> str:
-    """SHA-256 of a text file with line endings normalised to LF."""
+    """SHA-256 of a text file with line endings normalized to LF."""
     return hashlib.sha256(Path(path).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
@@ -80,22 +80,22 @@ def run_one(path: Path | str, extra: Extra | None = None) -> dict[str, Any]:
     return entry
 
 
-def _run_labelled(args: tuple[str, str]) -> tuple[str, dict[str, Any]]:
+def _run_labeled(args: tuple[str, str]) -> tuple[str, dict[str, Any]]:
     label, path = args
     return label, run_one(path)
 
 
 def capture(files: dict[str, Path], jobs: int = 4) -> dict[str, Any]:
-    """Snapshot of the labelled scenario files (``config.discovery.labelled_scenarios``)."""
+    """Snapshot of the labeled scenario files (``config.discovery.labeled_scenarios``)."""
     import mcpowersimpy
 
     t0 = time.perf_counter()
     work = [(label, str(p)) for label, p in sorted(files.items())]
     if jobs > 1:
         with ProcessPoolExecutor(jobs) as ex:
-            results = dict(ex.map(_run_labelled, work))
+            results = dict(ex.map(_run_labeled, work))
     else:
-        results = dict(map(_run_labelled, work))
+        results = dict(map(_run_labeled, work))
     return {
         "snapshot_version": SNAPSHOT_VERSION,
         "package_version": mcpowersimpy.__version__,

@@ -1,4 +1,4 @@
-# Edited after migration (WP1 step 5): mvdc_source balances MVDC, which the reverse DAB in mode
+# Edited after migration: mvdc_source balances MVDC, which the reverse DAB in mode
 # P does not regulate; it carries only the difference between the load and the DAB delivery.
 schema_version: 1
 meta:

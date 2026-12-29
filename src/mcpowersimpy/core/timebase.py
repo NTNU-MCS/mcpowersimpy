@@ -1,4 +1,4 @@
-"""Fixed-step timebase with multi-rate tasks and a time-ordered event queue (WP1 step 5).
+"""Fixed-step timebase with multi-rate tasks and a time-ordered event queue.
 
 Step k runs at t_k = round(k * dt, 9) for k = 0 .. steps - 1. A task with period n steps runs at
 the steps with k mod n = 0. A timeline event with time t_e is due at the first step with

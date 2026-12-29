@@ -42,7 +42,7 @@ Optional sidecar `<stem>.meta.json` next to the data file:
 | `columns` | per column `{quantity, unit, sample}`; `sample` is `zoh` (value held until the next sample, as a step mean) or `point` (instantaneous value) |
 | `t_span_s`, `dt_s`, `rows` | time span [t_0, t_end] (the last sample is held to t_end); sample spacing of a regular trace, else null; number of rows |
 | `energy_kwh` | per power column (unit `W`), the zero-order-hold integral over `t_span_s` |
-| `licence`, `source` | licence and the generating model with all its parameters |
+| `license`, `source` | license and the generating model with all its parameters |
 
 Writers: `mcpowersimpy.loads.trace_format.write_trace` (CSV with the shortest round-trip decimal
 of every float, or Parquet with the sidecar also in the schema metadata under
@@ -80,7 +80,7 @@ when a `zoh` column is interpolated linearly or a `point` column is held and ave
    P_shaft,unserved = max(0, q_k - P_shaft) (both 0 when the load is off or not running).
    This per-propulsor unserved power (D4.2 Sec. 4.7.1) applies to sheddable loads
    (`shed_priority` >= 1) and to commanded limits. Otherwise a supply shortfall is booked at the
-   bus (`bus.<b>.unserved_w`, WP4 convention; `network_balance.md`) and the load keeps its
+   bus (`bus.<b>.unserved_w`; `network_balance.md`) and the load keeps its
    demand: P_cons = P_dem, P_unserved = 0.
 
 `coverage` (`warn`, `error`, `ignore`) compares the run horizon with the trace span when the run
@@ -92,7 +92,7 @@ starts (held samples cover one more sample spacing).
 induction motor (D4.2 Fig. 9; Najjaran and Skjetne 2025). Each stage has an `efficiency`
 (`constant`, `pwl_1d`, `pwl_csv_1d` in pu of `rating_w`, or `power_csv_si` in W without
 extrapolation), a `basis` and an optional `rating_w` (default `drive_rating_w`, else the bus
-S_base). `drive_efficiency` remains the single-stage form (basis `input`, the WP2 drive).
+S_base). `drive_efficiency` remains the single-stage form (basis `input`, the single-stage drive).
 
 Stage j maps its input power P_j to its output power P_{j+1}:
 
@@ -116,7 +116,7 @@ basis); duplicate breakpoints are rejected.
 Channels and balance: P_shaft = chain(P_cons), eta_drive = product of the stage efficiencies,
 P_loss,drv = P_cons - P_shaft >= 0, P_int = -P_shaft. When a shaft demand is served in full,
 P_shaft is the demand q_k itself, so the shaft energy of a run equals the trace energy exactly.
-A single `input` stage keeps the WP2 arithmetic (eta P and (1 - eta) P).
+A single `input` stage keeps the single-stage arithmetic (eta P and (1 - eta) P).
 
 ## Energy checks
 

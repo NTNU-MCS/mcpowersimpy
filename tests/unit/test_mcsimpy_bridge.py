@@ -1,4 +1,4 @@
-"""mcsimpy bridge without mcsimpy: controller, power formula, output means (WP6 commit c).
+"""mcsimpy bridge without mcsimpy: controller, power formula, output means.
 
 A stub vessel (surge with linear damping, heading kept) stands in for the mcsimpy model.
 """

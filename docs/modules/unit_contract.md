@@ -32,7 +32,7 @@ negative and P_int positive:
 | Unit | P_int | Sign |
 |---|---|---|
 | Generator set | air-gap power | > 0 when generating |
-| Battery | OCV * i_eff - P_C (i_eff = i discharging, eta_c i charging; WP8) | > 0 when discharging, < 0 when charging |
+| Battery | OCV * i_eff - P_C (i_eff = i discharging, eta_c i charging) | > 0 when discharging, < 0 when charging |
 | Fuel cell | gross stack power v_fc * i_fc | >= 0 |
 | Load (consumer) | -P_useful, the useful power leaving the electrical domain | <= 0 |
 | Converters | 0 | |
@@ -42,12 +42,11 @@ converters the loss is the plain sum of port powers. A load's useful power (prop
 hotel service) leaves the electrical domain: an ideal load (`ConstantPowerLoad`,
 `TimeSeriesLoad`) has P_useful = P_port and loss 0; a load with a drive model has
 P_useful = P_shaft (eta_drv P_port for one stage), so that its loss is the drive loss (D4.2
-p_loss,drv; WP2, drive chain WP6, `load_traces.md`). P_int is logged as channel
+p_loss,drv; drive chain: `load_traces.md`). P_int is logged as channel
 `P_int_W` next to `P_loss_W`. For the battery, P_C = v_p (i - v_p / r_p) is the power stored in
 the polarization capacitor, so that P_loss = r0 i^2 + v_p^2 / r_p + (1 - eta_c) OCV |i| (on
 charge) stays non-negative when the current reverses; P_C is logged as `P_cap_W`, OCV * i_eff as
-`P_ocv_W` and the charge-efficiency loss as `P_eta_c_W` (`battery_pack.md`; WP8: until WP7
-P_int was OCV * i - P_C, which left the (1 - eta_c) part of the charge out of the loss closure).
+`P_ocv_W` and the charge-efficiency loss as `P_eta_c_W` (`battery_pack.md`).
 
 `internal_power_w(flows, ctx)` and `loss_w(flows, ctx)` take the step context for units whose
 P_int depends on the bus state (generator set: stator loss with the bus voltage). They are pure:
@@ -106,7 +105,7 @@ Each unit type supports a subset; `set_mode` rejects other modes. A unit balance
 a balancing mode and in lifecycle state RUN (`Unit.is_balancing`). A two-port declares which port
 it regulates (`balancing_port`).
 
-Regulated port (WP4). `regulated_port()` is, in this order: the instance choice among the type's
+Regulated port. `regulated_port()` is, in this order: the instance choice among the type's
 `balancing_ports` (unit field `regulated_port`, or `set_mode(mode, port)` and the `port` of a
 `mode` event; kept across mode changes until changed), the type's port for the present mode
 (`mode_ports`, for example `Vf` and `droop` on the AC port of the AFE), and `balancing_port`.
@@ -139,7 +138,7 @@ integers >= 0, default 0 (never shed or curtailed); higher values are acted on f
 
 Class attributes `accepts_reference` (default True) and `reference_p_min_w` (default
 -inf, W, port-power sign) state whether a follower type uses power references and the
-lowest admissible one; the scenario check rejects references outside them (WP7).
+lowest admissible one; the scenario check rejects references outside them.
 
 ## Methods
 
@@ -147,8 +146,8 @@ lowest admissible one; the scenario check rejects references outside them (WP7).
 |---|---|
 | `capability(ctx)` | admissible region of every port for this step |
 | `set_limit()`, `clear_limits()`, `limited_capability(ctx)` | commanded active-power windows |
-| `set_derate(q)`, `derate` | derated operation: the output window is limited to q (0 to 1) times its static window (capability without ramp limits), until changed (WP4; Reddy et al. 2023) |
-| `regulated_port()`, `output_port()`, `port_override` | regulated port (mode and instance choice) and class output port (WP4) |
+| `set_derate(q)`, `derate` | derated operation: the output window is limited to q (0 to 1) times its static window (capability without ramp limits), until changed (Reddy et al. 2023) |
+| `regulated_port()`, `output_port()`, `port_override` | regulated port (mode and instance choice) and class output port |
 | `transfer(ctx, port, flow)` | flows at all ports given the flow at one port, through the loss model; pure |
 | `commit(ctx, flows, dt)` | advance internal states (SoC, fuel, ramps) and return SI metrics |
 | `channels()` | metric names declared before the run |
@@ -177,7 +176,7 @@ following a reference (`P`, `I`) in RUN.
 ## Categories
 
 `producer`, `converter`, `consumer`, `storage`. The category is taxonomy and defaults only;
-network behaviour follows ports and mode.
+network behavior follows ports and mode.
 
 ## Lifecycle
 
@@ -203,10 +202,10 @@ A zero timer expires immediately. A command not allowed in the present state is 
 change is recorded as `(t, from, to, cause)` for the event log. Units start in RUN unless
 configured otherwise.
 
-Lifecycle commands from the timeline and the PMS pass the PMS plant operations (WP4,
-`pms_fsm.md`): start permissives (guards before START and RUN), rule interlocks (for example a
+Lifecycle commands from the timeline and the PMS pass the PMS plant operations
+(`pms_fsm.md`): start permissives (guards before START and RUN), rule interlocks (for example a
 trip cascade or a delayed protection trip), and the bus-loss interlock that stops the running
-sources, converters and storage units of an energised island that lost its last balancing unit.
+sources, converters and storage units of an energized island that lost its last balancing unit.
 Consumers are not stopped by the bus-loss interlock or by a sequence's emergency stop unless
 `include_consumers: true` is set: a load that loses its supply keeps its demand, booked as
 unserved power (blackout KPI).

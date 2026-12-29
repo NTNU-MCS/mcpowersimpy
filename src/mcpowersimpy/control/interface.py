@@ -1,4 +1,4 @@
-"""Command interface between the EEMS and the engine (WP1 decision D5, WP5).
+"""Command interface between the EEMS and the engine.
 
 An EEMS strategy (``control.eems``) runs every ``every_n_steps`` plant steps, before the network
 balance, and acts only through commands, collected per run in ``Commands``:
@@ -8,10 +8,10 @@ balance, and acts only through commands, collected per run in ``Commands``:
   quantity and sign of the type's ``i_set_a`` (for example the control-port current of
   ``DcDcConverter``, i_lvdc of ``FcLvdcConv``);
 - ``limit(unit, port, p_min_w, p_max_w)``: restrict the power window of a port;
-- ``tap(unit, tap_index)``: tap position of a unit with a tap changer (``AcTransformer``, WP4),
+- ``tap(unit, tap_index)``: tap position of a unit with a tap changer (``AcTransformer``),
   clipped by the unit to its tap range;
 - ``voltage(unit, v_pu, f_pu)``: voltage (and frequency) setpoint of a unit in a balancing mode
-  (WP5, the EEMS v* reference).
+  (the EEMS v* reference).
 
 Commands hold until the next EEMS run; the engine then restores the configured modes,
 references, taps and limits before the strategy acts again. Unit parameters are never changed.
@@ -52,7 +52,7 @@ class Commands:
     taps: dict[str, float] = field(default_factory=dict)
     voltages: dict[str, tuple[float, float | None]] = field(default_factory=dict)
     # Commands issued in this run by kind (p, i, limit, tap, v), also when a later command of
-    # the same unit replaces one (WP5: kpis.eems).
+    # the same unit replaces one (kpis.eems).
     issued: Counter[str] = field(default_factory=Counter)
 
     def follow(self, unit: Unit, p_w: float, q_var: float = 0.0) -> None:

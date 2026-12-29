@@ -1,7 +1,7 @@
 """Two-winding AC transformer (v1 contract; D4.2 Sec. 4.6, averaged power model). Passive.
 
 Ports ``primary`` and ``secondary`` (AC). Series impedance r_t + j x_t (per unit on S_rating)
-referred to the secondary, shunt core-loss conductance g_c and magnetising susceptance b_m
+referred to the secondary, shunt core-loss conductance g_c and magnetizing susceptance b_m
 (``docs/modules/ac_transformer.md``). With S_s = sqrt(P_s^2 + Q_s^2) at the secondary and the
 bus voltages v_p, v_s (per unit) of the present step:
 
@@ -17,7 +17,6 @@ bus voltages v_p, v_s (per unit) of the present step:
 
 Given the primary flow, P_s solves a P_s^2 - P_s + (P_core + a Q_s^2 - P_p) = 0 with
 a = k_cu r_pu / (S_rating v_s^2) (root near -P_p), and Q_s = -Q_p + Q_t by fixed-point iteration.
-At v = 1 pu, tap 0 and Q_t off this is the reference model.
 
 Ratio and tap (D4.2): a(n) = (V_base,sec / V_base,prim) (1 + alpha n), n = tap position within
 [tap_min, tap_max] (``tap_step_pu`` = alpha; timeline event ``tap``). At L1 the bus voltages are
@@ -27,7 +26,7 @@ held by the balancing units, so the tap acts on the ratio and on the secondary-v
 
 (p, q delivered at the secondary, per unit on S_rating), flagged outside
 [v_secondary_min_pu, v_secondary_max_pu]. Propagating the voltage across the transformer is
-planned for v1.1. Passive: the network sets the flows; the forward limit of the reference model (static p_max,
+planned for v1.1. Passive: the network sets the flows; the forward limit (static p_max,
 secondary and primary current limits) and p_min are reported as capability violations, not
 enforced. Mode ``passive`` or ``off`` (open).
 """
@@ -161,7 +160,7 @@ class AcTransformer(PlantUnit):
         return self._a(ctx) * (p_s * p_s + q_s * q_s)
 
     def reactive_var(self, ctx: StepContext, p_s: float, q_s: float) -> float:
-        """Q_t: reactive power absorbed by the leakage reactance and the magnetising branch."""
+        """Q_t: reactive power absorbed by the leakage reactance and the magnetizing branch."""
         c = self.cfg
         if not c.include_reactive:
             return 0.0
@@ -171,7 +170,7 @@ class AcTransformer(PlantUnit):
         return (c.x_pu * i2 + c.b_m_pu * v_p * v_p) * s_r
 
     def forward_cap_w(self, ctx: StepContext) -> float:
-        """Reference-model ``_power_caps_forward_w`` with q_out = 0."""
+        """Forward power limit with q_out = 0."""
         c = self.cfg
         prim, sec = self.bus_of(ctx, "primary"), self.bus_of(ctx, "secondary")
         p_static = max(0.0, c.p_max_pu * sec.base.s_base_va)

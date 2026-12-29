@@ -1,4 +1,4 @@
-# WP3: generic 100 kW PEM fuel cell in power-reference mode (D4.2 PR) on a DC bus held by an
+# Generic 100 kW PEM fuel cell in power-reference mode (D4.2 PR) on a DC bus held by an
 # ideal source. Reference steps 20 -> 95 -> 50 kW with the 0.1 pu/s ramp (95 kW lies in the
 # high-power decay regime, p > 0.9), then a stop at 300 s
 # (one start/stop increment of the voltage decay). Public data, provenance in

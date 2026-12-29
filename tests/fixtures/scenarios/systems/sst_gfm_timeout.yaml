@@ -1,4 +1,4 @@
-# GFM start with a step timeout and the safe state (WP4; D4.2 Sec. 5.2: "Timeouts raise TIMEOUT
+# GFM start with a step timeout and the safe state (D4.2 Sec. 5.2: "Timeouts raise TIMEOUT
 # and fall back to a safe state"). Overlay of sst_gfm_start_stop.yaml: the DAB holds MVDC at
 # 0.9 pu, outside the DAB_ON window (1.0 +- 0.05 pu), so DAB_ON (entered at 38 s) times out at
 # 48 s. The state machine raises TIMEOUT:DAB_ON, runs the stop sequence from the present step

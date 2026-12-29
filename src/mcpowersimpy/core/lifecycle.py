@@ -18,7 +18,7 @@ Transitions (command or timer):
 Only RUN delivers power. A command that is not allowed in the present state is rejected:
 ``command`` returns False and the rejection is counted, so a run never stops on it.
 Interlocks at transitions (D4.2: EBL closed, DC-link above alpha * v*, SoC windows) are start
-permissives and interlock rules of the PMS (``control.pms``, WP4).
+permissives and interlock rules of the PMS (``control.pms``).
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ class LifecycleEvent:
 
 
 class Lifecycle:
-    """Lifecycle of one unit. Units start in ``initial`` (default RUN, WP1 decision D7)."""
+    """Lifecycle of one unit. Units start in ``initial`` (default RUN)."""
 
     def __init__(
         self,

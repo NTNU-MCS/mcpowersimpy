@@ -1,10 +1,10 @@
-"""Drive chain of a load: electrical (bus) power to shaft power and back (WP6; D4.2 Sec. 4.7.1).
+"""Drive chain of a load: electrical (bus) power to shaft power and back (D4.2 Sec. 4.7.1).
 
 A chain is a list of stages ordered from the bus to the shaft (for example inverter, then
 motor; D4.2 Fig. 9). Stage j maps its input power P_j to its output power P_{j+1} with an
 efficiency eta_j(y), y the power on the stage's ``basis`` axis:
 
-    basis input:   P_{j+1} = eta_j(P_j) P_j            (explicit forward; the WP2 drive)
+    basis input:   P_{j+1} = eta_j(P_j) P_j            (explicit forward; the single-stage drive)
     basis output:  P_j     = P_{j+1} / eta_j(P_{j+1})  (explicit inverse; curves referred to
                                                         output power, e.g. Ghimire et al. 2022)
 
@@ -82,7 +82,7 @@ class DriveStage:
     # -- efficiency on the basis axis ------------------------------------------------------------
 
     def eta_at(self, y_w: float, rating_w: float) -> float:
-        """eta at basis power y (W), as the WP2 drive evaluates it."""
+        """eta at basis power y (W), as the single-stage drive evaluates it."""
         op = {"output_power_w": y_w, "output_current_a": 0.0, "forward": True}
         return float(self.model.eta(y_w / rating_w, **op))
 
@@ -189,8 +189,8 @@ class DriveStage:
 
 @dataclass
 class DriveChain:
-    """Stages ordered bus to shaft. ``legacy``: one input-basis stage (the WP2 drive, whose
-    channels keep their v1.0 arithmetic: eta P and (1 - eta) P)."""
+    """Stages ordered bus to shaft. ``legacy``: one input-basis stage (the single-stage drive,
+    whose channels use eta P and (1 - eta) P)."""
 
     stages: list[DriveStage]
 

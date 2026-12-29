@@ -1,9 +1,9 @@
-# WP2: stochastic hotel load (D4.2 Sec. 4.7.3): phase base load, coloured noise and block loads.
+# Stochastic hotel load (D4.2 Sec. 4.7.3): phase base load, colored noise and block loads.
 # All parameters are synthetic (share/data/generic/SOURCES.md).
 schema_version: 1
 meta:
   name: hotel_stochastic
-  description: Hotel load with harbour and transit phases, HVAC noise and a crane block load
+  description: Hotel load with harbor and transit phases, HVAC noise and a crane block load
 runtime:
   dt_s: 10.0
   steps: 360

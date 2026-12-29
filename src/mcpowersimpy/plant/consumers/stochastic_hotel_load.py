@@ -6,8 +6,8 @@ Port ``terminal`` (kind follows the bus). Follower (mode ``P``) with the demand
 
 - P_0(phase): phase-dependent base load, a step function of time (``phases``: start time and
   base load of each phase; the first phase holds before its start).
-- xi_k: coloured noise (HVAC cycles and similar), Ornstein-Uhlenbeck processes with unit
-  stationary variance and correlation time tau_k, exact discretisation over one step:
+- xi_k: colored noise (HVAC cycles and similar), Ornstein-Uhlenbeck processes with unit
+  stationary variance and correlation time tau_k, exact discretization over one step:
 
       xi_k[n+1] = xi_k[n] exp(-dt / tau_k) + sqrt(1 - exp(-2 dt / tau_k)) N(0, 1)
 
@@ -172,7 +172,7 @@ class StochasticHotelLoad(DriveConsumer):
         return self.finish_metrics(ctx, flows, extra)
 
     def advance(self, dt_s: float) -> None:
-        """Advance the noise states by one step (exact OU discretisation)."""
+        """Advance the noise states by one step (exact OU discretization)."""
         if self._tau.size:
             a = np.exp(-dt_s / self._tau)
             self.xi = a * self.xi + np.sqrt(1.0 - a * a) * self.rng.standard_normal(self._tau.size)

@@ -1,4 +1,4 @@
-"""EEMS access to the PMS (WP5; D4.2 Ch. 7: the PMS keeps authority): sequence and unit
+"""EEMS access to the PMS (D4.2 Ch. 7: the PMS keeps authority): sequence and unit
 requests are queued and executed at the next PMS tick, through the state machine, the genset
 groups and the plant operations with permissives and the role lock."""
 
@@ -103,9 +103,9 @@ def _lifecycle(out, unit: str) -> list[tuple[float, str]]:
 
 def test_genset_start_stop_by_the_eems(monkeypatch) -> None:
     """``method: eems``: start at 20 s (executed 21 s): engine start 10 s, READY 31 s,
-    synchronisation 5 s, breaker close (RUN) 36 s. Stop at 120 s (executed 121 s): offload ramp
+    synchronization 5 s, breaker close (RUN) 36 s. Stop at 120 s (executed 121 s): offload ramp
     over 5 s from the power P_0 delivered in the last committed row (120 s), so genset2 delivers
-    P_0 (1 - (t - 121) / 5) at 122 to 125 s (WP8); STOP 126 s, engine stop 30 s, OFF 156 s.
+    P_0 (1 - (t - 121) / 5) at 122 to 125 s; STOP 126 s, engine stop 30 s, OFF 156 s.
     Requests while a start or stop is under way, or below n_min, are rejected."""
     results, _ = _script(
         monkeypatch,

@@ -1,4 +1,4 @@
-"""Generator loss model ``generator_loss`` of ACGeneratorSet and its run-record fields (WP7 D2).
+"""Generator loss model ``generator_loss`` of ACGeneratorSet and its run-record fields.
 
 Hand values with the Ghimire et al. (2022) generator fit on the rating S_g:
 P_gen = S_g (a0 + a1 x + a2 x^2), x = D / S_g.

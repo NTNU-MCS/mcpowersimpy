@@ -1,4 +1,4 @@
-# WP2: the DAB regulates the LVDC bus (mode Vdc) while the battery hub converter is stopped
+# The DAB regulates the LVDC bus (mode Vdc) while the battery hub converter is stopped
 # (standby); the battery idles on its own bus. At t = 30 s the hub converter takes over LVDC
 # regulation with priority 1 and the DAB backs it up. Synthetic ratings and efficiencies.
 schema_version: 1

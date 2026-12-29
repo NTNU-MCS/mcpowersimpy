@@ -64,7 +64,7 @@ LVDC voltage after a BESS converter trip).
 **Static check.** At build, every sequence is dry-run on the topology from the configured initial
 state, assuming each step completes (START with `run_when_ready` gives RUN, START alone READY,
 STOP OFF, ties and modes as commanded). After every step the topology must be valid: one valid
-balancing set per energised island, several grid-forming units on one AC island only as a droop
+balancing set per energized island, several grid-forming units on one AC island only as a droop
 set, no passive mesh. A misordered sequence, for example a follower started before the unit
 that forms its bus, or a tie action that merges two grid-forming units without droop
 (PowerSysSim Sec. 2.3.3), is rejected with the sequence and step name. At run time the
@@ -83,7 +83,7 @@ have cause `enter`) and `kpis.pms` (`final_state`, `alarm`, `alarms`, `timeouts`
 
 **L1 voltage guards** (deviation No. 18). D4.2 states the guards as voltage windows, for example
 |v_lvdc - 800 V| <= dV. At L1 bus voltages are the setpoints of the balancing units, so a window
-reduces to "bus energised and setpoint inside the window" (`bus` guard); the pre-charge and the
+reduces to "bus energized and setpoint inside the window" (`bus` guard); the pre-charge and the
 voltage ramp of the unit that forms the bus are represented by its lifecycle timer
 `precharge_s`. A setpoint outside the window (`tests/fixtures/scenarios/systems/sst_gfm_timeout.yaml`: DAB at 0.9 pu)
 gives a timeout.
@@ -125,11 +125,11 @@ Checks:
 - **Start permissives** (D4.2 Sec. 5.2.1: DC-Hub/EBL permissives, SoC and temperature windows,
   BoP readiness). A START or RUN command to a unit listed in `pms.permissives` is accepted only
   if all of its guards hold.
-- **Tie close** (PowerSysSim Sec. 2.3.3, bus-tie breaker). If both sides are energised by a
+- **Tie close** (PowerSysSim Sec. 2.3.3, bus-tie breaker). If both sides are energized by a
   balancing unit, their voltage and frequency setpoints must agree within the tie's
   `sync_dv_pu` and `sync_df_pu` (the InSynch condition at L1, where bus voltages are the
   setpoints). The defaults, 0.1 pu and 0.004 pu, are illustrative values, not taken from a
-  standard or class rule; they are configurable per tie. A dead side is energised by the
+  standard or class rule; they are configurable per tie. A dead side is energized by the
   close (dead-bus closing). The close is also rejected if the merged island would have no valid
   balancing set, for example two balancing units without distinct priorities or a droop law.
   A tie action therefore never stops a run with a topology error.
@@ -137,18 +137,18 @@ Checks:
 ## Guards
 
 A guard reads the plant when the PMS acts in a step: lifecycle and tie states as they are after
-the step's timeline events, the energised state and setpoints of the buses from the present
+the step's timeline events, the energized state and setpoints of the buses from the present
 topology, and the channels of the last committed step.
 
 | Guard | Holds when |
 |---|---|
 | `state {unit or units, in}` | the lifecycle state of the unit (of every unit) is in `in` |
 | `tie {name, closed}` | the tie is closed (open) |
-| `bus {name, energised, v_pu, f_pu, tol_pu}` | the bus is energised by a running balancing unit (or dead, with `energised: false`); with `v_pu` or `f_pu`, \|v_bus - v_pu\| <= tol_pu and \|f_bus - f_pu\| <= tol_pu |
+| `bus {name, energized, v_pu, f_pu, tol_pu}` | the bus is energized by a running balancing unit (or dead, with `energized: false`); with `v_pu` or `f_pu`, \|v_bus - v_pu\| <= tol_pu and \|f_bus - f_pu\| <= tol_pu |
 | `signal {channel, min, max}` | min <= channel <= max on the last committed step (false before the first step) |
 
 At L1 the bus voltage is the setpoint of its balancing unit, so the D4.2 voltage windows
-(\|v_lvdc - 800 V\| <= dV, \|v_mvdc - 5 kV\| <= dV) reduce to "energised and setpoint inside
+(\|v_lvdc - 800 V\| <= dV, \|v_mvdc - 5 kV\| <= dV) reduce to "energized and setpoint inside
 the window"; the voltage ramp of a forming unit is represented by its precharge timer
 (deviation No. 18). Signal guards use per-unit channels where
 D4.2 states per-unit guards (for example `unit.<u>.<port>.p_pu`, `unit.<battery>.soc`).
@@ -179,20 +179,19 @@ state, so their t_0 is the step at which they are observed (no lag). Examples:
 
 **Bus-loss interlock** (`pms.bus_loss`: `action` `stop` default, `trip` or `off`, and
 `include_consumers` default false; the shorthand `bus_loss: stop` sets the action; active also
-without a `pms` block). If an energised island lost its last balancing unit since the previous
+without a `pms` block). If an energized island lost its last balancing unit since the previous
 step, its running sources, converters and storage units are stopped (`stop`) or tripped (`trip`,
 code `bus_loss:<bus>`), repeated until no such island is left. At L1 this stands for the undervoltage protection of the units on a
-collapsing bus. Examples: a fuel-cell trip stops its converter in the same step (option A; the
-WP3 scenarios used a second event); an AFE trip stops the units of the DC bus it held. Islands
+collapsing bus. Examples: a fuel-cell trip stops its converter in the same step (option A); an AFE trip stops the units of the DC bus it held. Islands
 that had no balancing unit before (a configuration error at step 0) are left to the topology
 check, and `off` keeps the topology error.
 
 **Loads on a lost bus (default).** Consumers (category consumer) are not stopped by the
 bus-loss interlock or by the emergency stop of a sequence. A load whose bus loses its supply
-keeps its demand; the bus is then a dead island energised by its loads only, and the balance
+keeps its demand; the bus is then a dead island energized by its loads only, and the balance
 books their demand as unserved power (island slack equal to the port sum, `network_balance.md`).
 This is the blackout KPI of D4.2 (unserved energy and its duration). The engine accepts such an
-island if its bus was energised earlier in the run; an island that never had a balancing unit
+island if its bus was energized earlier in the run; an island that never had a balancing unit
 stays a configuration error. `include_consumers: true` (on `pms.bus_loss` and on a sequence's
 `emergency_stop`) stops the consumers too, for cases that model load-shedding breakers. Units
 named in a sequence step, loads included, are always commanded as written.
@@ -210,7 +209,7 @@ bounds that exclude zero (for example a fuel-cell minimum load) are kept.
 with `stop` and `trip`, fault rules `degrade`, `stop`, `trip` and escalation, static check of a
 misordered sequence and of a tie merging two grid-forming units, role lock against timeline,
 supervisor and sequence actions, live bus, commands in the wrong state, reference ramp, schema),
-`tests/system/test_wp4_scenarios.py` (generic GFM and GFL sequences in the D4.2 order, balanced
+`tests/system/test_pms_scenarios.py` (generic GFM and GFL sequences in the D4.2 order, balanced
 at every step; timeout to FAULT with every unit off; FC chain start, degrade and escalation),
 `tests/integration/test_pms_interlocks.py` (permissives on a bus and on a signal, reverse-power
 protection with delay, trip cascade, bus loss with `trip` and `off`, derating with take-over,

@@ -1,6 +1,6 @@
-"""Command line in process (WP8): run, verify, report, compare and sweep through
+"""Command line in process: run, verify, report, compare and sweep through
 ``mcpowersimpy.cli.main``, so that the generic EEMS, ``compare`` and ``verify`` are exercised in
-the fast tier on every OS and Python version (package review WP7, Sec. 8 item 3).
+the fast tier on every OS and Python version.
 
 The SST vessel examples without and with the generic EEMS run 1800-step windows (overlays of the
 examples in a temporary folder).

@@ -1,4 +1,4 @@
-"""Command line tools of WP5: sweep, compare (fairness), report regeneration."""
+"""Command line tools: sweep, compare (fairness), report regeneration."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def test_compare_unfair_pair_and_strict(tmp_path: Path) -> None:
 
 
 def test_report_recomputes_the_book(tmp_path: Path) -> None:
-    """A run folder without a book (as written before WP5) gets the book recomputed from the
+    """A run folder without a book (as from an older writer) gets the book recomputed from the
     logged channels; for the standard profile the result is marked approximate."""
     assert _cli("run", str(FC_TRIP), "--out", str(tmp_path / "r")) == 0
     rec_path = tmp_path / "r" / "run.json"

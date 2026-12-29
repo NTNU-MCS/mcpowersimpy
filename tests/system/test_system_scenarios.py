@@ -10,7 +10,7 @@ from helpers import FIXTURES, run_clean_problems, run_in_memory, scenario_params
 # Pre-existing defects (strict xfails).
 KNOWN_ISSUES: dict[str, str] = {}
 # Intended shortfalls (blackout KPI): unserved energy in kWh, checked against its hand value
-# (sst_gfm_timeout: 20 kW hotel load without supply from 61 s to 120 s; test_wp4_scenarios.py).
+# (sst_gfm_timeout: 20 kW hotel load without supply from 61 s to 120 s; test_pms_scenarios.py).
 EXPECTED_UNSERVED_KWH: dict[str, float] = {"sst_gfm_timeout": 20.0e3 * 59.0 / 3.6e6}
 
 

@@ -1,4 +1,4 @@
-"""Verification of runs against the D4.2 Ch. 8 "verified" list (WP8; ``docs/modules/verification.md``)."""
+"""Verification of runs against the D4.2 Ch. 8 "verified" list (``docs/modules/verification.md``)."""
 
 from mcpowersimpy.verification.checks import (
     CLOSURE_TOL,

@@ -1,4 +1,4 @@
-"""Trace writer and sidecar (WP6 commit b; trace format v1, ``docs/modules/load_traces.md``)."""
+"""Trace writer and sidecar (trace format v1, ``docs/modules/load_traces.md``)."""
 
 from __future__ import annotations
 

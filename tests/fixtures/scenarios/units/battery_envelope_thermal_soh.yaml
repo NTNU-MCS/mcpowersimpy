@@ -1,4 +1,4 @@
-# WP2: battery with the PWL C-rate envelope, thermal state, terminal-voltage window and the
+# Battery with the PWL C-rate envelope, thermal state, terminal-voltage window and the
 # Wang et al. (2011) capacity-fade law (LiFePO4 constants, Table 3; see share/data/generic/SOURCES.md).
 # Battery and load data are synthetic.
 schema_version: 1

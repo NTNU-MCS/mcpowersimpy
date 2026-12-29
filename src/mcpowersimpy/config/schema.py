@@ -78,7 +78,7 @@ class SolverSpec(Strict):
 
 class Runtime(Strict):
     """Time base: ``steps`` steps of ``dt_s`` from t = 0. ``duration_s`` is the horizon
-    T = steps dt (every KPI sum covers it); give either, or both when consistent (WP6)."""
+    T = steps dt (every KPI sum covers it); give either, or both when consistent."""
 
     dt_s: float = Field(gt=0.0)
     steps: PosInt | None = None
@@ -130,7 +130,7 @@ class BusSpec(Strict):
 
 
 class TieSpec(Strict):
-    """Bus tie. Closing it while both sides are energised needs their setpoints in synchronism
+    """Bus tie. Closing it while both sides are energized needs their setpoints in synchronism
     (|v_a - v_b| <= sync_dv_pu, |f_a - f_b| <= sync_df_pu; PowerSysSim Sec. 2.3.3, InSynch).
     The defaults are illustrative, not from a standard."""
 
@@ -170,7 +170,7 @@ class UnitSpec(Strict):
     bus: Name | None = None
     ports: dict[str, Name] | None = None
     mode: str | None = None
-    # Regulated port in a balancing mode, among the type's ``balancing_ports`` (WP4; for
+    # Regulated port in a balancing mode, among the type's ``balancing_ports`` (for
     # example ``mv`` for a DAB that holds the MVDC bus). None: the type default.
     regulated_port: Name | None = None
     lifecycle: LifecycleSpec = Field(default_factory=LifecycleSpec)
@@ -252,7 +252,7 @@ def _port_choice_error(cls: Any, port: str, mode: Mode) -> str:
 
 
 def _reference_error(cls: Any, p_w: float) -> str:
-    """Static check of a power reference against the unit type (WP7): types that ignore
+    """Static check of a power reference against the unit type: types that ignore
     references (``accepts_reference`` False) reject them, others check ``reference_p_min_w``."""
     if not getattr(cls, "accepts_reference", True):
         return f"type {cls.__name__} ignores power references (its demand comes from its profile)"
@@ -264,7 +264,7 @@ def _reference_error(cls: Any, p_w: float) -> str:
 
 # -- actions and timeline events ---------------------------------------------------------------
 # An action is a plant command without a time; a timeline event is an action with ``at_s``.
-# Actions are shared by the timeline, the PMS interlock rules and (WP4) the PMS sequences.
+# Actions are shared by the timeline, the PMS interlock rules and the PMS sequences.
 
 
 class ModeAction(Strict):
@@ -368,7 +368,7 @@ class DerateEvent(DerateAction, _Event):
 
 
 class PmsEvent(_Event):
-    """Command to the PMS state machine (WP4): ``start`` a sequence (from IDLE), ``stop`` (from
+    """Command to the PMS state machine: ``start`` a sequence (from IDLE), ``stop`` (from
     STARTING or RUN), ``reset`` (from FAULT)."""
 
     action: Literal["pms"]
@@ -382,13 +382,13 @@ class PmsEvent(_Event):
         return self
 
 
-# -- EEMS (WP5; D4.2 Sec. 3.2, 3.3, 6.4 and Ch. 7) -------------------------------------------------
+# -- EEMS (D4.2 Sec. 3.2, 3.3, 6.4 and Ch. 7) -------------------------------------------------
 
 
 class ObjectivesSpec(Strict):
     """EEMS objectives (D4.2 Sec. 6.4 ``set_objectives``): weights of the cost terms, targets
     and prices (operating-cost terms after Reddy et al. 2024: fuel, FC and battery degradation).
-    The core passes them to the strategy; it does not optimise."""
+    The core passes them to the strategy; it does not optimize."""
 
     fuel_kg: float = Field(1.0, ge=0.0)
     h2_kg: float = Field(0.0, ge=0.0)
@@ -515,7 +515,7 @@ TimelineEvent = Annotated[
 ]
 
 
-# -- PMS: guards, permissives, interlocks (WP4) --------------------------------------------------
+# -- PMS: guards, permissives, interlocks --------------------------------------------------
 
 
 class StateCond(Strict):
@@ -543,11 +543,11 @@ class TieCond(Strict):
 
 
 class BusCond(Strict):
-    """Bus energised by a running balancing unit (L1) and, optionally, its voltage and
+    """Bus energized by a running balancing unit (L1) and, optionally, its voltage and
     frequency setpoints within ``tol_pu`` of ``v_pu`` and ``f_pu``."""
 
     name: Name
-    energised: bool = True
+    energized: bool = True
     v_pu: float | None = Field(None, gt=0.0)
     f_pu: float | None = Field(None, gt=0.0)
     tol_pu: float = Field(0.05, ge=0.0)
@@ -595,7 +595,7 @@ class InterlockSpec(Strict):
     do: list[PlantAction] = Field(min_length=1)
 
 
-# -- PMS sequences (WP4; D4.2 Sec. 5.2 Tables 2 and 3, Sec. 5.2.1) --------------------------------
+# -- PMS sequences (D4.2 Sec. 5.2 Tables 2 and 3, Sec. 5.2.1) --------------------------------
 
 
 class SeqModeAction(ModeAction):
@@ -680,7 +680,7 @@ class EmergencyStopSpec(Strict):
 
 
 class BusLossSpec(Strict):
-    """Bus-loss interlock: ``action`` on the running units of an energised island that lost its
+    """Bus-loss interlock: ``action`` on the running units of an energized island that lost its
     last balancing unit (``stop``, ``trip``, or ``off``: keep the topology error); consumers only
     with ``include_consumers`` (load-shedding breakers), otherwise their demand stays and is
     booked as unserved power."""
@@ -716,7 +716,7 @@ class PmsInitialSpec(Strict):
     sequence: Name | None = None
 
 
-# -- genset PMS (WP4; Thorat and Skjetne 2017; Thorat, Skjetne and Osen 2021) ---------------------
+# -- genset PMS (Thorat and Skjetne 2017; Thorat, Skjetne and Osen 2021) ---------------------
 
 
 class StartStopRow(Strict):
@@ -747,7 +747,7 @@ class StartStopRow(Strict):
 
 
 class OnlineSetSpec(Strict):
-    """Online-set method (Thorat, Skjetne and Osen 2021): the connected set c minimises the
+    """Online-set method (Thorat, Skjetne and Osen 2021): the connected set c minimizes the
     online capacity P_b^T c subject to P_b^T Gamma c >= P_load (eqs. 4, 8) and, with
     ``n_minus_1``, the same with any one connected genset lost (eqs. 10 to 13); Gamma =
     ``gamma`` I. Hysteresis: start when the present set violates the constraint for
@@ -766,7 +766,7 @@ class GensetGroupSpec(Strict):
 
     ``units``: gensets in standby (start) order I_stdby; stops take the last connected one.
     Start (PowerSysSim Sec. 2.2.6): START (engine start, the unit's ``precharge_s``), then
-    synchronisation in READY for ``sync_s`` (StartSynch to InSynch; an L1 simplification), then
+    synchronization in READY for ``sync_s`` (StartSynch to InSynch; an L1 simplification), then
     RUN (close breaker). Stop: offload for ``offload_s`` (derating 0, the others take the load),
     then STOP (open breaker; engine stop with the unit's ``stopping_s``). ``n_min``: least number
     of online gensets; ``min_run_s`` and ``min_off_s``: dwell times.
@@ -796,10 +796,10 @@ class GensetGroupSpec(Strict):
 
 
 class PmsSpec(Strict):
-    """Power management layer (WP4).
+    """Power management layer.
 
     ``permissives``: guards that must hold before a START or RUN command to a unit is accepted.
-    ``interlocks``: rules checked every plant step. ``bus_loss``: reaction when an energised
+    ``interlocks``: rules checked every plant step. ``bus_loss``: reaction when an energized
     island loses its last balancing unit (``BusLossSpec``; the shorthand ``stop``, ``trip`` or
     ``off`` sets its action). ``sequences``: start/stop sequences run by the PMS state
     machine every ``every_n_steps`` plant steps, from ``initial``.
@@ -827,7 +827,7 @@ class PmsSpec(Strict):
 
 
 class SupervisorSpec(Strict):
-    """EEMS strategy (supervisor) of the scenario (WP5, ``docs/modules/eems_api.md``).
+    """EEMS strategy (supervisor) of the scenario (``docs/modules/eems_api.md``).
 
     ``type``: built-in strategy or plugin (entry-point group ``mcpowersimpy.strategies``).
     ``every_n_steps``: EEMS rate; T_eems = every_n_steps dt must be a multiple of the PMS period
@@ -869,7 +869,7 @@ class KpiPrices(Strict):
 
 
 class KpiSpec(Strict):
-    """Settings of the KPI book (WP5, ``docs/modules/kpi_book.md``)."""
+    """Settings of the KPI book (``docs/modules/kpi_book.md``)."""
 
     dc_link_tol_pu: float = Field(0.01, gt=0.0)
     soc_ref: float = Field(0.5, ge=0.0, le=1.0)
@@ -886,7 +886,7 @@ class LoggingSpec(Strict):
 
 
 class VerificationSpec(Strict):
-    """Declared outcomes for ``mcpowersimpy verify`` (WP8; D4.2 Ch. 8 "verified" list).
+    """Declared outcomes for ``mcpowersimpy verify`` (D4.2 Ch. 8 "verified" list).
 
     A scenario with an intended trip, timeout or physical shortfall declares it here, so that the
     check compares against the declaration instead of zero: ``expected_alarms`` and

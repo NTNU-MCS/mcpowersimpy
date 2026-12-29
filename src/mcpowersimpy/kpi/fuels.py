@@ -1,4 +1,4 @@
-"""Fuel data (WP5): lower calorific value and CO2 conversion factor per fuel.
+"""Fuel data: lower calorific value and CO2 conversion factor per fuel.
 
 Table ``@generic/fuels/fuels.csv`` (IMO MEPC.364(79), para. 2.2.1; hydrogen: LHV 120 MJ/kg and
 no carbon; provenance in ``data/generic/SOURCES.md``). C_F is the tank-to-wake mass ratio of CO2

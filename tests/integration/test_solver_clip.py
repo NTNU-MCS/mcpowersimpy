@@ -1,4 +1,4 @@
-"""Transfer clip and dead islands of the L1 balance solver (WP4 commit a).
+"""Transfer clip and dead islands of the L1 balance solver.
 
 A follower with ports on two islands (transfer follower) whose reference draws from an island
 that cannot deliver, or feeds an island that cannot absorb, is reduced by the solver (clipped)

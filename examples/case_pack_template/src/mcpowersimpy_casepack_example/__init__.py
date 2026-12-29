@@ -10,7 +10,7 @@ The package registers one data root, ``casepack_example`` (entry-point group
 ``mcpowersimpy.strategies``): a proportional SoC controller written against the EEMS API. It reads
 the battery SoC from ``io.observe()``, commands the BESS converter output with ``io.refs.p_out``
 and reports rejected commands back as a metric. It illustrates the API; it is not a tuned
-strategy. Code in a case pack links against mcpowersimpy (GPL-3.0-or-later); see the licence note
+strategy. Code in a case pack links against mcpowersimpy (GPL-3.0-or-later); see the license note
 in ``README.md``.
 """
 

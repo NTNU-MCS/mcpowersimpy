@@ -16,7 +16,7 @@ Per plant step k at t_k (``core.timebase``):
 5. EEMS (every ``supervisor.every_n_steps`` steps; ``control.eems``): plan (when due), then the
    strategy's step; the commands of its last run are applied on top of the configured state
    until its next run (role-locked references are rejected).
-6. Topology check (one balancing set per energised island, no passive mesh); a problem stops
+6. Topology check (one balancing set per energized island, no passive mesh); a problem stops
    the run with ``TopologyError``.
 7. Network balance at L1 (``core.solver.BalanceSolver``): bus voltages from the balancing
    setpoints, port flows, unserved and curtailed power. With ``runtime.initialization:
@@ -67,7 +67,7 @@ from mcpowersimpy.core.timebase import EventQueue, Timebase
 from mcpowersimpy.io.timeseries import TimeSeries, select_channels
 from mcpowersimpy.kpi.book import KpiBook, KpiConfig
 
-# Lifecycle state codes of the channel unit.<u>.lc_state (WP5).
+# Lifecycle state codes of the channel unit.<u>.lc_state.
 LC_CODE = {
     LifecycleState.OFF: 0.0,
     LifecycleState.PRECHARGE: 1.0,
@@ -124,7 +124,7 @@ class Engine:
         self._saved_taps: dict[str, float] = {}
         self._saved_v: dict[str, tuple[float, float]] = {}
         self.event_log: list[dict[str, Any]] = []
-        # PMS layer (WP4): plant operations with permissives, interlocks, bus-loss reaction.
+        # PMS layer: plant operations with permissives, interlocks, bus-loss reaction.
         pms = scenario.pms
         self.ops = PlantOps(
             self.net,
@@ -148,7 +148,7 @@ class Engine:
             unknown = sorted(signal_channels(guards) - set(self.all_channels))
             if unknown:
                 raise ValueError(f"pms: unknown signal channels {unknown}")
-        # State machine with start/stop sequences (WP4); statically checked on the topology.
+        # State machine with start/stop sequences; statically checked on the topology.
         self.sequencer: Sequencer | None = None
         self.pms_every = pms.every_n_steps if pms is not None else 1
         if self._has_fsm:
@@ -158,9 +158,9 @@ class Engine:
                 raise ValueError("pms sequences: " + "; ".join(problems))
             self.sequencer = Sequencer(self.net, self.ops, pms, self.view)
             self.ops.role_lock = self.sequencer.locked_family
-        # Genset PMS groups (WP4): active without sequences or while the state machine runs.
+        # Genset PMS groups: active without sequences or while the state machine runs.
         self.gensets = [GensetGroup(self.net, self.ops, g) for g in (pms.gensets if pms else [])]
-        # EEMS (WP5): strategy, measurement layer, forecaster, results and PMS requests.
+        # EEMS: strategy, measurement layer, forecaster, results and PMS requests.
         self.eems = EemsRunner(self) if sup is not None else None
         if self.eems is not None:
             self.all_channels += [f"meas.{n}" for n in self.eems.meas.channels()]
@@ -173,7 +173,7 @@ class Engine:
             return bool(selected_late) or bool(select_channels([name], "kpi", log.channels))
 
         self._late_ok = late_ok
-        # KPI book (WP5, D4.2 Ch. 8): every committed row, independent of the log selection.
+        # KPI book (D4.2 Ch. 8): every committed row, independent of the log selection.
         self.book = KpiBook(
             self.unit_info,
             self.bus_info,
@@ -185,7 +185,7 @@ class Engine:
 
     def _declared_units(self) -> list[Unit]:
         """Units in the scenario's declared order (outputs); computation uses the canonical
-        name order of ``net.units`` (WP8)."""
+        name order of ``net.units``."""
         return [self.net.units[n] for n in self.net.declared_order]
 
     def declared_channels(self) -> list[str]:
@@ -244,15 +244,15 @@ class Engine:
             u.clear_limits()
 
     def _topology_problems(self, topo: Any) -> list[str]:
-        """Topology problems that stop the run. An energised island without a balancing unit is
+        """Topology problems that stop the run. An energized island without a balancing unit is
         accepted (a dead island whose loads keep their demand, booked as unserved power) if one
-        of its buses was energised earlier in the run and the bus-loss interlock is active."""
+        of its buses was energized earlier in the run and the bus-loss interlock is active."""
         if self.interlocks.bus_loss == "off":
             return list(topo.problems)
         dead = {
             isl.name
             for isl in topo.islands
-            if isl.energised and not isl.balancing and self.interlocks.lived_buses & set(isl.buses)
+            if isl.energized and not isl.balancing and self.interlocks.lived_buses & set(isl.buses)
         }
         return [
             p
@@ -309,7 +309,7 @@ class Engine:
                 u.f_ref_pu = f
 
     def _apply_event(self, ev: Any, t_s: float) -> None:
-        """Timeline event through the plant operations (permissives, tie checks; WP4) or, for a
+        """Timeline event through the plant operations (permissives, tie checks) or, for a
         ``pms`` event, to the state machine."""
         if isinstance(ev, PmsEvent):
             if self.sequencer is None:
@@ -370,10 +370,10 @@ class Engine:
             problems = self._topology_problems(topo)
             if problems:
                 raise TopologyError(f"t = {t} s: " + "; ".join(problems))
-            # Dead buses (WP8, logged as bus.<b>.dead): islands with running units but no
+            # Dead buses (logged as bus.<b>.dead): islands with running units but no
             # balancing unit, accepted above as a dead island (bus-loss interlock).
             self._dead_buses = {
-                b for isl in topo.islands if isl.energised and not isl.balancing for b in isl.buses
+                b for isl in topo.islands if isl.energized and not isl.balancing for b in isl.buses
             }
             ramp_free = k == 0 and self.steady_state_init
             sol = self.solver.solve(t, dt, ramp_free)

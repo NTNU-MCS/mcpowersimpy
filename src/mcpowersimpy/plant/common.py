@@ -7,7 +7,7 @@ from the bus into the unit, the other port B is
     P_B = -eta(x) * P_A     if P_A >= 0  (power enters at A and leaves at B)
     P_B = -P_A / eta(x)     if P_A <  0  (power leaves at A and enters at B)
 
-so that P_loss = P_A + P_B >= 0 for 0 < eta <= 1. With A = output port this is the reference model
+so that P_loss = P_A + P_B >= 0 for 0 < eta <= 1. With A = output port this is the output-referred
 convention: P_in = P_out / eta(P_out) forward and P_in = eta(P_out) * P_out in reverse.
 Loss models (``EfficiencyModel.is_loss_model``, D4.2 quadratic loss fits) give the loss at the
 axis-port quantity x directly, in both directions:
@@ -17,11 +17,11 @@ axis-port quantity x directly, in both directions:
 Given P_B, P_A is found by a bracketed root search (``solve_increasing``); P_A - P_loss(P_A) is
 increasing for every physical loss model (dP_loss/dP < 1).
 
-Further helpers: ``first_order_lag`` (exact discretisation of a closed-loop first-order lag,
+Further helpers: ``first_order_lag`` (exact discretization of a closed-loop first-order lag,
 deviation No. 2), ``OverloadBudget`` (time-limited overload), window mapping between the ports of
 a two-port (``EtaTwoPortBase.map_window``).
 
-Regulated port other than the output port (WP4; for example a DAB holding MVDC, or an AFE
+Regulated port other than the output port (for example a DAB holding MVDC, or an AFE
 forming its AC bus): the two-port units state their active-power window at ``out_port``. When a
 balancing unit regulates the other port, ``limited_capability`` maps that window through the
 loss model to the regulated port, so the balance solver limits the delivery there.
@@ -70,7 +70,7 @@ def ramp_window(prev: float, rate_per_s: float, dt_s: float) -> tuple[float, flo
 
 
 def first_order_lag(prev: float, target: float, tau_s: float, dt_s: float) -> float:
-    """Exact discretisation of tau dx/dt = target - x over one step with the target held:
+    """Exact discretization of tau dx/dt = target - x over one step with the target held:
 
         x[k+1] = target + (x[k] - target) exp(-dt / tau)
 
@@ -252,7 +252,7 @@ class DriveConsumer(IdealConsumer):
     """Consumer with an optional drive (D4.2 Sec. 4.7.1, propulsion electric load).
 
     With the consumed electrical power P_cons = sum of port powers and the drive chain
-    (``plant/drive_chain.py``; one stage on the input basis is the WP2 drive with eta_drv(x) at
+    (``plant/drive_chain.py``; one stage on the input basis is the single-stage drive with eta_drv(x) at
     x = P_cons / P_rating, P_rating = ``drive_rating_w`` or the bus S_base):
 
         P_useful = P_shaft(P_cons),  P_loss,drv = P_cons - P_shaft,  P_int = -P_useful
@@ -351,9 +351,9 @@ class DriveConsumer(IdealConsumer):
     ) -> dict[str, float]:
         """``P_unserved_W`` and, with a drive, ``eta_drive``, ``P_shaft_W``, ``P_loss_drive_W``.
 
-        A load in RUN in an active mode keeps its demand (also on a dead bus: the blackout of
-        WP4); a load switched off (mode ``off`` or ``standby``) or not running has no demand, so
-        its unserved power is 0 (WP5; before, a switched-off load reported its full demand)."""
+        A load in RUN in an active mode keeps its demand (also on a dead bus: a blackout); a load
+        switched off (mode ``off`` or ``standby``) or not running has no demand, so its unserved
+        power is 0."""
         p = math.fsum(f.p_w for f in flows.values())
         on = self.is_running and self.mode not in (Mode.OFF, Mode.STANDBY)
         out = {"P_unserved_W": max(0.0, demand_w - p) if on else 0.0}
@@ -390,9 +390,9 @@ class EtaTwoPortBase(PlantUnit):
         if axis_port is not None and axis_port not in port_names:
             raise ValueError(f"unit '{self.name}': efficiency axis port '{axis_port}' unknown")
         self._eff: EfficiencyModel = build_efficiency(spec, self.provenance, self.default_eta)
-        # Reference-model path: an efficiency curve without direction at the output port. Capability
-        # estimates keep the reference-model fixed-point iterations on eta_axis in this case.
-        self._legacy_eta = (
+        # An efficiency curve without direction at the output port: capability estimates use the
+        # fixed-point iterations on eta_axis in this case.
+        self._output_axis_eta = (
             not self._eff.is_loss_model
             and not isinstance(self._eff, DirectionalEfficiency)
             and self.axis_port == self.out_port
@@ -517,10 +517,10 @@ class EtaTwoPortBase(PlantUnit):
     def eta_dir(self, ctx: StepContext, p_out_mag_w: float, forward: bool = True) -> float:
         """Effective efficiency output / input when the output power is ``p_out_mag_w``.
 
-        The output is out_port for forward flow and in_port for reverse flow. With a reference-model curve
-        (no direction, axis at the output port) this is eta_axis at that magnitude, as in the reference model.
+        The output is out_port for forward flow and in_port for reverse flow. With a curve without
+        direction and its axis at the output port this is eta_axis at that magnitude.
         """
-        if self._legacy_eta:
+        if self._output_axis_eta:
             return self.eta_axis(ctx, p_out_mag_w)
         if p_out_mag_w <= 0.0:
             return 1.0

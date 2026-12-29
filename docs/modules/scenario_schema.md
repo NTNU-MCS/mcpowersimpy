@@ -57,7 +57,7 @@ types (`ConstantPowerLoad`, `TimeSeriesLoad`, `PowerSource`, `DcDcConverter`,
 | `timeline` | time-triggered commands |
 | `kpi` | settings of the KPI book (`dc_link_tol_pu`, `soc_ref`, `reserve_target_w`, `weights`, `prices`; `docs/modules/kpi_book.md`) |
 | `logging` | output profile |
-| `verification` | declared outcomes for `mcpowersimpy verify` (WP8): `expected_alarms`, `expected_timeouts`, `expected_unserved_kwh`, `expected_curtailed_kwh` (None: must be zero), `rel_tol` (1e-6), `note`; `docs/modules/verification.md` |
+| `verification` | declared outcomes for `mcpowersimpy verify`: `expected_alarms`, `expected_timeouts`, `expected_unserved_kwh`, `expected_curtailed_kwh` (None: must be zero), `rel_tol` (1e-6), `note`; `docs/modules/verification.md` |
 
 ## Buses and ties
 
@@ -65,7 +65,7 @@ Bus: `name`, `kind` (`AC` or `DC`), `v_base_v` and `s_base_va` (> 0), `f_base_hz
 forbidden on DC). `v_base_v` of an AC bus is the line-to-line voltage. Tie: `name`, `bus_a`,
 `bus_b` (existing, distinct, same kind), `closed` (default true), `sync_dv_pu` (0.1) and
 `sync_df_pu` (0.004): limits of the voltage and frequency setpoint difference for closing the
-tie while both sides are energised (WP4, illustrative defaults; `pms_fsm.md`).
+tie while both sides are energized (illustrative defaults; `pms_fsm.md`).
 
 ## Units
 
@@ -74,7 +74,7 @@ tie while both sides are energised (WP4, illustrative defaults; `pms_fsm.md`).
 | `name`, `type` | required | unique name; registered type |
 | `bus` or `ports` | exactly one | `bus` for single-port types; `ports` maps every declared port to a bus of the same kind |
 | `mode` | type default | `P`, `I`, `Vdc`, `Vf`, `droop`, `standby`, `off`, `passive`, as supported by the type |
-| `regulated_port` | type default | port regulated in a balancing mode, among the type's `balancing_ports` (`DABMvdcLvdcConverter`: `lv` or `mv`); `Vdc` needs a DC port, `Vf` an AC port (WP4) |
+| `regulated_port` | type default | port regulated in a balancing mode, among the type's `balancing_ports` (`DABMvdcLvdcConverter`: `lv` or `mv`); `Vdc` needs a DC port, `Vf` an AC port |
 | `lifecycle` | `{initial: RUN}` | `initial` (not PRECHARGE or STOPPING), `precharge_s`, `stopping_s` |
 | `balance_priority` | none | integer >= 0; lower balances first in a set of several balancing units |
 | `droop` | none | `{k_w, p0_w}`; only in mode `droop`; required there unless the type derives its law from its parameters (`ACGeneratorSet`) |
@@ -111,17 +111,17 @@ applies at the first step with t_k >= `at_s`; events of the same step apply in t
 | `action` | Keys |
 |---|---|
 | `mode` | `unit`, `mode` (supported by the type), `port` (optional regulated port among the type's `balancing_ports`; kept when omitted) |
-| `objectives` | `set`: fields of `supervisor.objectives` that replace the present ones (needs a supervisor; WP5) |
-| `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port). WP7: rejected for a unit type that ignores references (`TimeSeriesLoad`, `StochasticHotelLoad`: demand from the profile) and below the type's minimum (`ConstantPowerLoad`: p_w >= 0); the same check applies to PMS rule and sequence actions |
+| `objectives` | `set`: fields of `supervisor.objectives` that replace the present ones (needs a supervisor) |
+| `reference` | `unit`, `p_w`, `q_var` (q only at an AC reference port). Rejected for a unit type that ignores references (`TimeSeriesLoad`, `StochasticHotelLoad`: demand from the profile) and below the type's minimum (`ConstantPowerLoad`: p_w >= 0); the same check applies to PMS rule and sequence actions |
 | `current_reference` | `unit` (a type with mode `I`), `i_a`: current reference of mode `I` in A, with the quantity and sign of the type's `i_set_a` (`DcDcConverter`: control-port current, positive from the bus into the unit; `FcLvdcConv`: i_lvdc, positive into LVDC). The mode is not changed (use a `mode` event) |
 | `lifecycle` | `unit`, `command` (`START`, `RUN`, `STOP`, `TRIP`, `RESET`), `code` |
 | `tie` | `tie`, `closed` |
 | `tap` | `unit` (a type with a tap changer, `AcTransformer`), `tap_index` (clipped to the unit's tap range) |
-| `derate` | `unit`, `factor` (0 to 1): derated operation, the output window limited to `factor` times its static window until changed (WP4) |
+| `derate` | `unit`, `factor` (0 to 1): derated operation, the output window limited to `factor` times its static window until changed |
 
-| `pms` | `command` (`start`, `stop`, `reset`), `sequence` (for `start`): command to the PMS state machine (WP4) |
+| `pms` | `command` (`start`, `stop`, `reset`), `sequence` (for `start`): command to the PMS state machine |
 
-PMS (`pms`, optional; WP4, `pms_fsm.md`): `permissives` (unit to a list of guards that must hold
+PMS (`pms`, optional, `pms_fsm.md`): `permissives` (unit to a list of guards that must hold
 before a START or RUN command), `interlocks` (rules: `name`, `when` guards, `delay_s`, `do`
 actions), `bus_loss` (`action`: `stop` default, `trip`, `off`; `include_consumers`: false; the
 shorthand `bus_loss: trip` sets the action), `every_n_steps` (1), `initial` (`case`:
@@ -138,7 +138,7 @@ genset groups, `genset_pms.md`): `name`, `units` (standby order, at most 12, eac
 sequences, `initial: live_bus` needs a `sequence`; without, it marks a plant configured running. Step actions accept `run_when_ready` (lifecycle), `handover` (mode)
 and `ramp_w_per_s` (reference); a `wait` condition is a guard or `dwell_s`. A guard has exactly one of `state`
 (`unit` or `units`, `in`: lifecycle states), `tie` (`name`, `closed`), `bus` (`name`,
-`energised`, optional `v_pu`, `f_pu`, `tol_pu` 0.05), `signal` (`channel`: a declared channel,
+`energized`, optional `v_pu`, `f_pu`, `tol_pu` 0.05), `signal` (`channel`: a declared channel,
 `min`, `max`). Actions are timeline events without `at_s`. Names are checked at validation;
 signal channels against the declared channels when the engine is built.
 
@@ -148,7 +148,7 @@ Logging: `profile` (`kpi`, `standard`, `full`), `format` (`parquet`, `csv`), `de
 ## Topology check
 
 `config.build.build_network` instantiates the network and runs `Network.check()` for the initial
-state: one balancing set per energised island with a defined sharing rule, no passive meshes, no
+state: one balancing set per energized island with a defined sharing rule, no passive meshes, no
 island joining AC and DC buses (see `docs/modules/network_balance.md`).
 
 ## Overlays
@@ -156,7 +156,7 @@ island joining AC and DC buses (see `docs/modules/network_balance.md`).
 A file may extend a base: `extends: <path>` (relative to the file; chains allowed, cycles
 rejected).
 
-- Mappings merge recursively, with one exception (WP8): when the base mapping and the overlay
+- Mappings merge recursively, with one exception: when the base mapping and the overlay
   mapping both have a `type` key and the values differ, the overlay mapping replaces the base
   mapping as a whole, as for a named item that changes `type`. Examples: a `supervisor` with
   another strategy (whose `config` would not merge with the base strategy's), an `efficiency`
@@ -178,12 +178,13 @@ register their types in the default registry `REGISTRY` with `@register_unit(Par
 
 ## Scenario files
 
-Scenario files are kept in three places (WP7; packaged under `src/mcpowersimpy/share/` in WP9):
+Scenario files are kept in three places (examples and templates packaged under
+`src/mcpowersimpy/share/`):
 
 | Folder | Content |
 |---|---|
 | `share/templates/` (`@mcpowersimpy/templates/`) | starting points per kind, annotated and runnable on short horizons: `unit`, `subsystem`, `system`, `mission` (shaft trace, PMS sequence, EEMS strategy by registered name), `load_profile.mission.yaml` |
-| `share/examples/` (`@mcpowersimpy/examples/`) | curated, documented cases on the v1 models with public data, one folder per case with a README (catalogue: `share/README.md`) |
+| `share/examples/` (`@mcpowersimpy/examples/`) | curated, documented cases on the v1 models with public data, one folder per case with a README (catalog: `share/README.md`) |
 | `tests/fixtures/scenarios/{units,subsystems,systems}/` | development scenarios used by the tests (not user-facing) |
 
 A scenario is any `*.yaml` file below these folders except `*.mission.yaml`, which are

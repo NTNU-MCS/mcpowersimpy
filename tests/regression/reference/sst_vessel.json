@@ -1,17 +1,17 @@
 {
   "metadata": {
     "case_set": "sst_vessel",
-    "captured_utc": "2026-12-19T09:21:54+00:00",
-    "git_commit": "577d51f4d7d8fdac829e5e9affb4ebb80c1f7010",
+    "captured_utc": "2026-12-29T08:19:09+00:00",
+    "git_commit": "aec9f6a8e6f709360b05d781f89a2f105d448178",
     "src_dirty": true,
-    "note": "WP9 commit F: sst_vessel.yaml declares fuel: diesel instead of the equal CO2 factor override; KPIs unchanged.",
+    "note": "Commit G: documentation cleanup; scenario comments reworded, KPIs unchanged.",
     "python": "3.12.3",
     "numpy": "2.5.5",
     "platform": "Windows-11-10.0.26300-SP0",
     "scenarios": {
       "sst_vessel": {
         "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel.yaml",
-        "sha256": "ccfc073da665c83920f6888b13a1bd8264888676f7408b5e2f8c3db5cceee008"
+        "sha256": "38f234e0657eb3bc581b152aa72ee9c43bb317a9b103aadf3d1d22d29359e9e2"
       },
       "sst_vessel_eems": {
         "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel_eems.yaml",

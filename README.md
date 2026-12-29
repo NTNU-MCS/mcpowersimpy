@@ -84,7 +84,7 @@ src/mcpowersimpy/
     examples/      curated, documented cases (generic SST vessel without and with EEMS,
                    conventional AC baseline, SST GFM/GFL sequences, R/V Gunnerus transit,
                    two-sided scale-up exemplar with a degraded configuration and a BESS
-                   ride-through); catalogue in share/README.md
+                   ride-through); catalog in share/README.md
     templates/     annotated starting points (unit, subsystem, system, mission, mission spec)
     data/generic/  generic data (data root @generic/); provenance in SOURCES.md
     verification/  dt-study record read by `mcpowersimpy verify`
@@ -103,7 +103,7 @@ constraints/     tested library versions
 | `tests/unit` | One unit: equations, sign, losses, limits, registry, schema |
 | `tests/integration` | Two to four units: bus balance and loss closure; EEMS and PMS |
 | `tests/system` | Complete scenarios, the examples, the command line and the case-pack template |
-| `tests/regression` | Behaviour snapshot of the SST vessel examples (0.1 % tolerance) |
+| `tests/regression` | Behavior snapshot of the SST vessel examples (0.1 % tolerance) |
 
 Every scenario test checks that all logged channels are finite, every bus residual is at most
 1e-3 pu, every unit loss is non-negative and no load is left unserved, except where a scenario
@@ -115,7 +115,7 @@ under any order of its units list. The examples and templates pass `mcpowersimpy
 ## Data and case packs
 
 `src/mcpowersimpy/share/data/generic/` contains data from public sources with the values cited,
-or synthetic data labelled as such
+or synthetic data labeled as such
 ([SOURCES.md](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/src/mcpowersimpy/share/data/generic/SOURCES.md)).
 Project data and scenarios (configured simulators of a specific project) belong in a separate
 case pack that depends on this package

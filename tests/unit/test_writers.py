@@ -1,4 +1,4 @@
-"""Time-series writers and readers (WP5 (a): package review S3 and S5)."""
+"""Time-series writers and readers."""
 
 from __future__ import annotations
 

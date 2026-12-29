@@ -1,4 +1,4 @@
-"""WP6: regenerate the committed Gunnerus trace with mcsimpy (skipped when mcsimpy is absent).
+"""Regenerate the committed Gunnerus trace with mcsimpy (skipped when mcsimpy is absent).
 
 The bridge spec is rebuilt from the sidecar alone; every column must equal the committed trace
 to 1e-9 relative (absolute floor 1e-9 of the column's largest magnitude) and the energies to

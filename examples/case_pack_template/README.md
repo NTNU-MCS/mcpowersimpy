@@ -53,10 +53,10 @@ Try the template here: `pip install examples/case_pack_template`, then
 `python -m pytest examples/case_pack_template/tests` or
 `mcpowersimpy run @casepack_example/scenarios/sst_vessel_custom.yaml --out outputs/custom`.
 
-## Licence
+## License
 
 Data and scenario files are not code and keep the terms agreed with their owners; state them in
 the pack's README. Code in a pack (strategies, unit types, such as `HoldSoc` here) links against
-mcpowersimpy (GPL-3.0-or-later) and becomes GPL-bound when shared outside the organisation that
+mcpowersimpy (GPL-3.0-or-later) and becomes GPL-bound when shared outside the organization that
 holds the pack; such code belongs in the public package or in a separately licensed plugin whose
-licence is decided before it is shared.
+license is decided before it is shared.

@@ -1,4 +1,4 @@
-"""Time-step sensitivity of the curated examples (WP8; D4.2 Ch. 8 item 5).
+"""Time-step sensitivity of the curated examples (D4.2 Ch. 8 item 5).
 
     python tools/dt_study.py [--jobs 4] [--only NAME ...] [--render]
                              [--root DIR|@root/path] [--json FILE] [--md FILE]
@@ -16,7 +16,7 @@ served load, final and minimum SoC per battery, unserved energy, genset starts, 
 SoC-basis closure. Reference: dt = 0.25 s. Bounds (dt = 0.5 and 1 s, and 2 s where the events
 lie on its grid): fuel, H2 and specific fuel within 0.5 % relative, total losses within 1 %,
 SoC within 0.005 absolute, closures within ``CLOSURE_TOL`` at every dt. Stochastic loads draw
-one sample per step, so their realisation depends on dt; the served energy per dt is reported
+one sample per step, so their realization depends on dt; the served energy per dt is reported
 and the specific fuel is the bounded fuel metric.
 
 Writes ``docs/verification/dt_study.md`` and ``share/verification/dt_study.json`` (deterministic:
@@ -187,7 +187,7 @@ def _md(res: dict[str, Any]) -> str:
         "fuel, H2 and specific fuel (g per served kWh) within 0.5 %, total losses within 1 %, SoC "
         "within 0.005 absolute; terminal and SoC-basis closure within 1e-8 at every dt. Events "
         "fire at the first step with t >= at_s, so at dt = 2 s an event at an odd second is up to "
-        "1 s late. Stochastic loads draw one sample per step (realisation depends on dt).",
+        "1 s late. Stochastic loads draw one sample per step (realization depends on dt).",
         "",
         "| Scenario | Verdict | dt (s) | Steps | Fuel (kg) | Specific fuel (g/kWh) | Losses (kWh) | Served (kWh) | SoC final | Starts | Dev. fuel / spec. / losses (%) | Closure | Notes |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
@@ -242,9 +242,9 @@ def main() -> None:
     from mcpowersimpy.verification.verdict import chain_fingerprint
 
     if args.root:
-        from mcpowersimpy.config.discovery import labelled_scenarios
+        from mcpowersimpy.config.discovery import labeled_scenarios
 
-        keyed = {k: p for k, p in labelled_scenarios([args.root]).items()}
+        keyed = {k: p for k, p in labeled_scenarios([args.root]).items()}
         keyed = {k: p for k, p in keyed.items() if not args.only or p.stem in args.only}
     else:
         keyed = {p.relative_to(ROOT).as_posix(): p for p in _scenarios(args.only)}

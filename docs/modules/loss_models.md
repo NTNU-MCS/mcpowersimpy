@@ -41,7 +41,7 @@ I = |P| / (sqrt(3) V_LL) on AC ports at the bus voltage.
 CSV efficiencies above 1 are read as percent. `table_2d` reads a long-format CSV (one row per
 grid point) and requires a complete grid.
 
-## Curve rating (WP7)
+## Curve rating
 
 A per-unit curve refers to the S_base of the axis bus unless it carries `rating_w`, its own
 per-unit base in W: x = abs(P_A) / `rating_w`. A curve published on a rated power (for example the
@@ -61,7 +61,7 @@ in lifecycle state RUN in an active mode; it is zero in mode `standby` or `off` 
 (`OFF`, `READY`, `FAULT`). No converter with a loss model has the `passive` mode (only
 `AcTransformer`, whose core loss is its own model). In a drive chain the
 rating is the stage `rating_w` (or the load's `drive_rating_w`); a curve-level `rating_w` is
-rejected there. Without `rating_w` the results are unchanged from before WP7.
+rejected there. Without `rating_w` the curve is used as given.
 
 ## D4.2 loss fits mapped to the axis
 
@@ -77,7 +77,7 @@ rejected there. Without `rating_w` the results are unchanged from before WP7.
 
 `fit_quadratic_loss(x, eta, quantity, reference, voltage_v)` fits a0, a1, a2 >= 0 to efficiency
 points. `reference` states whether the power of a point is the output power
-(eta = P / (P + P_loss)) or the input power (eta = 1 - P_loss / P). The fit minimises the
+(eta = P / (P + P_loss)) or the input power (eta = 1 - P_loss / P). The fit minimizes the
 weighted loss residual with weights d eta / d P_loss (eta^2 / P or 1 / P), so the residuals are
 first-order efficiency errors. Non-negativity (loss >= 0 and increasing with load) is solved
 exactly by enumerating the active sets of the three coefficients. The result reports the exact
@@ -88,7 +88,7 @@ used.
 ## Dynamics and limits helpers
 
 - `first_order_lag(x, x_ref, tau, dt)`: x[k+1] = x_ref + (x[k] - x_ref) exp(-dt / tau), the exact
-  discretisation of a closed-loop first-order lag with the reference held over the step
+  discretization of a closed-loop first-order lag with the reference held over the step
   (deviation No. 2). Used for the AFE and inverter P loops, the DAB phase shift and the DC hub
   current loop in follower modes. tau = 0 (default) or a ramp-free step gives the reference.
 - `OverloadBudget(factor, t_on_s, t_period_s)`: up to `factor` times rating while the overload

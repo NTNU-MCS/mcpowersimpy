@@ -1,4 +1,4 @@
-# WP2: propulsion load with a drive efficiency (D4.2 Sec. 4.7.1). eta_drv = 0.927: rated-point
+# Propulsion load with a drive efficiency (D4.2 Sec. 4.7.1). eta_drv = 0.927: rated-point
 # lower bound from Regulation (EU) 2019/1781 (IE3 motor 96.0 %, IE2 VSD losses at the 1000 kW
 # reference); derivation in share/data/generic/SOURCES.md. Load profile synthetic.
 schema_version: 1

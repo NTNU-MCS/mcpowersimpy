@@ -7,14 +7,14 @@ Every runnable scenario under ``share/templates``, ``share/examples`` and
 - terminal: sources and storage out, served load, conversion-stage losses and the balance slack,
   |closure| <= 1e-8 relative (target 1e-9);
 - SoC basis: prime energy, served load, stored energy from the SoC (Q_nom SoH int OCV ds), the
-  losses of the converters and the storage (with the battery charge-efficiency loss booked since
-  WP8), the energy into the RC capacitors and the curtailed energy of the balance. Three terms are
+  losses of the converters and the storage (with the battery charge-efficiency loss), the energy
+  into the RC capacitors and the curtailed energy of the balance. Three terms are
   computed from the logged SoC and SoH: the quadrature of the start-of-step OCV booking (within
   its analytical bound), the capacity fade (stored energy changing with the SoH at constant SoC)
   and the difference between the true stored-energy change and the book's mean-SoH basis; after
   them the rest is <= 1e-8 relative.
 
-Permutation invariance (WP8): every scenario with its units list reversed and permuted (fixed
+Permutation invariance: every scenario with its units list reversed and permuted (fixed
 seed) gives the same KPIs and event log bit for bit (300-step windows), since the network uses a
 canonical unit order (name) for the balance, the commit and all sums.
 
@@ -52,7 +52,7 @@ def _check(path: Path, window: bool) -> None:
         sc = sc.model_copy(update={"runtime": rt})
     _, rep = verify_run(sc, run_scenario_v1(sc), check_unserved=False, check_curtailed=False)
     assert abs(rep["closure_rel"]) <= CLOSURE_TOL, rep["closure_rel"]
-    # The closure residual is the integrated solver residual (WP8, item 8): net of it, round-off.
+    # The closure residual is the integrated solver residual: net of it, round-off.
     assert abs(rep["closure_net_of_residual_rel"]) <= 1e-12, rep["closure_net_of_residual_rel"]
     soc = rep["soc_basis"]
     assert abs(soc["rest_rel"]) <= CLOSURE_TOL, soc
@@ -61,7 +61,7 @@ def _check(path: Path, window: bool) -> None:
 
 def test_every_generic_scenario_is_collected() -> None:
     names = {_id(p) for p in PATHS}
-    assert len(PATHS) >= 44
+    assert len(PATHS) >= 42
     assert "src/mcpowersimpy/share/examples/scale_up/scale_up_eems" in names
     assert "tests/fixtures/scenarios/units/battery_envelope_thermal_soh" in names
     assert not any(p.name.endswith(".mission.yaml") for p in PATHS)
@@ -80,7 +80,7 @@ def test_energy_closure_full(path: Path) -> None:
     _check(path, window=False)
 
 
-# -- permutation invariance (WP8) -----------------------------------------------------------------
+# -- permutation invariance -----------------------------------------------------------------
 
 PERM_WINDOW = 300
 PERM_SEED = 20261210
@@ -114,7 +114,7 @@ def _run_order(doc: dict, base_dir: Path, units: list) -> tuple[dict, list]:
 
 @pytest.mark.parametrize("path", PATHS, ids=_id)
 def test_results_do_not_depend_on_the_units_order(path: Path) -> None:
-    """Canonical unit order (WP8): the units list reversed and permuted (fixed seed) gives the
+    """Canonical unit order: the units list reversed and permuted (fixed seed) gives the
     same KPIs and event log bit for bit (300-step windows)."""
     doc = load_document(path)
     units = doc["units"]

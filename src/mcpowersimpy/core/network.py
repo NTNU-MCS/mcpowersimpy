@@ -5,7 +5,7 @@ Definitions:
 - **Node:** buses joined by closed ties (zero impedance at L1).
 - **Island:** nodes joined by running passive two-ports (transformers, cables). The passive
   elements of an island must form a tree; passive meshes need impedance-based load flow and are
-  outside L1 (WP1 decision D8). Loops through controlled converters are allowed.
+  outside L1. Loops through controlled converters are allowed.
 - **Balancing set:** the running units in a balancing mode (``Vdc``, ``Vf``, ``droop``) whose
   regulated port is attached to the island. Sharing rule: ``single`` (one unit), ``priority``
   (all units carry distinct ``balance_priority``), ``droop`` (all units in mode ``droop`` with a
@@ -74,7 +74,7 @@ class Island:
     tree: tuple[TreeEdge, ...]
     # Node of each child edge: buses of the child node (for the node sum).
     tree_nodes: tuple[tuple[str, ...], ...]
-    energised: bool
+    energized: bool
 
 
 @dataclass
@@ -143,7 +143,7 @@ def role(unit: Unit) -> str:
 class Network:
     """Buses, units and ties of one system; builds the topology of the present state.
 
-    Canonical unit order (WP8): ``units`` holds the units in name order, so the network
+    Canonical unit order: ``units`` holds the units in name order, so the network
     balance, the commit and every sum over units run in an order independent of the order in
     the scenario file (results are bit-identical under any permutation of the units list).
     ``declared_order`` keeps the scenario order for the outputs (time-series columns, unit
@@ -257,7 +257,7 @@ def _sharing_rule(isl_name: str, units: list[Unit], problems: list[str]) -> tupl
         )
     elif any(u.port_spec(u.regulated_port()).kind is PortKind.AC for u in units):
         # Two voltage sources forming one AC bus need a sharing law (PowerSysSim Sec. 1.4,
-        # 2.3.3): droop or isochronous, not a priority order (WP4).
+        # 2.3.3): droop or isochronous, not a priority order.
         problems.append(
             f"AC island '{isl_name}': several grid-forming units {sorted(u.name for u in units)} "
             "need droop (or isochronous) sharing"
@@ -312,7 +312,7 @@ def _build(net: Network) -> Topology:
 
     # Balancing units per island (keyed by island id until the root bus is known).
     bal_by_island: dict[str, list[Unit]] = {i: [] for i in island_nodes}
-    energised: dict[str, bool] = {i: False for i in island_nodes}
+    energized: dict[str, bool] = {i: False for i in island_nodes}
     for u in net.units.values():
         r = roles[u.name]
         if r == "off":
@@ -322,7 +322,7 @@ def _build(net: Network) -> Topology:
             bal_by_island[island_of_node[node_of_bus[u.port_buses[port]]]].append(u)
         if r != "passive":
             for spec in u.ports:
-                energised[island_of_node[node_of_bus[u.port_buses[spec.name]]]] = True
+                energized[island_of_node[node_of_bus[u.port_buses[spec.name]]]] = True
 
     islands: list[Island] = []
     island_name: dict[str, str] = {}
@@ -334,7 +334,7 @@ def _build(net: Network) -> Topology:
         kinds = {net.buses[b].kind for b in buses}
         if len(kinds) != 1:
             problems.append(f"island '{root}' joins AC and DC buses")
-        if energised[iid] and not units:
+        if energized[iid] and not units:
             problems.append(f"island '{root}' {buses} has running units but no balancing unit")
         islands.append(
             Island(
@@ -346,7 +346,7 @@ def _build(net: Network) -> Topology:
                 rule=rule,
                 tree=(),
                 tree_nodes=(),
-                energised=energised[iid],
+                energized=energized[iid],
             )
         )
 

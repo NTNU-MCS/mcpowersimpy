@@ -1,4 +1,4 @@
-"""Columnar time series of a v1 run with declared channels and log profiles (WP1 decision D4).
+"""Columnar time series of a v1 run with declared channels and log profiles.
 
 Channels are declared before the run and stored in a preallocated float64 buffer of
 ceil(steps / decimation) rows; a row is recorded at the steps with k mod decimation = 0. Every
@@ -13,8 +13,8 @@ shell-style patterns, for example ``unit.genset1.*``):
 
 - ``kpi``: ``k``, ``t_s``; port active powers ``unit.<u>.<port>.P_W``; ``P_loss_W``; the KPI
   channels of the unit (``Unit.kpi_channels``: fuel and CO2 flows and masses, SoC, ...);
-  ``bus.<b>.{p_residual_pu, unserved_w, curtailed_w}``; ``system.*``; ``pms.*`` (state machine,
-  WP4); ``solver.converged``.
+  ``bus.<b>.{p_residual_pu, unserved_w, curtailed_w}``; ``system.*``; ``pms.*`` (state machine);
+  ``solver.converged``.
 - ``standard`` (default): + per-unit mirrors ``p_pu``, ``Q_var``, ``q_pu``; ``P_int_W``; all
   other unit metrics, including ``flag_limiting``, ``P_shed_W``, ``P_curtailed_W``,
   ``P_clipped_W``;

@@ -99,7 +99,7 @@ class ACGeneratorSetParams(BaseModel):
     sfoc: SfocSpec | None = None
     fuel_power_basis: Literal["p_out", "electrical", "mechanical"] = "p_out"
     engine_rated_power_w: float | None = Field(None, gt=0.0)
-    # CO2 per kg of fuel; None (not given): C_F of ``fuel`` (WP5, ``kpi.fuels``), else 0. A
+    # CO2 per kg of fuel; None (not given): C_F of ``fuel`` (``kpi.fuels``), else 0. A
     # given factor that differs from the fuel's C_F overrides it with a build warning (biofuel,
     # well-to-wake).
     co2_kg_per_kg_fuel: float | None = Field(None, ge=0.0)

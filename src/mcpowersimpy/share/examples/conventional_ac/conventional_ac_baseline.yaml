@@ -4,7 +4,7 @@ schema_version: 1
 meta:
   name: conventional_ac_baseline
   description: Conventional diesel-electric AC baseline. The diesel genset supplies propulsion on the
-    main AC bus and the hotel load through an AC transformer. Uses the 30 min DeWaTra-type load profile;
+    main AC bus and the hotel load through an AC transformer. Uses the 30 min synthetic propulsion and hotel load profile;
     v1 genset and drive models as the SST vessel examples.
   operation_case: conventional_ac_diesel_electric
 runtime:
@@ -36,7 +36,7 @@ units:
     interpolation: linear
     hold_before_start: true
     hold_after_end: true
-    quantity: electrical  # DeWaTra 2026 Sec. 3.2: electrical demand at the MVDC terminal
+    quantity: electrical  # electrical demand at the MVDC terminal
     drive_chain:  # Ghimire et al. (2022); rating: 710 kW peak rounded up to 0.1 MW
     - label: inverter
       basis: output

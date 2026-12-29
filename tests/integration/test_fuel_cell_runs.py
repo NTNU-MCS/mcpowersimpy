@@ -1,4 +1,4 @@
-"""FuelCell in engine runs (WP3 step b): stack-bus voltage in Vdc, states and unit KPIs in the
+"""FuelCell in engine runs: stack-bus voltage in Vdc, states and unit KPIs in the
 run summary and the report by unit type.
 
 Synthetic stack (``plant_samples.write_fuel_cell_tables``): V = 300 - 0.3 i, BoP = 2 kW + 20 W/A.

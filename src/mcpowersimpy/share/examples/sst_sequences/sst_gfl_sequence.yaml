@@ -1,4 +1,4 @@
-# Generic SST chain started and stopped in grid-following mode by the PMS state machine (WP4).
+# Generic SST chain started and stopped in grid-following mode by the PMS state machine.
 # Sequence after D4.2 Sec. 5.2, Table 3 (GFL start/stop). The MVAC grid is formed by a genset
 # (live bus, PowerSysSim Sec. 2.1.1) through the generic transformer; the AFE follows it and holds
 # MVDC (Vdc), the DAB follows a power reference (P), the BESS converter holds LVDC (Vdc), the FC
@@ -9,7 +9,7 @@
 #   60 s    LV load 50 kW on
 #   80 s    DAB request 200 kW into LVDC; FC converter request 60 kW at LVDC
 #   150 s   pms stop: Table 3 stop sequence (corrected)
-# Curated example (WP7): v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
+# Curated example: v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
 # section "v1 generic examples"); fuel-cell data as in SOURCES (Reddy et al. 2024, Najjaran
 # and Skjetne 2025, Ghimire et al. 2022 boost fit). README.md in this folder. Lifecycle timers and step timeouts are
 # synthetic illustrative values.

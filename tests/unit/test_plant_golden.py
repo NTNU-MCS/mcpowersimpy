@@ -1,11 +1,10 @@
-"""Golden tests: plant units against the reference values of the reference model at fixed
-operating points.
+"""Golden tests: plant units against stored golden values at fixed operating points (a regression
+reference).
 
-Each case drives the unit with the port power that the reference model produced when stepped
-once with a setpoint, and compares flows and metrics. The reference values were captured from the
-earlier implementation of the plant models (the reference model) before its removal and are
-stored in ``reference/plant_golden.json``, keyed by the reference type name, bus, parameters (file
-paths as base names), setpoint, dt, t and the converter buses.
+Each case drives the unit with a stored port power for a unit stepped once with a setpoint, and
+compares flows and metrics with the stored values. The golden values are stored in
+``reference/plant_golden.json``, keyed by the type name of the case, bus, parameters (file paths as
+base names), setpoint, dt, t and the converter buses.
 """
 
 from __future__ import annotations
@@ -50,7 +49,7 @@ def ref_step(
     in_bus: str | None = None,
     out_bus: str | None = None,
 ):
-    """Bus injections (W, positive into the bus) and metrics of the reference model (stored)."""
+    """Bus injections (W, positive into the bus) and metrics (stored golden values)."""
     case = REFERENCE[golden_key(cls_name, bus, params, setpoint, dt, t, in_bus, out_bus)]
     return case["injections_w"], case["metrics"], None
 
@@ -339,11 +338,11 @@ def test_battery(setpoint: float, fc_dir: Path) -> None:
     assert out["soc"] == pytest.approx(m["soc"], rel=REL)
     assert out["vp_V"] == pytest.approx(m["vp_v"], rel=REL)
     assert out["P_r0_W"] == pytest.approx(m["p_r0_w"], rel=REL)
-    # The reference model evaluated the terminal voltage with the updated v_p: its bus power differs from the
-    # commanded power by i * (v_p,new - v_p,old); v1 delivers exactly the solved power.
+    # The stored bus power uses the updated v_p and differs from the commanded power by
+    # i * (v_p,new - v_p,old); the unit delivers exactly the solved power (start-of-step v_p).
     i = m["i_b_a"]
     assert inj["DC1"] - p_b == pytest.approx(-i * (m["vp_v"] - BAT["vp_init_v"]), rel=1e-6)
-    # P_loss = ohmic + polarization + charge-efficiency loss (1 - eta_c) OCV |i| on charge (WP8).
+    # P_loss = ohmic + polarization + charge-efficiency loss (1 - eta_c) OCV |i| on charge.
     p_eta = (1.0 - BAT.get("eta_c", 0.98)) * out["V_ocv_V"] * max(0.0, -out["I_b_A"])
     assert out["P_eta_c_W"] == pytest.approx(p_eta, rel=1e-12, abs=1e-12)
     assert out["P_loss_W"] == pytest.approx(
@@ -363,7 +362,7 @@ def test_fuel_cell(fc_dir: Path) -> None:
     assert out["damage"] == pytest.approx(m["damage"], rel=1e-7)
     assert out["sfc_g_per_kwh"] == pytest.approx(m["sfc_g_per_kwh"], rel=1e-7)
     assert math.isclose(out["P_int_W"], out["P_gross_W"], rel_tol=1e-12)
-    # eta_net is a fraction since WP3 (D4.2: 1000 / (LHV SFC), LHV 33.33 kWh/kg); the reference model stored
-    # 3000 / SFC in percent (43.64 in the reference file, kept as the reference record).
+    # eta_net is a fraction (D4.2: 1000 / (LHV SFC), LHV 33.33 kWh/kg); the stored metric is the
+    # percent form 3000 / SFC (43.64 in the golden file, kept as recorded).
     assert m["eta_net"] == pytest.approx(3000.0 / m["sfc_g_per_kwh"], rel=1e-9)
     assert out["eta_net"] == pytest.approx(1000.0 / (33.33 * m["sfc_g_per_kwh"]), rel=1e-7)

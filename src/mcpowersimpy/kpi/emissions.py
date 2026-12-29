@@ -1,4 +1,4 @@
-"""Emission helpers (WP5).
+"""Emission helpers.
 
 ``imo_nox_limit_g_per_kwh(n_rpm, tier)``: NOx emission limit of MARPOL Annex VI,
 regulation 13, for a marine diesel engine of rated speed n (rpm), in g/kWh (cycle-weighted):

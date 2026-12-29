@@ -1,4 +1,4 @@
-"""Genset PMS (WP4 commit d): start/stop table (Thorat and Skjetne 2017) and online set
+"""Genset PMS: start/stop table (Thorat and Skjetne 2017) and online set
 (Thorat, Skjetne and Osen 2021)."""
 
 from __future__ import annotations

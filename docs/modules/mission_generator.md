@@ -1,6 +1,6 @@
 # Segmented mission generator
 
-Module: `mcpowersimpy.loads.mission` (WP6). Command: `mcpowersimpy trace mission SPEC --out FILE`.
+Module: `mcpowersimpy.loads.mission`. Command: `mcpowersimpy trace mission SPEC --out FILE`.
 D4.2 Sec. 4.7.2 ("operational load emulator"): a shaft power trace generated from a segmented
 speed profile, written in the trace format (`load_traces.md`) and imported by `TimeSeriesLoad`
 with `quantity: shaft_power`.

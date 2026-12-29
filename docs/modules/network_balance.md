@@ -2,7 +2,7 @@
 
 Modules: `mcpowersimpy.core.network`, `mcpowersimpy.core.solver`.
 
-The L1 network balance replaces the load-driven tree dispatch of the reference model. Units
+Units
 balance a bus according to their control mode, not their category. Bidirectional flow, parallel
 paths, ties and loops through controlled converters are supported.
 
@@ -20,26 +20,25 @@ Sharing rule of a balancing set: `single` (one unit), `priority` (all units have
 `balance_priority`; lower first), `droop` (all units in `droop` mode with a `Droop` law). The rule
 is `none` for an island without balancing units.
 
-Joint iteration (WP8 note). One Newton iteration solves the variables of all islands together
+Joint iteration. One Newton iteration solves the variables of all islands together
 and stops when the largest island residual is within `tol_pu`; the Jacobian reuse is also
 decided on that error. Islands without a coupling unit are therefore independent only to the
-solver tolerance: in the split scale-up (all ties open) a load change on side B changes the side-A
-results by at most 0.009 W (6 of 600 steps; 1e-9 pu of the 10 MVA base is 0.01 W). A per-island
+solver tolerance: in the scale-up exemplar with its ties opened a load change on side B changes
+the side-A results by at most 0.009 W (6 of 600 steps; 1e-9 pu of the 10 MVA base is 0.01 W;
+`tests/system/test_scale_up.py`, `test_open_ties_make_the_sides_independent`). A per-island
 convergence test (block-wise Newton) would make them independent bit for bit but changes the
 iteration path, and with it the KPIs, of every multi-island scenario; it is planned for v1.1.
 The terminal energy closure of a run equals minus the integrated bus residual
 (`verification/checks.py`; `templates/system`: -1.02e-9 relative, net of the residual 5e-17).
 
-Canonical unit order (WP8). The network holds its units in name order, and the balance, the
+Canonical unit order. The network holds its units in name order, and the balance, the
 commit and every sum over units run in that order; the KPI book forms its totals over units with
 `math.fsum` (exactly rounded, independent of the order). Every tie between units is resolved by
 priority and name or rejected (equal `balance_priority` in one balancing set), so the results do
 not depend on the order of the units list in the scenario file: any permutation gives the same
 KPIs and event log bit for bit (`tests/system/test_energy_closure.py`, all generic scenarios,
 reversed and permuted). Outputs (time-series columns, `unit_info`, report tables, the book's
-per-unit entries) keep the declared order. Until WP7 the network iterated in declared order and
-a permutation changed results at round-off (largest physical KPI change 4.2e-9 relative; event
-logs equal).
+per-unit entries) keep the declared order.
 
 Droop sharing solves sum_u clip(p0_u + k_u delta, lo_u, hi_u) = x for the common per-unit
 deviation delta (for gensets delta = (f_ref - f) / f_ref). Isochronous units
@@ -54,21 +53,21 @@ non-decreasing in x.
 passive elements that are not two-ports, islands that join AC and DC buses, droop units mixed with
 other balancing units, several balancing units without distinct priorities or droop laws,
 several balancing units on one AC island that do not form a droop (or isochronous) set (two
-voltage sources forming one AC bus need a sharing law; WP4, PowerSysSim Sec. 2.3.3), and
+voltage sources forming one AC bus need a sharing law, PowerSysSim Sec. 2.3.3), and
 islands with running units but no balancing unit. Construction rejects unknown buses, port kinds
 that differ from the bus kind, ties between buses of different kind and duplicate names. The
 topology is rebuilt every step, so tie, mode, regulated-port and lifecycle changes take effect
 immediately.
 
-**Limitation (WP1 decision D8).** Passive elements of an island must form a tree. Purely passive
+**Limitation.** Passive elements of an island must form a tree. Purely passive
 meshes, for example two transformers in parallel between the same AC buses, need an
 impedance-based load flow and are outside L1.
 
 ## Bus voltage at L1
 
 Every bus of an island with a balancing set is held at the setpoint of its first balancing unit:
-`v_pu = v_ref_pu`, and on AC `f_pu = f_ref_pu` (ideal ratio across passive elements; tap in
-WP2). Islands without a balancing set keep their last value. The bus voltage is applied before
+`v_pu = v_ref_pu`, and on AC `f_pu = f_ref_pu` (ideal ratio across passive
+elements). Islands without a balancing set keep their last value. The bus voltage is applied before
 capabilities are evaluated, so currents and current limits use it.
 
 ## Balance formulation
@@ -117,10 +116,9 @@ Example (`tests/integration/test_engine.py`, generic `tests/fixtures/scenarios/s
 the balancing set (DC link from MVDC, priority 1; BESS converter, priority 2) and a 200 kW load;
 the MVDC source delivers at most 40 kW. Without routing, the DC link would take 50 kW (its own
 limit) and MVDC a deficit of 50 / 0.98 - 40 = 11.0 kW. With routing, the DC link delivers
-0.98 * 40 = 39.2 kW and the BESS converter 160.8 kW; no power is unserved. The reference-model dispatcher
-left this deficit as an MVDC residual.
+0.98 * 40 = 39.2 kW and the BESS converter 160.8 kW; no power is unserved.
 
-Transfer clip (WP4) follows routing. A follower (`P`, `I`) with ports on two or more islands is a
+Transfer clip follows routing. A follower (`P`, `I`) with ports on two or more islands is a
 transfer follower. If island I still has a deficit, the transfer followers whose ports in I draw
 power from I are reduced together by one factor f in [0, 1] (Illinois method on the excess of I).
 A surplus is treated in the same way for transfer followers that feed power into I. The balancing
@@ -178,7 +176,7 @@ downstream shedding through a converter, unserved power, curtailment, units outs
 validation errors, multi-step warm start) and `tests/integration/test_engine.py` (routing of a
 deficit and of a surplus), `tests/integration/test_solver_clip.py` (transfer clip in a deficit
 circulation loop and in a surplus chain, single-port follower unchanged, dead island) and
-`tests/system/test_wp4_scenarios.py` (circulation loop). Each case checks convergence, bus residual < 1e-6 pu,
+`tests/system/test_pms_scenarios.py` (circulation loop). Each case checks convergence, bus residual < 1e-6 pu,
 loss closure per unit and a hand calculation. `tests/unit/test_sharing.py` covers the sharing
 rules.
 

@@ -16,7 +16,7 @@ Modes (D4.2 names in brackets):
 - ``off``.
 
 Optional reference filter (``tau_ref_s``, default 0): first-order lag on the PR or CR reference
-(Najjaran and Skjetne 2024), exact discretisation as the other lags (deviation No. 2). It is a
+(Najjaran and Skjetne 2024), exact discretization as the other lags (deviation No. 2). It is a
 tunable reference filter, not a plant limit; the ramp rates stay the protective limits. It is
 inactive in ``Vdc``.
 
@@ -28,10 +28,10 @@ Limits per step (dt), with i_prev and P_prev of the last step:
               floor p_min_pu P_rated (if ``p_min_pu``); an empty intersection holds the value
               nearest to the previous one, a floor above the window holds the window top
 
-Minimum-load floors after a start (WP4): the floors ``p_min_pu`` and ``i_min_a`` apply once the
+Minimum-load floors after a start: the floors ``p_min_pu`` and ``i_min_a`` apply once the
 stack has reached its minimum load in RUN ("armed"); after a start through the lifecycle the
 stack ramps up to the minimum within its ramp window instead of being forced to it in one step.
-A unit configured to start in RUN starts armed (WP3 behaviour). Leaving RUN (or mode ``off``)
+A unit configured to start in RUN starts armed. Leaving RUN (or mode ``off``)
 disarms the floors.
 
 P_cap = p_rated_w. ``rating_check``: ``reject`` (default) refuses p_rated_w above the maximum

@@ -292,7 +292,7 @@ def test_supervisor_references() -> None:
 
 
 def test_eems_specs() -> None:
-    """WP5: objectives, plan, forecast and observation blocks of ``supervisor``."""
+    """Objectives, plan, forecast and observation blocks of ``supervisor``."""
     doc = base_doc()
     doc["supervisor"] = {
         "type": "SocChargePlan",
@@ -335,7 +335,7 @@ def test_eems_specs() -> None:
 
 
 def test_kpi_spec() -> None:
-    """WP5: settings of the KPI book."""
+    """Settings of the KPI book."""
     doc = base_doc()
     assert validate(doc).kpi.dc_link_tol_pu == 0.01  # chosen default
     doc["kpi"] = {
@@ -423,7 +423,7 @@ def test_build_passes_unit_fields() -> None:
     assert net.units["conv"].reference(None).p_w == -10e3  # type: ignore[arg-type]
 
 
-# -- runtime.duration_s (WP6) ----------------------------------------------------------------
+# -- runtime.duration_s ----------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

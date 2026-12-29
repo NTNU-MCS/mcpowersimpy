@@ -51,7 +51,7 @@ units:
     interpolation: linear
     hold_before_start: true
     hold_after_end: true
-    quantity: electrical  # DeWaTra 2026 Sec. 3.2: electrical demand at the MVDC terminal
+    quantity: electrical  # electrical demand at the MVDC terminal
     drive_chain:  # Ghimire et al. (2022); rating: 710 kW peak rounded up to 0.1 MW
     - label: inverter
       basis: output

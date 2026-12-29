@@ -72,7 +72,7 @@ def test_bus_demand_and_commands() -> None:
         cmds.follow_current(conv, 10.0)
 
 
-# -- current reference of mode I (WP3 step a) -------------------------------------------------
+# -- current reference of mode I -------------------------------------------------
 
 
 def test_set_current_reference_initial_value_and_rejections(tmp_path: Path) -> None:

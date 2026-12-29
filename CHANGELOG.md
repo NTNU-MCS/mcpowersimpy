@@ -57,120 +57,22 @@ every example from the installed wheel and regenerates the KPI reports.
 Online co-simulation with a hydrodynamic model (offline traces are supported), L2 dynamics
 (genset swing equation, DC-link voltage), thruster allocation and DP power, actuation latency,
 per-island Newton convergence, DC droop for parallel DC/DC converters, overlay deletion of
-mapping keys, a sourced OCV curve for the generic battery, strategic loading with genset
-disconnection and optimised EEMS strategies (STEESMAT T4.4). Validation against measurements
-(D4.2 Ch. 8: component, subsystem and system validation) is planned after the Energy House tests.
+mapping keys, a sourced OCV curve for the generic battery, calendar aging of the battery (the SoH
+law is a cycle aging model), strategic loading with genset disconnection and optimized EEMS
+strategies (STEESMAT T4.4). Validation against measurements (D4.2 Ch. 8: component, subsystem and
+system validation) is planned after the Energy House tests.
 
-## Development summaries (WP0 to WP9)
+## Development history
 
-WP9 (cleanup and release): the DeWaTra v0.1 paper material is removed (legacy supervisors,
-average-fuel strategic loading, v0.1 migration, the C1 to C3 examples); the generic SST vessel
-example comes in two variants, `sst_vessel` and `sst_vessel_eems`, with KPIs identical to their
-predecessors; the EEMS API is released as 1.0 with present-state estimates (`io.soc`,
-`io.transfer`); test-only data moved to `tests/fixtures/data/`; examples, templates, generic data
-and verification records ship in the wheel with the data roots `@mcpowersimpy/` and `@generic/`
-and root-qualified `extends`; the commands `reports`, `snapshot` and `examples`; the case-pack
-template; a CI job that verifies every example from the installed wheel; the constraints files of
-the tested library versions; `verify --fit-evidence` adds to the packaged evidence; release
-records (CITATION, CONTRIBUTING, user guide, docs index, EU acknowledgement); the calibration
-notebook; a release workflow that checks the tag against the package version and the
-distribution built from the tag; the genset examples
-and templates declare `fuel: diesel` instead of an equal CO2 factor (fuel energy now reported;
-fuel mass and CO2 unchanged; SST vessel regression reference re-captured for the scenario hash).
-KPIs: unchanged except the mission template (a recharge shown on purpose) and the fuel-energy
-keys above; the move to the library versions of the constraints files changed no KPI, event or
-verdict of the generic scenarios.
-
-WP8 (verification) is complete: a generic rule-based EEMS (`GensetPeakShaving`) configured by unit
-lists runs unchanged on the SST vessel and on both sides of the scale-up exemplar (D4.2 Ch. 7;
-a baseline, not a fuel-saving strategy: `docs/verification/generic_eems.md`); the genset
-PMS offloads by a ramp; the battery books its charge-efficiency loss; every generic scenario
-closes its energy balance on the terminal and the SoC basis and gives the same results under
-any order of its units list (canonical unit order); `mcpowersimpy verify` forms the D4.2 Ch. 8
-verdicts per item with fit evidence (item 4) and a time-step study (item 5), and a CI recipe
-regenerates the KPI reports of the curated examples (D4.2 Conclusion); the KPI book separates
-blackouts of dead islands from saturated islands. Acceptance: every example and template
-verified (`docs/verification/examples.md`), closure and permutation tests over all
-generic scenarios, all curated examples within the dt-study bounds
-(`docs/verification/dt_study.md`), compare and sweep in the fast tier, local case pack verified. Every KPI change is reported by cause in its commit. Deviation No. 27 added
-(`docs/d42_deviations.md`); case-pack repository design note `docs/case_packs.md`.
-
-WP7 (scenario packs) is complete: the scenarios are split into annotated templates, curated
-examples and test fixtures with one discovery rule; the generic examples (SST vessel, conventional
-AC baseline, SST GFM/GFL sequences) run on the v1 models with public data, with one deliberate
-re-capture of the regression reference (AFE efficiency: proxy from Ghimire 2022 diode-rectifier
-data); new model hooks (generator loss and its run record, efficiency `rating_w` and
-`quadratic_loss_pu`, the `BatteryPack` ECM law, load references); a two-sided scale-up exemplar
-(base, split, degraded with a BESS ride-through) with every rating sourced or a stated sizing
-rule. Acceptance: every example and template passes `verify_run` (D4.2 Ch. 8 list plus terminal
-energy closure within 1e-8, largest 1.02e-9); the fixtures and the R/V Gunnerus example keep
-every KPI at relative tolerance 0. Project case packs stay outside the repository and are verified by the
-same checks when present.
-
-WP6 (load interface, offline coupling per D4.2 Sec. 4.7 and 6.5) is complete: trace import of
-electrical power, shaft power or shaft torque and speed (CSV or Parquet, ISO-8601 times, exact
-step means) through an invertible multi-stage drive chain, one load per propulsor; the trace
-format with its sidecar and writer; a segmented mission generator after Najjaran and Skjetne
-(2025); an offline mcsimpy bridge (R/V Gunnerus 3-DOF with speed and heading control) with one
-committed trace and its scenario; `runtime.duration_s`. Acceptance: the committed mcsimpy trace
-imported and run, shaft and terminal energies through the inverter and motor equal to the trace
-and to an independent calculation to 1e-12 (`tests/system/test_mcsimpy_trace.py`), and the trace
-regenerated from its sidecar to 1e-9 where mcsimpy is installed. All KPIs of the earlier generic
-scenarios are unchanged (relative tolerance 0). Online co-simulation is planned for v1.1.
-Deviations Nos. 24 to 26 added (`docs/d42_deviations.md`).
-
-WP5 (EEMS API, KPI book, report per D4.2 Ch. 6 to 8 and Sec. 3.2 to 3.4) is complete: a typed,
-versioned EEMS API (observation, forecast, plan, references with command results, PMS requests
-subject to permissives and the role lock, rate contract), measurement noise and latency, plugins
-through entry points (strategies, unit types, data roots), the baselines as strategies with
-bit-identical results; the KPI book in every run summary with fuel and emission data (IMO
-MEPC.364(79)) and convex fuel models; the run record with bus bases, unit ratings and the
-state-machine log; the `mcpowersimpy` command with `run`, `report`, `compare` and `sweep`, and the
-report rebuilt on the KPI book. Acceptance: the paired-run KPI table regenerated from the command
-line equals the in-memory gains bit for bit;
-all earlier KPIs of the generic scenarios are unchanged (compared at relative tolerance 0 with
-`tools/kpi_snapshot.py`). Deviations Nos. 19 to 23 added (`docs/d42_deviations.md`).
-
-WP4 (PMS and FSM per D4.2 Sec. 5.2 and 5.2.1) is complete: transfer clip of follower references
-in the network balance and dead islands without residue; AFE grid-forming (`Vf`, `droop`) and
-the regulated-port choice (DAB holding MVDC); PMS plant operations with start permissives, tie
-close check, rule interlocks with delays, the bus-loss interlock (loads keep their demand as
-unserved power) and derating; FC chain start-up from OFF; supervisor tap command; the PMS state
-machine with start/stop sequences as scenario data (timeouts to a safe state, fault rules, role
-lock, static check), generic GFM and GFL sequences after D4.2 Tables 2 and 3; and the genset PMS
-(start/stop table after Thorat and Skjetne 2017, online set after Thorat, Skjetne and Osen 2021).
-Acceptance: ordered transitions in the D4.2 order, balanced at every step; timeout to the safe
-state, then FAULT; static and run-time rejection of illegal role changes; FC trip handled with one
-event (equal to the two-event result); the regression snapshot and the golden reference
-values are unchanged. Deviations Nos. 15 to 18 added (`docs/d42_deviations.md`).
-
-WP3 (fuel-cell branch per D4.2 Sec. 4.3.2 and 4.4) is complete: current-reference command for
-mode `I`, `FuelCell` rework (PR/CR modes, D4.2 states, BoP current, hydrogen flow, voltage-decay
-and hours-at-load degradation, rating check), `FcLvdcConv` minimum draw and network checks,
-`FuelCellSystem` (option B), public generic fuel-cell data and scenarios. Acceptance:
-hand-calculation tests, H2 consistency within 1e-6, option A equal to option B with the same
-converter model within 1e-9, minimum load in option A without a solver error, FC trip with the
-BESS on LVDC balanced with no power into the stack; the regression snapshot and the golden
-reference values are unchanged (`eta_net` now a fraction). Deviations Nos. 12 to 14 added
-(`docs/d42_deviations.md`).
-
-WP2 (component models per D4.2 Ch. 4 and generic data with provenance) is complete: converter
-loss models and fits, AFE, DAB, inverter, DC hub and FC converter extensions, battery envelope,
-thermal state and SoH law, transformer tap, genset L1 load sharing, drive efficiency, stochastic
-hotel load, public generic datasets and the loss-fit report. Acceptance: hand-calculation tests
-per unit, efficiency within +-0.3 % absolute at every supplied point with the model of record
-(`docs/verification/fit_report.md`), no NaN/Inf, limit flags; the regression snapshot and the
-golden reference values are unchanged. Deviations Nos. 2 to 4 adopted, Nos. 7 to 11 added
-(`docs/d42_deviations.md`).
-
-WP1 (core architecture): the v1 engine with the unit contract, loss closure, lifecycle, L1
-mode-based network balance, multi-rate time base, columnar logging and the strict scenario schema
-with overlays replaced the v0.1 engine. Acceptance: radial, tie and loop networks balance to
-< 1e-6 pu, loss closure per unit, the schema rejects invalid configurations, and the v1 engine
-reproduced the v0.1 results of the SST vessel cases within 1.1e-5.
-
-WP0 (repository and tooling): project data moved out of the repository, plant modules grouped by
-category, the test tiers, packaging and the GPL-3.0-or-later licence, and CI on Linux and Windows.
+Version 1.0 was developed in STEESMAT T4.3 after the paper version 0.1.0, in consecutive stages:
+repository and tooling; the core (unit contract, loss closure, lifecycle, L1 network balance,
+multi-rate time base, columnar logging, strict scenario schema); the component models of D4.2
+Ch. 4 with public generic data; the fuel-cell branch; the PMS state machine and the genset PMS;
+the EEMS API, the KPI book and the command line; the load interface with trace import and the
+offline mcsimpy bridge; templates, curated examples and the scale-up exemplar; verification
+(D4.2 Ch. 8 verdicts, fit evidence, time-step study, generic EEMS); and the release (packaged
+data and examples, case packs, constraints files, calibration notebook). Each stage kept the KPIs
+of the generic scenarios unchanged or reported every change by its cause.
 
 ## [0.1.0] - 2026-11-06
 

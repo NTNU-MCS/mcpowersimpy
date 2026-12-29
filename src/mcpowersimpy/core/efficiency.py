@@ -101,7 +101,7 @@ class PiecewiseLinearEfficiency(EfficiencyModel):
     _xp: np.ndarray = field(init=False, repr=False, compare=False)
     _yp: np.ndarray = field(init=False, repr=False, compare=False)
 
-    def __post_init__(self) -> None:  # interpolation arrays built once (WP7; same values)
+    def __post_init__(self) -> None:  # interpolation arrays built once (same values)
         _cache_points(self, self.points, "_xp", "_yp")
 
     def eta(self, p_out_pu: float, **op: Any) -> float:

@@ -1,6 +1,6 @@
 # Generic rule-based EEMS: genset peak shaving (`GensetPeakShaving`)
 
-Module: `mcpowersimpy.control.eems.strategies.peak_shaving` (WP8). Built-in strategy on the EEMS
+Module: `mcpowersimpy.control.eems.strategies.peak_shaving`. Built-in strategy on the EEMS
 API (`docs/modules/eems_api.md`), registered as `supervisor.type: GensetPeakShaving`.
 
 ## Purpose and scope
@@ -13,7 +13,7 @@ unchanged; only scenario YAMLs, maps, and ratings differ").
 
 Following D4.2 Ch. 7, the strategy issues power references only. The PMS keeps sole authority
 over genset start and stop, breakers and ties, and protection and ride-through rules stay PMS
-rules: the strategy calls neither `io.pms` nor any breaker or tie command. Optimised strategies
+rules: the strategy calls neither `io.pms` nor any breaker or tie command. Optimized strategies
 (for example linear-programming EEMS) belong to T4.4 and come as plugins.
 
 ## Inputs
@@ -102,8 +102,7 @@ for discharge) and `supervisor.<group>.mode` (1 shaving or release, -1 recharge,
 
 - `share/examples/sst_vessel/sst_vessel_eems.yaml`: the generic SST vessel with an LVDC BESS
   and this strategy (paired run against `sst_vessel.yaml`).
-- `share/examples/scale_up/scale_up_eems.yaml` (one group, four gensets, both BESS converters)
-  and `scale_up_split_eems.yaml` (one group per side).
+- `share/examples/scale_up/scale_up_eems.yaml` (one group, four gensets, both BESS converters).
 
 ## Verification
 

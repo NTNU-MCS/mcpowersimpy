@@ -4,7 +4,7 @@ The strategies are ``EemsStrategy`` classes (``control.eems``); external package
 through the entry-point group ``mcpowersimpy.strategies`` (``control.eems.plugins``).
 ``SUPERVISORS`` maps the built-in names to their classes:
 
-- ``GensetPeakShaving`` (WP8): generic genset peak shaving and recharge by BESS converters,
+- ``GensetPeakShaving``: generic genset peak shaving and recharge by BESS converters,
   configured by unit lists;
 - ``SocChargePlan``: charging towards a SoC reference through a converter.
 """

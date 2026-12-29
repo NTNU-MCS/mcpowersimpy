@@ -1,4 +1,4 @@
-"""WP6 commit b: a generated mission trace imported by two propulsion loads in a run.
+"""A generated mission trace imported by two propulsion loads in a run.
 
 The example mission (``share/templates/load_profile.mission.yaml``) is written
 with its sidecar and imported per propulsor (``quantity: shaft_power``, ``step_mean``,

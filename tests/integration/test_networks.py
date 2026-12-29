@@ -1,4 +1,4 @@
-"""Radial, tie and loop test networks on the L1 balance solver (WP1 acceptance).
+"""Radial, tie and loop test networks on the L1 balance solver.
 
 Every case checks: Newton converged, every bus residual < 1e-6 pu, loss closure per unit
 (sum of port powers >= 0, no NaN/Inf), and the flows against a hand calculation.

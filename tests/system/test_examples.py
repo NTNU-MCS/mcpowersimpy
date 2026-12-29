@@ -23,9 +23,7 @@ from mcpowersimpy.verification.verdict import chain_fingerprint, verify
 KNOWN_ISSUES: dict[str, str] = {}
 SST_VESSEL = frozenset({"sst_vessel", "sst_vessel_eems"})
 # The scale-up exemplar is verified in tests/system/test_scale_up.py (windows fast, 3 h slow).
-SCALE_UP = frozenset(
-    {"scale_up", "scale_up_split", "scale_up_degraded", "scale_up_eems", "scale_up_split_eems"}
-)
+SCALE_UP = frozenset({"scale_up", "scale_up_degraded", "scale_up_eems"})
 PARAMS = scenario_params(EXAMPLES, KNOWN_ISSUES, exclude=SST_VESSEL | SCALE_UP, recursive=True)
 PARAMS += scenario_params(TEMPLATES, KNOWN_ISSUES, recursive=True)
 SLOW_PARAMS = [p for p in sorted((EXAMPLES / "sst_vessel").glob("*.yaml")) if p.stem in SST_VESSEL]
@@ -37,7 +35,7 @@ def _verified(path: Path):
     problems, report = verify_run(scenario, outputs)
     assert problems == []
     assert abs(report["closure_rel"]) <= CLOSURE_TOL
-    # D4.2 Ch. 8 verdicts (WP8): no FAIL; item 5 PASS for the curated examples (dt study).
+    # D4.2 Ch. 8 verdicts: no FAIL; item 5 PASS for the curated examples (dt study).
     res = verify(scenario, outputs, fingerprint_sha=chain_fingerprint(path))
     assert res["verified"], {k: v["verdict"] for k, v in res["items"].items()}
     if path.is_relative_to(EXAMPLES):

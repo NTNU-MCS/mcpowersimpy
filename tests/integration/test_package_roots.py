@@ -1,4 +1,4 @@
-"""Package data and data roots (WP9): the built-in roots ``@mcpowersimpy/`` and ``@generic/``,
+"""Package data and data roots: the built-in roots ``@mcpowersimpy/`` and ``@generic/``,
 root-qualified ``extends`` from a folder outside the checkout, and the command line with
 ``@<root>/<path>`` arguments and ``mcpowersimpy examples``."""
 

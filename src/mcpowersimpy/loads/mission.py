@@ -1,4 +1,4 @@
-"""Segmented mission generator: shaft power trace from a speed profile (WP6; D4.2 Sec. 4.7.2).
+"""Segmented mission generator: shaft power trace from a speed profile (D4.2 Sec. 4.7.2).
 
 Propulsion power model (Najjaran, Skjetne and Godø 2023, eq. 16; Najjaran and Skjetne 2025,
 eq. 1, after Goldsworthy and Goldsworthy 2015):

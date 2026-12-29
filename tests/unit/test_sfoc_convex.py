@@ -1,4 +1,4 @@
-"""Convex fuel models for EEMS strategies (WP5): hull and quadratic fits of the plant's own fuel
+"""Convex fuel models for EEMS strategies: hull and quadratic fits of the plant's own fuel
 mapping; the measured SFOC curve of the plant is unchanged."""
 
 from __future__ import annotations

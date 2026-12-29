@@ -1,4 +1,4 @@
-"""Plugin discovery through entry points (WP5; package review S2): strategies, unit types and
+"""Plugin discovery through entry points (package review S2): strategies, unit types and
 data roots, with fake entry points (no package is installed)."""
 
 from __future__ import annotations

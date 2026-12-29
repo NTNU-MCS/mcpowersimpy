@@ -172,10 +172,10 @@ DriveEfficiencySpec = Annotated[
 
 
 class DriveStageSpec(_Eff):
-    """One stage of a load's drive chain, ordered bus to shaft (WP6; ``plant/drive_chain.py``).
+    """One stage of a load's drive chain, ordered bus to shaft (``plant/drive_chain.py``).
 
     ``basis`` names the power the curve is referred to: ``input`` (the stage's electrical
-    input, as the WP2 drive) or ``output`` (its output, e.g. motor curves vs shaft power).
+    input, as the single-stage drive) or ``output`` (its output, e.g. motor curves vs shaft power).
     ``rating_w`` is the base of a pu curve (default: the load's ``drive_rating_w``, else the
     bus S_base)."""
 

@@ -1,4 +1,4 @@
-"""Verification of a run folder (``mcpowersimpy verify RUN_DIR``; WP8).
+"""Verification of a run folder (``mcpowersimpy verify RUN_DIR``).
 
 Reads ``run.json`` and the time series, reloads the scenario from the recorded file chain (its
 LF SHA-256 must equal the recorded values, otherwise the run does not belong to the files) or

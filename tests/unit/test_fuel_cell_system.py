@@ -1,4 +1,4 @@
-"""FuelCellSystem (option B, WP3 step c): hand calculations.
+"""FuelCellSystem (option B): hand calculations.
 
 Synthetic stack (``plant_samples.write_fuel_cell_tables``): V = 300 - 0.3 i, BoP = 2 kW +
 20 W/A, P_net(i) = 280 i - 0.3 i^2 - 2000 W. Linear stack (Reddy et al. 2024 Table III form):

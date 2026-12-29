@@ -1,4 +1,4 @@
-"""Interlocks of the PMS, checked every plant step (WP4; D4.2 Sec. 5.2.1).
+"""Interlocks of the PMS, checked every plant step (D4.2 Sec. 5.2.1).
 
 Rule interlocks (``pms.interlocks``). Each rule has guards ``when`` (all must hold), a delay
 ``delay_s`` and actions ``do``. The delay starts at t_0, the time at which the condition first
@@ -13,13 +13,13 @@ example reverse power, a genset port power above a threshold into the genset for
 ``TRIP``). Signal guards read the last committed step.
 
 Bus-loss interlock (``pms.bus_loss``, default ``stop``, also without a ``pms`` block). If an
-energised island lost its last balancing unit since the previous step (for example the stack
+energized island lost its last balancing unit since the previous step (for example the stack
 bus after a fuel-cell trip), its running sources, converters and storage units are stopped
 (``stop``) or tripped (``trip``, code ``bus_loss:<bus>``), repeated until no such island is left.
 At L1 this stands for the undervoltage protection of the units on a collapsing bus. Consumers
 are not stopped by default: a load that loses its supply keeps its demand, which the balance
 books as unserved power (blackout KPI, D4.2); ``include_consumers: true`` stops them too (for
-load-shedding breakers). A bus that was energised earlier in the run may stay energised by
+load-shedding breakers). A bus that was energized earlier in the run may stay energized by
 consumers alone (``lived_buses``; the engine accepts such a dead island); islands that never had
 a balancing unit (a configuration error at step 0) are left to the topology check.
 """
@@ -105,7 +105,7 @@ class Interlocks:
             lost = [
                 isl
                 for isl in topo.islands
-                if isl.energised
+                if isl.energized
                 and not isl.balancing
                 and self._balanced_buses & set(isl.buses)
                 and any(

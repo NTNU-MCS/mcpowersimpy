@@ -1,4 +1,4 @@
-"""WP2 commit (f): public component efficiency (Ghimire et al. 2022), MV DAB (Chen et al. 2023)
+"""Public component efficiency (Ghimire et al. 2022), MV DAB (Chen et al. 2023)
 and LFP battery ECM (Tran et al. 2021) datasets: reproduction of the sources, processing,
 conventions and cross-checks (src/mcpowersimpy/share/data/generic/SOURCES.md)."""
 
@@ -129,7 +129,7 @@ def test_tran2021_clamp_and_trends() -> None:
             for soc in (10.0, 50.0, 90.0):
                 c = tran2021_cell(TRAN, soh, t, soc)
                 assert c.r0_ohm > 0 and c.r1_ohm > 0 and c.c1_f > 0
-    # R0 and R1 rise as the cell ages and cools; C1 falls with ageing (Tran et al., Sec. 3.2).
+    # R0 and R1 rise as the cell ages and cools; C1 falls with aging (Tran et al., Sec. 3.2).
     assert tran2021_cell(TRAN, 65, 25, 50).r0_ohm > tran2021_cell(TRAN, 92, 25, 50).r0_ohm
     assert tran2021_cell(TRAN, 92, 5, 50).r1_ohm > tran2021_cell(TRAN, 92, 45, 50).r1_ohm
     assert tran2021_cell(TRAN, 65, 25, 50).c1_f < tran2021_cell(TRAN, 92, 25, 50).c1_f

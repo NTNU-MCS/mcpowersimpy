@@ -1,4 +1,4 @@
-"""Command line (WP5; ``docs/modules/cli.md``).
+"""Command line (``docs/modules/cli.md``).
 
     mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
     mcpowersimpy report RUN_DIR [--recompute-book]
@@ -19,7 +19,7 @@ example ``@mcpowersimpy/examples/sst_vessel/sst_vessel.yaml`` (the examples ship
 package) or ``@<case>/...`` of an installed case pack.
 
 ``python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]`` (no subcommand) and
-``mcpowersimpy-run`` keep the WP1 form of ``run``; ``mcpowersimpy-report`` is ``report``.
+``mcpowersimpy-run`` keep the short form of ``run``; ``mcpowersimpy-report`` is ``report``.
 """
 
 from __future__ import annotations
@@ -149,7 +149,7 @@ def _trace_mcsimpy(args: argparse.Namespace) -> int:
 
 def _examples(args: argparse.Namespace) -> int:
     """List the examples and templates shipped with the package; ``--copy DIR`` copies them (and
-    the catalogue ``README.md``) for editing. The copies keep their data paths (``@generic/...``),
+    the catalog ``README.md``) for editing. The copies keep their data paths (``@generic/...``),
     so they run from anywhere."""
     import shutil
 
@@ -178,11 +178,11 @@ def _reports(args: argparse.Namespace) -> int:
 
 
 def _snapshot_capture(args: argparse.Namespace) -> int:
-    from mcpowersimpy.config.discovery import labelled_scenarios
+    from mcpowersimpy.config.discovery import labeled_scenarios
     from mcpowersimpy.reporting import snapshot as snap
 
     roots = args.roots or list(DEFAULT_ROOTS)
-    files = labelled_scenarios(roots)
+    files = labeled_scenarios(roots)
     if not files:
         raise SystemExit(f"no scenario files below {roots}")
     result = snap.capture(files, args.jobs)
@@ -237,7 +237,7 @@ def _parser() -> argparse.ArgumentParser:
     v.set_defaults(fn=_verify)
     c = sub.add_parser("compare", help="paired-run comparison (D4.2 Ch. 8 gains)")
     c.add_argument("base", help="baseline run folder")
-    c.add_argument("opt", help="optimised run folder")
+    c.add_argument("opt", help="optimized run folder")
     c.add_argument("--out", default=None, help="output folder (default: <opt>/../compare)")
     c.add_argument(
         "--weights", default=None, help="YAML/JSON: alpha_cyc, alpha_rate, beta_v, beta_j"
@@ -295,13 +295,13 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
-        argv = ["run", *argv]  # WP1 form: SCENARIO [--out] [--format]
+        argv = ["run", *argv]  # short form: SCENARIO [--out] [--format]
     args = _parser().parse_args(argv)
     return int(args.fn(args))
 
 
 def run_main() -> int:
-    """``mcpowersimpy-run`` (the WP1 command)."""
+    """``mcpowersimpy-run`` (short form of ``run``)."""
     return main(["run", *sys.argv[1:]])
 
 

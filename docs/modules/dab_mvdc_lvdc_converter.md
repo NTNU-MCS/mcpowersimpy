@@ -10,17 +10,17 @@ Module: `mcpowersimpy.plant.converters.dab_mvdc_lvdc_converter`. Category: conve
 | `lv` | DC | output; reference and regulated port |
 
 Modes: `P` (default), `Vdc` (regulates lv by default), `standby`. With `regulated_port: mv`
-(unit field, or `port` of a `mode` event; WP4) the DAB in `Vdc` holds the MVDC bus from the LVDC
+(unit field, or `port` of a `mode` event) the DAB in `Vdc` holds the MVDC bus from the LVDC
 side, as D4.2 Table 2 (GFM start, step 4) requires; its window at lv is mapped through the loss
-model to mv (`unit_contract.md`, regulated port). The reference-model LV voltage PI mode is replaced
-by `Vdc`; at L1 the bus is held at the setpoint, so the PI error was zero. The mode in which the
+model to mv (`unit_contract.md`, regulated port). The LV voltage is held in `Vdc`; at L1 the bus
+is held at the setpoint, so a voltage PI loop would have zero error. The mode in which the
 DAB regulates the LVDC bus while the battery hub converter is stopped is `Vdc` on the DAB with
 the hub converter in `standby`.
 
 ## Equations, p = -P_lv / S_lv
 
     p = k_l v_mv v_lv phi(delta),  phi(delta) = delta (1 - |delta| / pi)
-    efficiency curve at lv (default, as the reference model):
+    efficiency curve at lv (default):
         P_mv = -P_lv / eta(|P_lv|)  (forward),  P_mv = -eta(|P_lv|) P_lv  (reverse)
     D4.2 loss fit (quadratic_loss at lv):
         p_loss = b0 + b1 |p_dab| + b2 p_dab^2,  p_lv = p_dab,  p_mv = p_dab + p_loss
@@ -29,7 +29,7 @@ the hub converter in `standby`.
 
 With delta < 0 the signs invert, so the loss is evaluated at the LV-side power in both
 directions. Phase-shift dynamics in mode `P` (D4.2 first-order lag on delta, exact
-discretisation with `tau_delta_s`, default 0):
+discretization with `tau_delta_s`, default 0):
 
     delta* = clip(phi^-1(p* / (k_l v_mv v_lv)), +-delta_max)
     delta  = delta* + (delta_prev - delta*) exp(-dt / tau_delta)
@@ -55,19 +55,18 @@ and is planned for v1.1.
 `i_mv_module_max_a`, `i_lv_module_max_a`, `tau_delta_s` (0), `interlock_voltage_windows` (false),
 `p_min_pu` (-1), `p_max_pu` (1), `k_l` (4/pi), `delta_max_rad` (0.45 pi, at most pi/2),
 `ramp_delta_rad_per_s`, `ramp_p_pu_per_s`, `v_mv_min_pu`, `v_mv_max_pu`, `v_lv_min_pu`,
-`v_lv_max_pu`, `i_mv_max_a`, `i_lv_max_a`, `p_init_pu`, `delta_init_rad`. Defaults reproduce the
-the reference model.
+`v_lv_max_pu`, `i_mv_max_a`, `i_lv_max_a`, `p_init_pu`, `delta_init_rad`.
 
 ## Notation and equation differences
 
 - D4.2 writes i_lv = eta_dab p_dab / v_lv with i_mv = (p_dab + p_loss) / v_mv, which counts the
   loss twice; p_lv = p_dab is adopted (`docs/d42_deviations.md`).
 - D4.2 names the resulting efficiency eta_afe after the DAB loss equation; it is eta_dab.
-- Module-level sharing states (D4.2: omitted for brevity) are not modelled.
+- Module-level sharing states (D4.2: omitted for brevity) are not modeled.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (loss fit both directions, ISOP module limit, phase-shift lag, window interlock), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loss_models.py` (loss fit both directions, ISOP module limit, phase-shift lag, window interlock), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

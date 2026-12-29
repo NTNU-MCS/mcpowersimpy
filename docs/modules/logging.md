@@ -1,7 +1,7 @@
 # Logging, output files and run record
 
 Modules: `mcpowersimpy.io.timeseries`, `mcpowersimpy.io.writers`, `mcpowersimpy.io.run_record`.
-Scenario key: `logging` (`docs/modules/scenario_schema.md`). WP1 decision D4.
+Scenario key: `logging` (`docs/modules/scenario_schema.md`).
 
 ## Channels
 
@@ -10,7 +10,7 @@ The v1 engine declares every channel before the run (`docs/modules/engine.md`):
 - `unit.<u>.<channel>` for the channels of each unit (`Unit.channels`): port powers in W with
   per-unit mirrors (`<port>.P_W`, `<port>.p_pu`; `Q_var`, `q_pu` on AC ports), `P_int_W`,
   `P_loss_W` and the unit metrics; `unit.<u>.flag_limiting`; `unit.<u>.lc_state` (lifecycle
-  state code: OFF 0, PRECHARGE 1, READY 2, RUN 3, STOPPING 4, FAULT 5; kpi profile; WP5);
+  state code: OFF 0, PRECHARGE 1, READY 2, RUN 3, STOPPING 4, FAULT 5; kpi profile);
   `P_shed_W`, `P_curtailed_W` for
   units with a shedding or curtailment priority; `P_clipped_W` for units with two or more ports
   and a mode `P` or `I` (transfer clip, `network_balance.md`). A unit must return exactly its declared
@@ -18,7 +18,7 @@ The v1 engine declares every channel before the run (`docs/modules/engine.md`):
 - `bus.<b>.{v_pu, f_pu (AC), p_residual_w, p_residual_pu, unserved_w, curtailed_w}`,
   `tie.<t>.p_w`, `system.{unserved_power_w, curtailed_power_w, clipped_power_w, reserve_w,
   max_abs_bus_residual_pu}` (`reserve_w`: headroom of the running producers and storage at
-  their output ports within the step's window; WP5),
+  their output ports within the step's window),
   `solver.{iterations, converged}`, `k`, `t_s`.
 - `supervisor.<metric>`: the metrics returned by the supervisor. The present supervisors return
   some metrics only in some branches; such a channel is added when it first appears and is NaN
@@ -26,7 +26,7 @@ The v1 engine declares every channel before the run (`docs/modules/engine.md`):
 
 Values are float64 in SI units (lower-case per-unit mirrors on the S_base of the port's bus).
 
-The run summary holds the KPI book under `kpis.book` (WP5, `docs/modules/kpi_book.md`), computed
+The run summary holds the KPI book under `kpis.book` (`docs/modules/kpi_book.md`), computed
 from every committed row, independent of the profile and the decimation.
 
 ## Profiles
@@ -35,7 +35,7 @@ Each profile contains the previous one:
 
 | Profile | Channels |
 |---|---|
-| `kpi` | `k`, `t_s`; port active powers `unit.<u>.<port>.P_W`; `P_loss_W`; the KPI channels of the unit type (below); `bus.<b>.{p_residual_pu, unserved_w, curtailed_w}`; `system.*`; `pms.*` (state machine, WP4); `solver.converged` |
+| `kpi` | `k`, `t_s`; port active powers `unit.<u>.<port>.P_W`; `P_loss_W`; the KPI channels of the unit type (below); `bus.<b>.{p_residual_pu, unserved_w, curtailed_w}`; `system.*`; `pms.*` (state machine); `solver.converged` |
 | `standard` (default) | + per-unit mirrors, `Q_var`, `P_int_W`, all other unit metrics including `flag_limiting`, `P_shed_W`, `P_curtailed_W`, `P_clipped_W`; `bus.<b>.{v_pu, f_pu}`; `tie.*`; `supervisor.*` |
 | `full` | + `bus.<b>.p_residual_w`, `solver.iterations` |
 
@@ -43,7 +43,7 @@ KPI channels by unit type (`Unit.kpi_channels`): `ACGeneratorSet` `fuel_flow_kg_
 `co2_flow_kg_s`, `co2_kg`; `BatteryPack` `soc`, `soh`; `FuelCell` `sfc_g_per_kwh`, `damage`,
 `m_h2_kg`, `n_starts`, `dv_v`, `phi_j`, `k_eol`; `TimeSeriesLoad` `P_demand_W` (with a shaft trace also `P_shaft_demand_W`; `load_traces.md`).
 
-EEMS (WP5): `meas.<signal>` holds the measured value of every signal with a latency or noise
+EEMS: `meas.<signal>` holds the measured value of every signal with a latency or noise
 rule (standard profile; `docs/modules/eems_api.md`); `kpis.eems` counts the EEMS commands and
 rejections by reason; rejected EEMS commands and executed PMS requests are in `events` with
 `source: eems`.
@@ -85,7 +85,7 @@ For CSV the same information is in `run.json`.
 
 | Key | Content |
 |---|---|
-| `record_version` | 2 (WP5; version 1 had no `buses`, `ratings` or `pms_events`) |
+| `record_version` | 2 (version 1 had no `buses`, `ratings` or `pms_events`) |
 | `created_utc`, `wall_time_s` | time of writing (ISO 8601, UTC), run time |
 | `software` | package, Python, numpy, pandas, pydantic and pyarrow versions, platform |
 | `git` | commit and `dirty` flag of the source checkout, or null |
@@ -122,12 +122,12 @@ Loads have no ratings.
 ## Report
 
 `mcpowersimpy report RUN_DIR` (alias `mcpowersimpy-report`) regenerates the report of any v1
-run folder from its KPI book and logged channels (WP5, `docs/modules/cli.md`).
+run folder from its KPI book and logged channels (`docs/modules/cli.md`).
 
 ## Performance
 
 Generic SST vessel missions, 6 h at dt = 1 s (21 601 steps), `standard` profile, one Windows 11
-workstation (WP5 measurement): without BESS 12 s (139 channels, 24 MB buffer, 160 MB process
+workstation: without BESS 12 s (139 channels, 24 MB buffer, 160 MB process
 peak), with BESS and a rule-based EEMS 15 to 27 s (235 to 293 channels, up to 51 MB buffer and
 199 MB process peak); Parquet files 10 to 16 MB, written in 0.5 s.
 

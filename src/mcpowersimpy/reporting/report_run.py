@@ -1,4 +1,4 @@
-"""Run report from a run folder (WP5 rework; package review S4; ``docs/modules/cli.md``).
+"""Run report from a run folder (package review S4; ``docs/modules/cli.md``).
 
 ``generate_report(run_dir)`` reads ``run.json`` and the time series (Parquet or CSV) of a v1 run
 folder and writes ``run_dir/report/``:
@@ -10,7 +10,7 @@ folder and writes ``run_dir/report/``:
   (``pms_events``) and the lifecycle transitions, merged by time with their source;
 - ``plots/*.png``.
 
-The figures come from the KPI book (``kpis.book``); for a run folder written before WP5 the book
+The figures come from the KPI book (``kpis.book``); for a run folder written without a book the book
 is recomputed from the logged channels (``kpi.book.from_run``; marked in the report). Units are
 selected by category and type from the run record, never by name. Plots use the logged channels
 and are skipped when a channel is not logged.
@@ -379,7 +379,7 @@ def _genset_models(rec: dict[str, Any]) -> list[str]:
     rows = []
     for u in _units(rec, types=GENSET_TYPES):
         r = u.get("ratings", {})
-        if "loss_model" not in r:  # run records before WP7
+        if "loss_model" not in r:  # run records without a loss model
             continue
         rows.append(
             [
@@ -432,7 +432,7 @@ def write_kpi_report(
     L += ["", f"## Checks (D4.2 Ch. 8): {status}", ""]
     L += _table(["Check", "Value", "Result"], checks, 9)
     vpath = path.parent.parent / "verify.json"
-    if vpath.exists():  # written by `mcpowersimpy verify` (WP8)
+    if vpath.exists():  # written by `mcpowersimpy verify`
         from mcpowersimpy.verification.verdict import ITEM_TITLES
 
         ver = json.loads(vpath.read_text(encoding="utf-8"))
@@ -560,7 +560,7 @@ def write_kpi_report(
             f"{sup.get('blackout', {}).get('events')}, {_fmt(sup.get('blackout', {}).get('max_duration_s'))}",
         ],
         [
-            "Saturation (energised, balancing set saturated) events, longest (s)",
+            "Saturation (energized, balancing set saturated) events, longest (s)",
             f"{sup.get('saturation', {}).get('events')}, {_fmt(sup.get('saturation', {}).get('max_duration_s'))}",
         ],
         ["Clipped energy (kWh)", sup.get("clipped_kwh")],
@@ -599,7 +599,7 @@ def write_kpi_report(
         L += [
             "",
             "Unserved energy by condition, booked at the island's root bus (blackout: dead "
-            "island; saturation: energised island whose balancing set cannot cover the demand). "
+            "island; saturation: energized island whose balancing set cannot cover the demand). "
             "Island shortfalls are not attributed to single loads; the per-load values in the "
             "KPI book are the flow reductions of sheddable loads (`P_unserved_W`).",
             "",

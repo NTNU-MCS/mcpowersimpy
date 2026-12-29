@@ -1,4 +1,4 @@
-"""WP6 commit (a): drive chain of a load, both directions (``plant/drive_chain.py``; D4.2
+"""Drive chain of a load, both directions (``plant/drive_chain.py``; D4.2
 Sec. 4.7.1 and Fig. 9). Hand calculations in the comments; generic data only."""
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ def test_ghimire_inverter_and_motor_chain() -> None:
         assert loss == pytest.approx(e - sh, abs=1e-9)
 
 
-def test_legacy_stage_keeps_the_wp2_arithmetic() -> None:
+def test_single_input_stage_keeps_the_single_stage_arithmetic() -> None:
     chain = DriveChain([DriveStage(PWL, "input")])
     eta = PWL.eta(0.5)
     assert chain.legacy

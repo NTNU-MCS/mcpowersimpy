@@ -1,6 +1,6 @@
 """In-memory regression KPIs of v1 runs (no file is written).
 
-``reference/sst_vessel.json`` is a behaviour snapshot of the curated SST vessel examples
+``reference/sst_vessel.json`` is a behavior snapshot of the curated SST vessel examples
 ``sst_vessel`` (no BESS, no EEMS) and ``sst_vessel_eems`` (LVDC BESS, ``GensetPeakShaving``)
 (``share/examples/sst_vessel/``), captured with ``capture_reference.py`` from the files with
 the recorded SHA-256. It is re-captured with a CHANGELOG entry whenever a deliberate physics
@@ -57,7 +57,7 @@ SOC_KPIS = ("soc_min", "soc_final")
 
 
 def scenario_sha256(path: Path) -> str:
-    """SHA-256 of the scenario text with line endings normalised to LF."""
+    """SHA-256 of the scenario text with line endings normalized to LF."""
     data = Path(path).read_bytes().replace(b"\r\n", b"\n")
     return hashlib.sha256(data).hexdigest()
 

@@ -1,4 +1,4 @@
-# WP2: AFE in inverter flow (Q3, DC to AC) with directional efficiency and a time-limited
+# AFE in inverter flow (Q3, DC to AC) with directional efficiency and a time-limited
 # overload of 150 % for 60 s per 600 s: 300 kW for 60 s, then held at the 200 kW rating.
 # Synthetic ratings and efficiencies.
 schema_version: 1

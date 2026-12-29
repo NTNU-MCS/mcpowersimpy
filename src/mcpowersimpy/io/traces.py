@@ -1,4 +1,4 @@
-"""Offline load traces: reading, time alignment and resampling (WP6; D4.2 Sec. 4.7, 6.5).
+"""Offline load traces: reading, time alignment and resampling (D4.2 Sec. 4.7, 6.5).
 
 A trace is a time-stamped table (CSV or Parquet) of a load quantity: electrical power, shaft
 power, or shaft torque and speed (``docs/modules/load_traces.md``). This module has no
@@ -199,7 +199,7 @@ class Interpolant:
             self.seg = np.zeros(0)
 
     def at(self, t: float) -> float:
-        """Point value f(t) (the reference-model ``TimeSeriesLoad`` rule)."""
+        """Point value f(t) (the ``TimeSeriesLoad`` profile rule)."""
         ts, ps = self.t, self.p
         if len(ts) == 1:
             return float(ps[0])

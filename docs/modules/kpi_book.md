@@ -1,11 +1,11 @@
 # KPI book
 
-Module: `mcpowersimpy.kpi.book` (with `kpi.fuels`, `kpi.emissions`). WP5, D4.2 Ch. 8.
+Module: `mcpowersimpy.kpi.book` (with `kpi.fuels`, `kpi.emissions`). D4.2 Ch. 8.
 
 Every run summary holds the KPI book under `kpis.book` (`book_version` 1), next to the engine KPIs
-of WP1 to WP4, which are unchanged. The engine feeds every committed row to the book, so the book
+(`docs/modules/engine.md`). The engine feeds every committed row to the book, so the book
 does not depend on the log profile or the decimation. `kpi.book.from_run(run_dir)` evaluates the
-same code on a written run folder (report regeneration of runs written before WP5): exact for the
+same code on a written run folder (report regeneration of runs written without a book): exact for the
 `full` profile at decimation 1, approximate otherwise (missing channels give None; sums use the
 logged row spacing); the result is marked `recomputed`.
 
@@ -26,10 +26,10 @@ power sources), "storage" the energy storage units.
 | `energy.sources.<u>.out_kwh`, `in_kwh` | sum max(0, P_out,u) dt, sum max(0, -P_out,u) dt (producers and storage) | kWh |
 | `energy.prime_kwh` | E_prime = sum over producers of `out_kwh` (D4.2 Ch. 8: energy drawn from prime sources) | kWh |
 | `energy.storage_delta_kwh` | dE_store = sum over the batteries of Q_nom mean(SoH) int from soc_init to SoC_end of OCV(s) ds (the OCV curve of the run record, piecewise linear; the SoC refers to SoH Q_nom): stored energy on the SoC basis; E_nom (SoC_end - soc_init) without an OCV curve | kWh |
-| `energy.storage_delta_ocv_kwh` | -sum P_ocv dt over the batteries (`P_ocv_W` = OCV i_eff, i > 0 discharging, i_eff = eta_c i on charge): energy into the chemical store booked at the start-of-step OCV; it closes the electrical loss balance and equals the SoC basis up to the quadrature of the start-of-step OCV (WP8; until WP7 it exceeded the SoC basis by the unbooked charge-efficiency loss, about 1 kWh over the 6 h SST vessel mission) | kWh |
+| `energy.storage_delta_ocv_kwh` | -sum P_ocv dt over the batteries (`P_ocv_W` = OCV i_eff, i > 0 discharging, i_eff = eta_c i on charge): energy into the chemical store booked at the start-of-step OCV; it closes the electrical loss balance and equals the SoC basis up to the quadrature of the start-of-step OCV | kWh |
 | `energy.prime_soc_corrected_kwh` | E_prime - dE_store (paired runs that end at different SoC) | kWh |
 | `energy.load_served_kwh`, `load_demand_kwh` | served: sum over consumers of their terminal power minus the unserved power of the balance (`system.unserved_power_w`: the demand of loads on an island without a source, a dead bus or a saturated balancing set, which keep their flow); demand: the terminal power plus the flow reduction of the loads (`P_unserved_W`: shedding, limits; 0 for a load switched off or not running) | kWh |
-| `energy.loads.<u>.{terminal_kwh, shaft_kwh, drive_loss_kwh, shaft_demand_kwh}` | loads with a drive (WP6): terminal energy, sum `P_shaft_W` dt, sum `P_loss_drive_W` dt; shaft demand for shaft-power traces (sum `P_shaft_demand_W` dt); the key is absent without such loads | kWh |
+| `energy.loads.<u>.{terminal_kwh, shaft_kwh, drive_loss_kwh, shaft_demand_kwh}` | loads with a drive: terminal energy, sum `P_shaft_W` dt, sum `P_loss_drive_W` dt; shaft demand for shaft-power traces (sum `P_shaft_demand_W` dt); the key is absent without such loads | kWh |
 | `fuel.units.<u>.kg`, `.sfoc_mean_g_per_kwh` | sum mdot_fuel dt; 1000 m / E_out,u | kg, g/kWh |
 | `fuel.by_fuel.<f>`, `fuel.total_kg` | by the genset's `fuel` (`unspecified` without one) | kg |
 | `fuel.energy_kwh` | sum m_f LHV_f / 3.6 (LHV in MJ/kg) + m_H2 LHV_H2 (the fuel cell's `lhv_kwh_per_kg`) | kWh |
@@ -43,8 +43,8 @@ power sources), "storage" the energy storage units.
 | `losses.by_type.<T>.kwh`, `losses.total_kwh`, `losses.share_of_prime` | by unit type; total; total / E_prime | kWh, - |
 | `supply.unserved_kwh`, `.max_unserved_w` | from `system.unserved_power_w` | kWh, W |
 | `supply.unserved_duration_s` | time with unserved power above `slack_tol_pu` S_base on any bus | s |
-| `supply.blackout.events`, `.max_duration_s`, `.duration_s`, `.by_bus`, `.basis` | intervals of unserved power on a dead island (running units, no balancing unit; bus channel `bus.<b>.dead`; loads keep their demand on a dead bus, WP4). Runs logged before WP8 have no dead flag: `basis` "all unserved (no dead flag)" | -, s |
-| `supply.saturation.events`, `.max_duration_s`, `.duration_s`, `.by_bus` | intervals of unserved power on an energised island whose balancing set cannot cover the demand (WP8; until WP8 counted as blackout) | -, s |
+| `supply.blackout.events`, `.max_duration_s`, `.duration_s`, `.by_bus`, `.basis` | intervals of unserved power on a dead island (running units, no balancing unit; bus channel `bus.<b>.dead`; loads keep their demand on a dead bus). Runs logged without the dead flag: `basis` "all unserved (no dead flag)" | -, s |
+| `supply.saturation.events`, `.max_duration_s`, `.duration_s`, `.by_bus` | intervals of unserved power on an energized island whose balancing set cannot cover the demand | -, s |
 | `supply.loads.<u>.unserved_kwh`, `supply.clipped_kwh`, `.curtailed_kwh`, `.clipped.<u>.kwh` | flow reduction per load (`P_unserved_W`; the unserved power of an island is booked at its root bus, in `supply.unserved_kwh` and `blackout.by_bus` or `saturation.by_bus`, and is not attributed to single loads; the report lists the loads on each affected bus); transfer clip and curtailment | kWh |
 | `grid.max_abs_residual_pu`, `.by_bus.<b>` | maximum bus residual (D4.2 target <= 1e-3 pu) | pu |
 | `grid.dc.<b>.max_abs_v_dev_pu`, `.time_outside_tol_s` | for DC links (DC buses with a converter port and no producer or storage port; a stack or battery bus follows its source): max abs(v_pu - 1); time with abs(v_pu - 1) > `kpi.dc_link_tol_pu` | pu, s |
@@ -58,10 +58,10 @@ power sources), "storage" the energy storage units.
 | `storage.<b>.soc_dev_h` | sum abs(SoC - `kpi.soc_ref`) dt / 3600 (Reddy et al. 2024, eq. 15, D_SOC without its rate) | h |
 | `storage.<b>.e_nom_kwh`, `.e_nom_basis` | E_nom = Q_nom V_nom; V_nom the `v_nom_v` parameter (datasheet), else OCV(SoC = 0.5) | kWh |
 | `storage.<b>.aging` | alpha_cyc EFC + alpha_rate mean abs C (D4.2 Ch. 8), with `kpi.weights` only | - |
-| `fuel_cells.<u>` | `h2_kg`, `dv_v`, `q_through_ah`, `v_decay_v_per_ah`, `phi_j`, `k_eol`, `n_starts` (WP3 unit KPIs: V_decay and Phi_J of D4.2 Ch. 8), `k_eol_used` = k_eol(first) - k_eol(last) (k_eol is 1 at BoL, 0 at EoL); `degrad` = beta_v V_decay + beta_j Phi_J with `kpi.weights` | as WP3 |
+| `fuel_cells.<u>` | `h2_kg`, `dv_v`, `q_through_ah`, `v_decay_v_per_ah`, `phi_j`, `k_eol`, `n_starts` (unit KPIs: V_decay and Phi_J of D4.2 Ch. 8), `k_eol_used` = k_eol(first) - k_eol(last) (k_eol is 1 at BoL, 0 at EoL); `degrad` = beta_v V_decay + beta_j Phi_J with `kpi.weights` | as the unit channels |
 | `gensets.<u>` | `starts`, `stops` (entries into and exits from RUN after the first row, from `lc_state`), `running_h`, `energy_kwh`, `fuel_kg`, `mean_load_pu` (mean P_out / S_r in RUN) | -, h, kWh, kg, pu |
 | `pms.time_in_state_s.<STATE>` | time in IDLE, STARTING, RUN, STOPPING, FAULT (`pms.state`) | s |
-| `pms.alarms`, `.timeouts`, `.rejected_commands`, `.role_rejections`, `.gensets`, `.rejected_by_source` | WP4 counters; rejected commands of the event log by source (timeline, eems, eems:view, pms, interlock) | - |
+| `pms.alarms`, `.timeouts`, `.rejected_commands`, `.role_rejections`, `.gensets`, `.rejected_by_source` | PMS counters; rejected commands of the event log by source (timeline, eems, eems:view, pms, interlock) | - |
 | `costs.fuel`, `.h2`, `.fc_degradation`, `.bess_degradation`, `.total` | only with prices: sum m_f price_f; m_H2 price_hydrogen; C_FC k_eol_used; C_bat dSoH / (1 - SoH_EoL) (operating-cost structure of Reddy et al. 2024 with the plant's own degradation models) | currency |
 
 The EEMS commands are counted in `kpis.eems` (`docs/modules/eems_api.md`).
@@ -112,7 +112,7 @@ limits (Tier I, II, III) as a documented bound for checks.
 
 ## Paired runs
 
-D4.2 Ch. 8 compares a baseline and an optimised run under identical loads and limits. The gains
+D4.2 Ch. 8 compares a baseline and an optimized run under identical loads and limits. The gains
 are formed from the books of the two runs by the `compare` command (`docs/modules/cli.md`):
 Gain_energy = 1 - E_opt / E_base (E_prime, and the SoC-corrected value), Gain_fuel, Gain_H2,
 Gain_CO2 likewise, Gain_BESS_life = 1 - Aging_opt / Aging_base, Gain_FC_life =
@@ -126,7 +126,7 @@ events, reserve, starts and running hours, time per state, costs, missing channe
 `tests/integration/test_kpi_book_runs.py` (replay from a `full` CSV run equals the engine book
 exactly; fuel, CO2 and H2 equal the unit channels; energy closure E_prime - E_served -
 `storage_delta_ocv_kwh` = converter and battery losses + energy into the battery RC capacitor, to
-1e-9, on discharge and on charge (charge-efficiency loss booked, WP8); stored energy on the SoC basis; no unserved demand of a switched-off load; FC health cost; fuel reference,
+1e-9, on discharge and on charge (charge-efficiency loss booked); stored energy on the SoC basis; no unserved demand of a switched-off load; FC health cost; fuel reference,
 override warning, unknown fuel, shore CO2, battery `v_nom_v`),
 `tests/unit/test_fuels_emissions.py` (fuel table as printed in MEPC.364(79), Tier limits, NOx
 channels).

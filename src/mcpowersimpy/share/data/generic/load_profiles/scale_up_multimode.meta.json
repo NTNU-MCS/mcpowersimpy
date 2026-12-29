@@ -1,9 +1,9 @@
 {
   "trace_version": 1,
-  "created_utc": "2026-12-07T20:34:17Z",
+  "created_utc": "2026-12-29T09:37:49Z",
   "generator": {
     "name": "mcpowersimpy",
-    "version": "0.9.0.dev0",
+    "version": "1.0",
     "commit": null
   },
   "data_file": "scale_up_multimode.csv",
@@ -62,7 +62,7 @@
     "p_shaft_w_b1": 2281.08843537415,
     "p_shaft_w_b2": 2281.08843537415
   },
-  "licence": "GPL-3.0-or-later",
+  "license": "GPL-3.0-or-later",
   "source": {
     "model": "segmented mission, P = f P_e,max (U / U_s)^3",
     "references": [
@@ -71,7 +71,7 @@
     ],
     "spec": {
       "name": "scale_up_multimode",
-      "description": "Scale-up exemplar, 3 h multi-mode mission (manoeuvring, transit, slow steaming, loiter)",
+      "description": "Scale-up exemplar, 3 h multi-mode mission (maneuvering, transit, slow steaming, loiter)",
       "speed_unit": "kn",
       "p_e_max_w": 8000000.0,
       "service_speed": 14.0,
@@ -103,14 +103,14 @@
           "ramp_to": 4.0,
           "duration_s": 300.0,
           "distance_m": null,
-          "label": "manoeuvring_out_ramp"
+          "label": "maneuvering_out_ramp"
         },
         {
           "speed": 4.0,
           "ramp_to": null,
           "duration_s": 900.0,
           "distance_m": null,
-          "label": "manoeuvring_out"
+          "label": "maneuvering_out"
         },
         {
           "speed": null,
@@ -159,7 +159,7 @@
           "ramp_to": 4.0,
           "duration_s": 600.0,
           "distance_m": null,
-          "label": "manoeuvring_in"
+          "label": "maneuvering_in"
         },
         {
           "speed": null,
@@ -173,7 +173,7 @@
     "segments": [
       {
         "index": 0,
-        "label": "manoeuvring_out_ramp",
+        "label": "maneuvering_out_ramp",
         "t_start_s": 0.0,
         "duration_s": 300.0,
         "u0_m_s": 0.0,
@@ -184,7 +184,7 @@
       },
       {
         "index": 1,
-        "label": "manoeuvring_out",
+        "label": "maneuvering_out",
         "t_start_s": 300.0,
         "duration_s": 900.0,
         "u0_m_s": 2.057777777777778,
@@ -261,7 +261,7 @@
       },
       {
         "index": 8,
-        "label": "manoeuvring_in",
+        "label": "maneuvering_in",
         "t_start_s": 9900.0,
         "duration_s": 600.0,
         "u0_m_s": 1.028888888888889,

@@ -1,4 +1,4 @@
-"""Paired-run comparison (WP5; D4.2 Ch. 8; ``docs/modules/cli.md``).
+"""Paired-run comparison (D4.2 Ch. 8; ``docs/modules/cli.md``).
 
 ``compare_books(base, opt, weights)`` forms the D4.2 gains from two KPI books (``kpis.book``):
 
@@ -232,7 +232,7 @@ def write_compare(result: dict[str, Any], out_dir: Path | str) -> dict[str, Path
         "",
         "## Gains (D4.2 Ch. 8)",
         "",
-        "| Gain | Baseline | Optimised | Gain |",
+        "| Gain | Baseline | Optimized | Gain |",
         "|---|---|---|---|",
     ]
     for name, g in result["gains"].items():
@@ -241,7 +241,7 @@ def write_compare(result: dict[str, Any], out_dir: Path | str) -> dict[str, Path
     L += ["", f"Weights: {w if w else 'none (aging and degradation gains n/a)'}.", ""]
     for sect, units in result["health_inputs"].items():
         for unit, vals in units.items():
-            L += [f"### {sect}: {unit}", "", "| KPI | Baseline | Optimised |", "|---|---|---|"]
+            L += [f"### {sect}: {unit}", "", "| KPI | Baseline | Optimized |", "|---|---|---|"]
             L += [f"| {k} | {_f(v['base'])} | {_f(v['opt'])} |" for k, v in vals.items()]
             L.append("")
     L += [f"All {len(result['table'])} numeric KPIs of the books: `compare.csv`."]

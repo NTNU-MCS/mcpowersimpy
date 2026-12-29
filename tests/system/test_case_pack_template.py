@@ -1,4 +1,4 @@
-"""Case-pack template (``examples/case_pack_template``; WP9): its data root resolves through the
+"""Case-pack template (``examples/case_pack_template``): its data root resolves through the
 entry point (faked here, nothing installed), its scenario extends a packaged example through
 ``@mcpowersimpy/`` and passes ``mcpowersimpy verify --strict``. The CI wheel job runs the same
 template from an installed wheel with the pack installed."""
@@ -17,7 +17,7 @@ import pytest
 from helpers import REPO_ROOT
 
 from mcpowersimpy.cli import main
-from mcpowersimpy.config.discovery import labelled_scenarios
+from mcpowersimpy.config.discovery import labeled_scenarios
 from mcpowersimpy.config.overlay import document_chain
 from mcpowersimpy.core import plugins
 from mcpowersimpy.core.plugins import GROUP_DATA_ROOTS, GROUP_STRATEGIES
@@ -63,7 +63,7 @@ def test_template_pin_and_entry_points() -> None:
 
 
 def test_template_scenarios_are_verified(pack, tmp_path: Path) -> None:
-    scenarios = labelled_scenarios(["@casepack_example/scenarios"])
+    scenarios = labeled_scenarios(["@casepack_example/scenarios"])
     assert list(scenarios) == ["@casepack_example/scenarios/sst_vessel_custom.yaml"]
     label = next(iter(scenarios))
     chain = document_chain(label)

@@ -1,4 +1,4 @@
-"""Ideal lossless power source (v1 contract; reference-model ``DispatchablePowerSource``).
+"""Ideal lossless power source (v1 contract).
 
 Port ``terminal`` (kind follows the bus). Delivered power D = -P_terminal with
 
@@ -33,7 +33,7 @@ from mcpowersimpy.plant.common import INF, PlantUnit
 class PowerSourceParams(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     p_max_pu: float = Field(1.0, ge=0.0)
-    # CO2 per kWh delivered (shore or grid supply; KPI book emissions, WP5); default none.
+    # CO2 per kWh delivered (shore or grid supply; KPI book emissions); default none.
     co2_g_per_kwh: float = Field(0.0, ge=0.0)
 
 

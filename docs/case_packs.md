@@ -7,13 +7,13 @@ scenarios extend the public examples, its tests and CI, and the interface the pu
 offers for it. A complete, runnable template with a step-by-step guide is
 `examples/case_pack_template/` (its `README.md`: "How to build your own case pack").
 
-## Scope and licence
+## Scope and license
 
 The pack holds data and scenarios, plus the minimal registration of its data root (one entry
 point). Code stays out of it: plugins, strategies or unit types written against `mcpowersimpy`
 (GPL-3.0-or-later) are derived works and become GPL-bound when they are shared outside the
-organisation that holds the case pack. Such code belongs in the public package, or in a separately
-licensed plugin whose licence is decided before it is shared. Data and scenario files are not code
+organization that holds the case pack. Such code belongs in the public package, or in a separately
+licensed plugin whose license is decided before it is shared. Data and scenario files are not code
 and keep the terms agreed with the data owners.
 
 ## Layout
@@ -31,7 +31,7 @@ and keep the terms agreed with the data owners.
                           (tools/fit_loss.py --manifest ... --evidence fit_evidence.json)
   tests/                  every scenario through `mcpowersimpy verify --strict`
   .github/workflows/      CI (below)
-  README.md, CHANGELOG.md, licence and access terms of the data
+  README.md, CHANGELOG.md, license and access terms of the data
 ```
 
 ## Version pin

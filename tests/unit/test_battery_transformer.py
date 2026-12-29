@@ -1,4 +1,4 @@
-"""WP2 commit (b): battery envelope, thermal state, SoH law, OCV law and terminal-voltage window;
+"""Battery envelope, thermal state, SoH law, OCV law and terminal-voltage window;
 transformer tap, loss referral and reactive accounting (D4.2 Sec. 4.5 and 4.6, HES note).
 Hand calculations in the comments; synthetic parameters only."""
 
@@ -101,7 +101,7 @@ def test_thermal_state_exact_step_and_steady_state() -> None:
     t1 = BatteryPack.thermal_step(25.0, 1000.0, th, 500.0)
     assert t1 == pytest.approx(35.0 - 10.0 * math.exp(-0.25))
     t = 25.0
-    for _ in range(4):  # four steps of 125 s equal one step of 500 s (exact discretisation)
+    for _ in range(4):  # four steps of 125 s equal one step of 500 s (exact discretization)
         t = BatteryPack.thermal_step(t, 1000.0, th, 125.0)
     assert t == pytest.approx(t1)
     for _ in range(200):
@@ -143,7 +143,7 @@ def test_soh_law_closed_form_and_dt_independence() -> None:
         for _ in range(n):
             h, _ = BatteryPack.soh_step(h, r, t_c, m, dt)
         assert 1.0 - h == pytest.approx(b_ * ah**0.55, rel=1e-9)
-    assert BatteryPack.soh_step(0.9, -0.5, t_c, m, 10.0) == (0.9, 0.0)  # no ageing on charge
+    assert BatteryPack.soh_step(0.9, -0.5, t_c, m, 10.0) == (0.9, 0.0)  # no aging on charge
 
 
 def test_a_table_need_not_be_monotonic() -> None:
@@ -233,7 +233,7 @@ def test_transformer_reproduces_p0_and_pk(load: float) -> None:
 
 def test_copper_temperature_reference_and_voltage_dependence() -> None:
     a = 0.00393
-    tr = transformer(r_pu=0.01, winding_temp_c=120.0)  # default reference 75 degC (reference model)
+    tr = transformer(r_pu=0.01, winding_temp_c=120.0)  # default reference temperature 75 degC
     assert tr.k_cu() == pytest.approx((1 + a * 100.0) / (1 + a * 55.0))
     b = buses()
     b["AC1"].v_pu, b["AC2"].v_pu = 1.05, 0.95

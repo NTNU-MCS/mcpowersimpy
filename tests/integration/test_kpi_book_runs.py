@@ -1,4 +1,4 @@
-"""KPI book on complete runs (WP5): replay from a run folder, consistency with the unit channels,
+"""KPI book on complete runs: replay from a run folder, consistency with the unit channels,
 energy closure, fuels, shore CO2 and the battery nominal energy."""
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def test_energy_closure(path: Path) -> None:
     """prime - served - dE_store = losses of converters and storage + energy into the battery
     RC capacitor (sum of the loss closures over all units; producer and consumer losses lie
     outside their terminals), to the bus residual. On charge the battery loss includes the
-    charge-efficiency loss (1 - eta_c) OCV |i| (WP8), and dE_store on the OCV basis is the energy
+    charge-efficiency loss (1 - eta_c) OCV |i|, and dE_store on the OCV basis is the energy
     that reaches the SoC."""
     _, out = run_in_memory(path)
     b, ts = out.summary["kpis"]["book"], out.timeseries
@@ -219,7 +219,7 @@ def test_switched_off_load_has_no_unserved_demand_and_fc_health_cost() -> None:
 
 def test_stored_energy_on_the_soc_basis() -> None:
     """dE_store = Q_nom mean(SoH) int_{soc_init}^{SoC_end} OCV(s) ds. Without charging it equals
-    the energy at the OCV terminals (sum OCV i dt) to the time discretisation; with charging
+    the energy at the OCV terminals (sum OCV i dt) to the time discretization; with charging
     the OCV basis exceeds it by the charge-efficiency loss (1 - eta_c) of the battery model."""
     import numpy as np
 
@@ -242,7 +242,7 @@ def test_stored_energy_on_the_soc_basis() -> None:
 
 def test_dead_bus_demand_is_not_served() -> None:
     """``sst_gfm_timeout``: the 20 kW hotel load keeps its flow on the dead LVDC bus from 61 s to
-    120 s; the balance books it as unserved (WP4 hand value 0.32778 kWh), so it is not served."""
+    120 s; the balance books it as unserved (hand value 0.32778 kWh), so it is not served."""
     _, out = run_in_memory(FIXTURES / "systems" / "sst_gfm_timeout.yaml")
     b, ts = out.summary["kpis"]["book"], out.timeseries
     flows = (
@@ -260,6 +260,6 @@ def test_dead_bus_demand_is_not_served() -> None:
     assert b["supply"]["unserved_kwh"] == pytest.approx(unserved, rel=1e-12)
     assert b["energy"]["load_served_kwh"] == pytest.approx(flows - unserved, rel=1e-12)
     assert b["energy"]["load_demand_kwh"] == pytest.approx(flows, rel=1e-12)
-    assert b["supply"]["blackout"]["events"] >= 1  # a dead island (WP8: blackout vs saturation)
+    assert b["supply"]["blackout"]["events"] >= 1  # a dead island (blackout, not saturation)
     assert b["supply"]["blackout"]["basis"] == "dead islands"
     assert b["supply"]["saturation"]["events"] == 0

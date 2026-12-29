@@ -1,4 +1,4 @@
-"""KPI book of a run (WP5; D4.2 Ch. 8; ``docs/modules/kpi_book.md``).
+"""KPI book of a run (D4.2 Ch. 8; ``docs/modules/kpi_book.md``).
 
 The engine feeds every committed row (``add``); the book keeps the channels it needs in a
 preallocated matrix and evaluates the KPIs at the end (``result``), independent of the log
@@ -210,7 +210,7 @@ class KpiBook:
     def _energy(self, by_cat):
         sources: dict[str, dict[str, float]] = {}
         p_out: dict[str, np.ndarray] = {}
-        prime_parts: list[float] = []  # totals over units: math.fsum (order-free, WP8)
+        prime_parts: list[float] = []  # totals over units: math.fsum (order-free)
         for cat in ("producer", "storage"):
             for u in by_cat.get(cat, []):
                 p = self._p_out(u)
@@ -277,7 +277,7 @@ class KpiBook:
         return out, p_out
 
     def _drive_loads(self, by_cat, p_out) -> dict[str, dict[str, float]]:
-        """Terminal, shaft and drive-loss energy of loads with a drive (WP6); shaft demand for
+        """Terminal, shaft and drive-loss energy of loads with a drive; shaft demand for
         loads driven by a shaft-power trace."""
         out: dict[str, dict[str, float]] = {}
         for u in by_cat.get("consumer", []):
@@ -431,9 +431,9 @@ class KpiBook:
         if uns is not None:
             out["unserved_kwh"] = self._e(uns)
             out["max_unserved_w"] = float(np.max(uns))
-        # Unserved power by condition (WP8): blackout = a dead island (running units, no
-        # balancing unit; bus.<b>.dead), saturation = an energised island whose balancing set
-        # cannot cover its demand. Runs written before WP8 have no dead flag: all unserved power
+        # Unserved power by condition: blackout = a dead island (running units, no
+        # balancing unit; bus.<b>.dead), saturation = an energized island whose balancing set
+        # cannot cover its demand. Runs written without the dead flag: all unserved power
         # then counts as blackout (``basis``).
         any_mask = np.zeros(self.n, dtype=bool)
         masks = {

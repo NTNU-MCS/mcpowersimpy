@@ -1,5 +1,5 @@
 """ConstantPowerLoad follows ``reference`` events; loads whose demand comes from a profile reject
-references in the scenario check (WP7 D6)."""
+references in the scenario check."""
 
 from __future__ import annotations
 

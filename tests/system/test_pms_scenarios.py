@@ -1,4 +1,4 @@
-"""WP4 generic scenarios: run checks and hand-calculated values."""
+"""Generic scenarios: run checks and hand-calculated values."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def test_circulation_loop_clips_the_dab_at_the_afe_limit() -> None:
     assert kpis["total_clipped_energy_kwh"] == pytest.approx(216.0 * 10.0 / 3600.0, rel=1e-6)
 
 
-# -- PMS sequences (WP4 commit c) -----------------------------------------------------------------
+# -- PMS sequences -----------------------------------------------------------------
 
 SYSTEMS = FIXTURES / "systems"
 SST_UNITS = ["battery", "bess_conv", "stack", "fc_conv", "dab", "afe"]
@@ -142,7 +142,7 @@ def test_fc_chain_start_degrade_and_escalation() -> None:
     assert out.summary["kpis"]["pms"]["final_state"] == "IDLE"  # reset at 170 s
 
 
-# -- genset PMS (WP4 commit d) --------------------------------------------------------------------
+# -- genset PMS --------------------------------------------------------------------
 
 
 def genset_events(out) -> list[tuple[float, str, str]]:
@@ -155,7 +155,7 @@ def genset_events(out) -> list[tuple[float, str, str]]:
 
 GENSET_TABLE = [
     (111.0, "genset2", "START"),  # High: 0.90 from 100 s, tau_H 10 s
-    (126.0, "genset2", "RUN"),  # engine start 10 s, synchronisation 5 s
+    (126.0, "genset2", "RUN"),  # engine start 10 s, synchronization 5 s
     (503.0, "genset3", "START"),  # High-High: 0.95 from 500 s, tau_HH 2 s
     (518.0, "genset3", "RUN"),
     (711.0, "genset4", "START"),  # High: 0.80 from 700 s

@@ -1,4 +1,4 @@
-# WP6: offline mcsimpy coupling (D4.2 Sec. 4.7.2, 6.5). Shaft power trace of R/V Gunnerus from
+# Offline mcsimpy coupling (D4.2 Sec. 4.7.2, 6.5). Shaft power trace of R/V Gunnerus from
 # the mcsimpy bridge (share/data/generic/load_profiles/mcsimpy_gunnerus_transit.csv, sidecar and
 # SOURCES.md entry), one load per propulsor (D4.2 Sec. 4.7.1). Drive chain: Ghimire et al. 2022
 # inverter then induction motor, curves referred to output power, 500 kW each (assumed rating).

@@ -1,9 +1,9 @@
 {
   "trace_version": 1,
-  "created_utc": "2026-12-04T15:18:32Z",
+  "created_utc": "2026-12-29T09:37:49Z",
   "generator": {
     "name": "mcpowersimpy",
-    "version": "0.9.0.dev0",
+    "version": "1.0",
     "commit": null
   },
   "data_file": "mcsimpy_gunnerus_transit.csv",
@@ -70,9 +70,9 @@
     "p_shaft_w_ps": 69.50245786419218,
     "p_shaft_w_sb": 69.50245786419218
   },
-  "licence": "GPL-3.0-or-later",
+  "license": "GPL-3.0-or-later",
   "source": {
-    "model": "mcsimpy GunnerusManeuvering3DoF (3-DOF manoeuvring, zero frequency) with the mcpowersimpy bridge controller; P_shaft = X max(u_r, 0) / eta_D",
+    "model": "mcsimpy GunnerusManeuvering3DoF (3-DOF maneuvering, zero frequency) with the mcpowersimpy bridge controller; P_shaft = X max(u_r, 0) / eta_D",
     "references": [
       "mcsimpy, NTNU Marine Cybernetics, GPL-3.0-or-later; Gezer et al. 2025, doi:10.5281/zenodo.17274093",
       "T. I. Fossen, Handbook of Marine Craft Hydrodynamics and Motion Control, 2nd ed., Wiley 2021 (relative velocity, propulsive efficiency)"
@@ -87,7 +87,7 @@
     },
     "spec": {
       "name": "mcsimpy_gunnerus_transit",
-      "description": "R/V Gunnerus 3-DOF, harbour 6 kn, transit 10 kn, 0.5 m/s head current",
+      "description": "R/V Gunnerus 3-DOF, harbor 6 kn, transit 10 kn, 0.5 m/s head current",
       "model": "GunnerusManeuvering3DoF",
       "config_file": "parV_RVG3DOF.pkl",
       "method": "RK4",
@@ -108,7 +108,7 @@
           "ramp_to": null,
           "duration_s": 780.0,
           "distance_m": null,
-          "label": "harbour_out"
+          "label": "harbor_out"
         },
         {
           "speed": 10.0,
@@ -122,7 +122,7 @@
           "ramp_to": null,
           "duration_s": 300.0,
           "distance_m": null,
-          "label": "harbour_in"
+          "label": "harbor_in"
         },
         {
           "speed": 0.0,
@@ -163,7 +163,7 @@
     "bridge_energy_j": 500417696.62218374,
     "environment": {
       "python": "3.12.3",
-      "numpy": "2.4.0",
+      "numpy": "2.5.5",
       "platform": "Windows-11-10.0.26300-SP0"
     }
   }

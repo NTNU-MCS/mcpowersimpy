@@ -1,4 +1,4 @@
-"""Verdict per D4.2 Ch. 8 "verified" item for one run (WP8; ``docs/modules/verification.md``).
+"""Verdict per D4.2 Ch. 8 "verified" item for one run (``docs/modules/verification.md``).
 
 Verdicts: ``PASS``, ``FAIL``, ``PASS (flagged)`` (passes, with a stated limitation) and ``N/A``
 (not applicable, with the reason). A run is verified when no item is ``FAIL``.
@@ -10,7 +10,7 @@ Verdicts: ``PASS``, ``FAIL``, ``PASS (flagged)`` (passes, with a stated limitati
 | 3 Limits | SoC window, DC links within tolerance, unserved and curtailed energy zero or as declared |
 | 4 Loss maps | stage efficiency in (0, 1] at every step; each loss-model source against the fit evidence (+-0.3 % absolute; proxies and synthetic data N/A) |
 | 5 Numerics | finite channels, solver converged; time-step sensitivity from the dt study (by scenario fingerprint) |
-| 6 KPI targets | N/A without an EEMS; with a rule-based EEMS: target assessed with optimised strategies in T4.4 |
+| 6 KPI targets | N/A without an EEMS; with a rule-based EEMS: target assessed with optimized strategies in T4.4 |
 
 Declared outcomes come from the scenario's ``verification`` block (``VerificationSpec``).
 """
@@ -127,7 +127,7 @@ def _kpi_targets(scenario: Any) -> dict[str, Any]:
             "N/A",
             [
                 f"rule-based EEMS ({sup.type}): the D4.2 targets (10 to 20 % energy-efficiency "
-                "gain, 5 to 10 % lifetime improvement) are assessed with optimised strategies in "
+                "gain, 5 to 10 % lifetime improvement) are assessed with optimized strategies in "
                 f"T4.4; evidence-based statement: {EEMS_EVIDENCE}",
             ],
         )

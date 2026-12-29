@@ -1,4 +1,4 @@
-"""WP2 commit (a): loss models, fits, lag and overload helpers, and converter extensions
+"""Loss models, fits, lag and overload helpers, and converter extensions
 (D4.2 Sec. 4.2 to 4.3). Hand calculations in the comments; synthetic parameters only."""
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def test_quadratic_loss_both_directions_and_standby() -> None:
     assert u.transfer(c, "dc_out", PortFlow(-2.0e5))["dc_in"].p_w == pytest.approx(202_900.0)
     # Reverse: 100 kW enter at dc_out, loss = 500 + 1000 + 100 = 1600 W, P_in = -98 400 W.
     assert u.transfer(c, "dc_out", PortFlow(1.0e5))["dc_in"].p_w == pytest.approx(-98_400.0)
-    # Standby (D5): zero transfer draws a0 from the other port.
+    # Standby: zero transfer draws a0 from the other port.
     assert u.transfer(c, "dc_out", PortFlow(0.0))["dc_in"].p_w == pytest.approx(500.0)
     assert u.standby_loss_w == pytest.approx(500.0)
     # Inverse from dc_in.
@@ -317,7 +317,7 @@ def test_dcdc_current_limit_flag_and_lag() -> None:
     assert out["flag_i_limit"] == 1.0
 
 
-# -- FC converter (WP2 part) ----------------------------------------------------------------
+# -- FC converter ----------------------------------------------------------------
 
 
 def test_fc_converter_option_a_loss_and_limits() -> None:
@@ -381,9 +381,9 @@ def test_fit_error_report_against_the_tolerance() -> None:
 # -- helpers --------------------------------------------------------------------------------
 
 
-def test_first_order_lag_exact_discretisation() -> None:
+def test_first_order_lag_exact_discretization() -> None:
     assert first_order_lag(1.0, 3.0, 2.0, 0.5) == pytest.approx(3.0 - 2.0 * math.exp(-0.25))
-    # Two half steps equal one full step (exact discretisation).
+    # Two half steps equal one full step (exact discretization).
     half = first_order_lag(first_order_lag(1.0, 3.0, 2.0, 0.5), 3.0, 2.0, 0.5)
     assert half == pytest.approx(first_order_lag(1.0, 3.0, 2.0, 1.0))
     assert first_order_lag(1.0, 3.0, 0.0, 0.5) == 3.0

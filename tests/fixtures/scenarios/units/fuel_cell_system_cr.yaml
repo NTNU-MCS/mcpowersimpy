@@ -1,4 +1,4 @@
-# WP3: generic fuel-cell system (option B: stack and converter as one unit on LVDC) in
+# Generic fuel-cell system (option B: stack and converter as one unit on LVDC) in
 # current-reference mode (D4.2 CR). Stack current reference steps 50 -> 150 -> 100 A through the
 # 10 s reference filter (tau_ref_s, Najjaran and Skjetne 2024, Sec. 4.1: EMS reference-filter
 # constant, not a plant limit) and the current slew 0.1 I_max per s. Stack as in

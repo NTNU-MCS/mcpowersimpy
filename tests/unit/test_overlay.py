@@ -202,7 +202,7 @@ def test_base_document_is_not_mutated() -> None:
 
 
 def test_mapping_with_another_type_replaces_the_base_mapping() -> None:
-    """WP8: a mapping that changes its ``type`` replaces the base mapping (as a named item that
+    """A mapping that changes its ``type`` replaces the base mapping (as a named item that
     changes ``type``); with the same type the mappings merge key by key."""
     base = {
         "supervisor": {"type": "A", "units": {"r": "u"}, "config": {"x": 1, "y": {"z": 2}}},

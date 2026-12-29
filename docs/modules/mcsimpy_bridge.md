@@ -1,6 +1,6 @@
 # mcsimpy offline bridge
 
-Module: `mcpowersimpy.loads.mcsimpy_bridge` (WP6). Command:
+Module: `mcpowersimpy.loads.mcsimpy_bridge`. Command:
 `mcpowersimpy trace mcsimpy SPEC --out FILE`. D4.2 Sec. 4.7.2 and 6.5 (offline coupling to a
 hydrodynamic model), App. A (module name). Online co-simulation is planned for v1.1
 (`d42_deviations.md`, No. 24).
@@ -17,7 +17,7 @@ Without mcsimpy the committed trace is still imported and tested
 
 ## Vessel model
 
-`mcsimpy.simulator.gunnerus.GunnerusManeuvering3DoF(dt, method)`: 3-DOF manoeuvring model of
+`mcsimpy.simulator.gunnerus.GunnerusManeuvering3DoF(dt, method)`: 3-DOF maneuvering model of
 R/V Gunnerus (zero frequency; parameters `vessel_data/gunnerus/parV_RVG3DOF.pkl`, reference
 velocity 5.144 m/s = 10 kn). State eta = [N, E, psi] (NED), nu = [u, v, r] (body); input
 tau = [X, Y, N]; `integrate(U_c, beta_c, tau)` advances one step, with a current of speed U_c
@@ -102,7 +102,7 @@ them X and P_k, carry no error from it; the power depends on the pose only throu
 In the committed trace |psi| stays below 4e-15 rad (no lateral loads), so the observation has no
 effect on it. The bridge uses mcsimpy as published and does not patch it.
 
-## Not modelled
+## Not modeled
 
 Power of the yaw moment actuators, thrust allocation and thruster power in DP mode, wave added
 resistance (zero-frequency model), propeller and shaft dynamics (No. 26).

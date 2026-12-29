@@ -31,7 +31,7 @@ Fuel (``fuel.basis``; LHV in kWh/kg, default 33.33):
 
 Degradation (``degradation.type``):
 
-    hours_at_load (D4.2, reference model): load = clip(P_net / p_max_w, 0, 1),
+    hours_at_load (D4.2, tabulated lifetime): load = clip(P_net / p_max_w, 0, 1),
         damage <- clip(damage + dt_h / t_life(load), 0, 1) in RUN,  k_eol = 1 - damage
     voltage_decay (Fletcher et al. 2016 constant rates per cell; form ``linear``: Reddy et al.
         2024 eqs. 10 and 11), with p = P_net / p_rated_w in RUN:
@@ -148,7 +148,7 @@ class FuelSfc(_M):
 class FuelFaraday(_M):
     basis: Literal["faraday"]
     n_cells: int = Field(gt=0)
-    fuel_utilisation: float = Field(gt=0.0, le=1.0)
+    fuel_utilization: float = Field(gt=0.0, le=1.0)
 
 
 Fuel = Annotated[FuelSfc | FuelFaraday, Field(discriminator="basis")]
@@ -197,8 +197,8 @@ Degradation = Annotated[DegHoursAtLoad | DegVoltageDecay | DegNone, Field(discri
 class FcStackParams(_M):
     """Stack parameters shared by ``FuelCell`` and ``FuelCellSystem``.
 
-    The reference-model set (``electrical_performance``, ``sfc_curve``, ``lifetime_curve``) stays valid and
-    maps to polarization and BoP ``table``, fuel ``sfc`` and degradation ``hours_at_load``.
+    The tabulated set (``electrical_performance``, ``sfc_curve``, ``lifetime_curve``) is also accepted
+    and maps to polarization and BoP ``table``, fuel ``sfc`` and degradation ``hours_at_load``.
     """
 
     p_rated_w: float = Field(gt=0.0)
@@ -268,7 +268,7 @@ def read_rows(path: str, provenance: list, kind: str) -> list[dict[str, str]]:
 
 
 def column(rows: list[dict[str, str]], name: str, path: str, fill: bool = False) -> list[float]:
-    """Float column ``name``; ``fill`` carries the last value over empty cells (reference-model EoL)."""
+    """Float column ``name``; ``fill`` carries the last value over empty cells (EoL column)."""
     if not rows or name not in rows[0]:
         raise ValueError(f"column '{name}' not found in {path}")
     out: list[float] = []
@@ -282,7 +282,7 @@ def column(rows: list[dict[str, str]], name: str, path: str, fill: bool = False)
 
 
 def resolve(c: FcStackParams) -> tuple[Any, Any, Any, Any]:
-    """(polarization, bop, fuel, degradation) with the reference-model references mapped."""
+    """(polarization, bop, fuel, degradation) with the tabulated set mapped."""
     if c.electrical_performance is not None:
         f = c.electrical_performance.file
         pol: Any = PolarizationTable(type="table", file=f)
@@ -360,7 +360,7 @@ class FcStack:
         self.dv_cell_v = c.dv_cell_init_uv * 1.0e-6 if self.n_cells else 0.0
         self.damage = c.damage_init
         self.eol_frac = deg.dv_eol_frac if isinstance(deg, DegVoltageDecay) else 0.1
-        # Fuel curves (read before the lifetime table: provenance order as in the reference model).
+        # Fuel curves (read before the lifetime table: fixed provenance order).
         if isinstance(fuel, FuelSfc):
             rows = read_rows(fuel.file, provenance, "fuelcell_sfc")
             p = column(rows, fuel.power_col, fuel.file)
@@ -472,7 +472,7 @@ class FcStack:
         lhv = self.cfg.lhv_kwh_per_kg
         if isinstance(self.fuel, FuelFaraday):
             f = self.fuel
-            mdot = f.n_cells * i * M_H2_KG_PER_MOL / (2.0 * FARADAY_C_PER_MOL * f.fuel_utilisation)
+            mdot = f.n_cells * i * M_H2_KG_PER_MOL / (2.0 * FARADAY_C_PER_MOL * f.fuel_utilization)
             if p_net <= 0.0 or mdot <= 0.0:
                 return mdot, 0.0, 0.0
             return mdot, 3.6e9 * mdot / p_net, p_net / (mdot * lhv * J_PER_KWH)

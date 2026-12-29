@@ -34,7 +34,7 @@ tests of each part, with references.
 | [EEMS API](modules/eems_api.md) | strategy plugin API 1.0 |
 | [Built-in strategies](modules/supervisors.md) | the command interface, `SocChargePlan` |
 | [Genset peak shaving](modules/genset_peak_shaving.md) | the generic rule-based EEMS |
-| [Convex fuel models](modules/sfoc_convex.md) | fuel models for optimising strategies |
+| [Convex fuel models](modules/sfoc_convex.md) | fuel models for optimizing strategies |
 
 ## Units
 

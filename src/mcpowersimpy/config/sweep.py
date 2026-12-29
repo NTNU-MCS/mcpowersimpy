@@ -1,4 +1,4 @@
-"""Parameter sweeps over a scenario (WP5; ``docs/modules/cli.md``).
+"""Parameter sweeps over a scenario (``docs/modules/cli.md``).
 
 A sweep varies dotted paths of the (merged) scenario document. List items with a ``name`` (buses,
 ties, units, genset groups) are addressed by name, as in overlays::

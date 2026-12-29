@@ -1,4 +1,4 @@
-"""PMS state machine on a small network (WP4 commit c; D4.2 Sec. 5.2.1).
+"""PMS state machine on a small network (D4.2 Sec. 5.2.1).
 
 Network: bus A held by an ideal source ``sa`` (Vdc); converter ``c`` (DcDcConverter, eta 0.95)
 from A holds bus B (Vdc); load ``lb`` on B (20 kW, off until switched). Sequence ``seq``: start
@@ -223,7 +223,7 @@ def test_degrade_escalates_when_the_unit_does_not_return() -> None:
 
 
 def test_static_check_rejects_a_follower_before_its_balancer() -> None:
-    """Start the load on B before the converter that forms B: B energised without balancer."""
+    """Start the load on B before the converter that forms B: B energized without balancer."""
     d = base([START])
     d["pms"]["sequences"]["seq"]["start"].insert(
         0, {"name": "EARLY", "do": [{"action": "mode", "unit": "lb", "mode": "P"}]}

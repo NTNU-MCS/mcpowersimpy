@@ -1,4 +1,4 @@
-"""Measurement layer of the EEMS (WP5; D4.2 Sec. 3.2 latency, Sec. 3.3 noise): hand values."""
+"""Measurement layer of the EEMS (D4.2 Sec. 3.2 latency, Sec. 3.3 noise): hand values."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ def test_first_order_lag_step_response() -> None:
     tau, dt = 5.0, 0.5
     m = meas(dt=dt, latency=[{"channels": ["bus.*.demand_w"], "kind": "lag", "tau_s": tau}])
     m.update("bus.LV.demand_w", 0.0)
-    for k in range(1, 41):  # unit step at k = 1, held over each step (exact discretisation)
+    for k in range(1, 41):  # unit step at k = 1, held over each step (exact discretization)
         m.update("bus.LV.demand_w", 1.0)
         assert m.measured("bus.LV.demand_w", 1.0) == pytest.approx(
             1.0 - math.exp(-k * dt / tau), abs=1e-12

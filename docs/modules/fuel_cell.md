@@ -11,7 +11,7 @@ of port powers + P_int >= 0).
 |---|---|
 | `dc` | DC |
 
-| Mode | D4.2 | Behaviour |
+| Mode | D4.2 | Behavior |
 |---|---|---|
 | `P` (default) | PR (Ext_PowReq) | net-power reference at `dc`; the current follows from P_net(i) = P* |
 | `I` | CR (Ext_CurReq) | stack-current reference i_fc* with slew rho_I; port reference -P_net(i_cmd) |
@@ -27,10 +27,10 @@ goes to the converter (CP or CC), which carries the stack minimum (`p_in_min_w`)
 window (`p_min_pu: 0`; the stack cannot absorb power, `absorbs_power = False`; the transfer clip of
 the network balance also keeps a reverse request out of the stack).
 
-Minimum load after a start (WP4): the floors `p_min_pu` and `i_min_a` apply once the stack has
+Minimum load after a start: the floors `p_min_pu` and `i_min_a` apply once the stack has
 reached its minimum load in RUN. After a start through the lifecycle the stack ramps up to the
 minimum within its ramp window; a fuel cell configured to start in RUN starts with the floors
-active (WP3 behaviour). In option A the converter minimum ramps in at the converter ramp
+active. In option A the converter minimum ramps in at the converter ramp
 (`fc_lvdc_conv.md`), and the stack in `Vdc` follows it. PR and CR apply to
 an FC on a bus balanced by another unit, and to `FuelCellSystem` (option B). Deviation No. 14,
 `fc_lvdc_conv.md`.
@@ -115,7 +115,7 @@ polarization and BoP model; `cap` warns and uses that maximum. `p_max_w` (defaul
 the load base of `hours_at_load` only.
 
 Reference filter `tau_ref_s` (default 0, off): first-order lag on the PR or CR reference with
-exact discretisation (deviation No. 2). It represents the tunable FC reference filter of Najjaran
+exact discretization (deviation No. 2). It represents the tunable FC reference filter of Najjaran
 and Skjetne (2024, 10 s there), not a plant limit; the ramp rates stay the protective limits. It
 applies in `P` and `I` only, so it is inactive in option A, where the FC is in `Vdc` and the
 request goes to the converter.
@@ -163,7 +163,7 @@ i_max_a: 280               # required unless polarization is linear (default I_m
 di_max_a_per_s: 1.0e12     # rho_I (default: no current ramp)
 v_min_v: null              # optional clip of v_BoL
 v_max_v: null
-polarization:              # exactly one of polarization / electrical_performance (reference model)
+polarization:              # exactly one of polarization / electrical_performance (tables)
   type: linear             # or: {type: table, file, current_col, voltage_col}
   e_oc_v: 900
   v_max_v: 800
@@ -173,8 +173,8 @@ polarization:              # exactly one of polarization / electrical_performanc
 bop: {type: lumped}        # default lumped; or {type: table, file, current_col, gross_col,
                            #   net_col, power_scale_to_w: 1000} or {type: polynomial,
                            #   coeffs_w: [b0, b1, b2]}
-fuel:                      # exactly one of fuel / sfc_curve (reference model)
-  basis: sfc               # or {basis: faraday, n_cells, fuel_utilisation} (both required)
+fuel:                      # exactly one of fuel / sfc_curve (table)
+  basis: sfc               # or {basis: faraday, n_cells, fuel_utilization} (both required)
   file: efficiency.csv
   quantity: eta            # or sfc_g_per_kwh (default)
   power_col: p_pu          # default "Net Power Output [kW]"
@@ -182,7 +182,7 @@ fuel:                      # exactly one of fuel / sfc_curve (reference model)
   bol_col: eta             # default "SFC BoL [g/kWh]"
   eol_col: null            # default none: EoL fallback
   power_ref: null          # FuelCellSystem only: stack or output (fuel_cell_system.md)
-degradation:               # default none; or lifetime_curve (reference model) = hours_at_load
+degradation:               # default none; or lifetime_curve (table) = hours_at_load
   type: voltage_decay      # or {type: hours_at_load, file, load_col, life_col} or {type: none}
   n_cells: 900
   rate_low_uv_per_h: ...   # required, no defaults (values are data)
@@ -206,11 +206,11 @@ damage_init: 0.0
 dv_cell_init_uv: 0.0
 ```
 
-The reference-model parameter set stays valid: `electrical_performance` (columns `Stack current [A]`,
+The tabulated parameter set is also accepted: `electrical_performance` (columns `Stack current [A]`,
 `Stack voltage [V]`, `Gross power [kW]`, `Net power [kW]`) maps to polarization and BoP `table`,
 `sfc_curve` (`Net Power Output [kW]`, `SFC BoL [g/kWh]`, `SFC EoL [g/kWh]`, empty EoL cells take
 the last value) to fuel `sfc`, `lifetime_curve` (`Load [%]`, `Expected stack lifetime [h]`) to
-`hours_at_load`. With that set the golden reference values are reproduced.
+`hours_at_load`. With that set the golden values of `tests/unit/test_plant_golden.py` are reproduced.
 
 ## Generic data and scenarios
 
@@ -243,7 +243,7 @@ the same hydrogen flow at the same LVDC power.
 - D4.2 Sec. 4.4 writes V_fc = alpha0 + alpha1 I + alpha1 I^2; the second coefficient is alpha2
   (typo, F12).
 - D4.2 gives eta_net = 1000 / (LHV SFC) and the percent form 3000 / SFC. The channel `eta_net` is
-  the fraction (the reference model logged the percent form under this name; changed in WP3).
+  the fraction.
 - D4.2 Ch. 8 writes Q_through = sum |I_fc| dt / 1000 (kA s for dt in s); the channel
   `q_through_ah` is in Ah (dt / 3600). V_decay is reported in V/Ah.
 - Reddy et al. 2024, eq. 7, writes the hydrogen use as N M_H2 I / (1000 F) without the factor 2
@@ -257,11 +257,11 @@ the same hydrogen flow at the same LVDC power.
 `tests/unit/test_fuel_cell.py` (hand calculations: eta_net, m_dot_H2, BoP split, Faraday basis,
 H2 consistency, EoL fallback and k_eol lerp, linear polarization, PR and CR current ramps, power
 ramp, minimum load, reference filter, F8 cap and rating check, states and timers, voltage decay
-per regime, Phi_J and charge throughput, parameter validation, reference-model mapping),
+per regime, Phi_J and charge throughput, parameter validation, mapping of the tabulated parameter set),
 `tests/integration/test_fuel_cell_runs.py` (stack-bus voltage in Vdc, report by unit type and H2,
 lifecycle labels and unit KPIs), `tests/unit/test_contract_suite.py`,
 `tests/unit/test_plant_golden.py` (reference values, eta_net conversion),
-`tests/system/test_wp3_scenarios.py` (generic scenarios: ramp, efficiency, H2, voltage decay by
+`tests/system/test_fuel_cell_scenarios.py` (generic scenarios: ramp, efficiency, H2, voltage decay by
 regime, trip with BESS), `tests/unit/test_generic_data_fits.py` (generic data and scenario
 parameters equal the recorded source values).
 

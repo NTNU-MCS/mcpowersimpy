@@ -62,7 +62,7 @@ connected genset j (eqs. 10 to 13):
 
     (e_j^T diag(Gamma P_b) - P_b^T Gamma) c <= -P_load   for all j with c_j = 1
 
-The chosen set minimises the online capacity P_b^T c (eq. 8 with the 1-norm). The minimum is
+The chosen set minimizes the online capacity P_b^T c (eq. 8 with the 1-norm). The minimum is
 found exactly by enumerating the 2^M subsets of the group (M <= 12), so no MILP solver is
 needed; ties in capacity keep the most gensets that are already online, then the standby order.
 Hysteresis replaces the paper's penalty terms on connect and disconnect (Sec. 3.3): a genset
@@ -73,11 +73,11 @@ outside that subset). `min_run_s` and `min_off_s` add dwell times to both method
 
 ## Method `eems`
 
-The EEMS decides when a genset starts or stops (WP5, `docs/modules/eems_api.md`):
+The EEMS decides when a genset starts or stops (`docs/modules/eems_api.md`):
 `io.pms.unit(role, "start" | "stop" | "reset")` is queued and executed at the next PMS tick by
 `GensetGroup.request` with the procedures below, `n_min`, `min_run_s`, `min_off_s` and one start
 or stop at a time; a request that breaks one of them is rejected with the reason. The group makes
-no automatic decisions (no `table` needed); synchronisation and offload progress at every PMS
+no automatic decisions (no `table` needed); synchronization and offload progress at every PMS
 tick. Requests to groups with an automatic method are rejected (`pms_managed`).
 
 ## Start and stop of a genset
@@ -87,15 +87,15 @@ PowerSysSim Rev. E, Sec. 2.2.6 (generator breaker), on the generic lifecycle:
 | PowerSysSim signal | L1 representation |
 |---|---|
 | Start engine | lifecycle START; engine start during `precharge_s` (PRECHARGE) |
-| StartSynch | READY: synchronisation starts |
-| InSynch | after `sync_s` in READY (synchronisation as a timer; an L1 simplification, frequency and phase are not states at L1) |
+| StartSynch | READY: synchronization starts |
+| InSynch | after `sync_s` in READY (synchronization as a timer; an L1 simplification, frequency and phase are not states at L1) |
 | Close-breaker | lifecycle RUN: the genset joins the load sharing in its configured mode |
-| Offload (before stop) | ramp of the derating factor over `offload_s` (below; WP8) |
+| Offload (before stop) | ramp of the derating factor over `offload_s` (below) |
 | Open-breaker | lifecycle STOP at the end of the offload (derating restored to 1) |
 | Stop engine | STOPPING for `stopping_s` (cool-down), then OFF |
 | ForceOpen (trip) | lifecycle TRIP (protection rules, `pms_fsm.md`) |
 
-Offload before stop (WP8). With P_0 the power the genset delivered in the last committed row at
+Offload before stop. With P_0 the power the genset delivered in the last committed row at
 the stop decision t_0 and P_w its delivery window without ramp limits (the base of the derating
 factor, `docs/modules/unit_contract.md`), the PMS sets at every PMS tick
 
@@ -104,8 +104,8 @@ factor, `docs/modules/unit_contract.md`), the PMS sets at every PMS tick
 so the other gensets take the load through the load sharing in equal steps of
 P_0 T_pms / offload_s per PMS period T_pms; the breaker opens at t_0 + offload_s with the last
 step. The offload start (derate q(t_0)) and the breaker opening are logged; the ramp steps are
-not. Until WP7 the offload was a step to q = 0, which needs the remaining gensets to take P_0 in
-one step and can exceed their ramp. At build the group warns when the largest output window
+not. A step to q = 0 would need the remaining gensets to take P_0 in one step and can exceed
+their ramp. At build the group warns when the largest output window
 divided by `offload_s` exceeds the smallest genset ramp rate (`ramp_p_pu_per_s` S_base), that is,
 when one remaining genset could not follow the offload of the largest one. Examples: scale-up
 3.0 MW / 5 s = 0.6 MW/s against 1 MW/s per genset; conventional AC fixtures 0.22 MW/s against
@@ -142,7 +142,7 @@ are illustrative and must be chosen for the system).
 `tests/unit/test_genset_pms.py` (online set against a brute-force evaluation of eqs. 4, 8 and
 10 to 13 for unequal ratings with and without N-1; N-1 selects the extra genset; High timer reset
 when the load falls back; High-High delay; schema; ratings) and
-`tests/system/test_wp4_scenarios.py` (start and stop times of both generic scenarios, equal
+`tests/system/test_pms_scenarios.py` (start and stop times of both generic scenarios, equal
 per-unit sharing, no unserved power).
 
 ## References

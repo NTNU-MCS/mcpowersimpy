@@ -1,8 +1,7 @@
 """Battery pack and DC/DC converter discharging into a DC bus (subsystems/bess_split).
 
 The DC link from MVDC is limited by its 40 kW source; the network balance reduces the DC link
-delivery to what MVDC can supply and the BESS path carries the rest of the LVDC load (the reference model left
-an MVDC residual here).
+delivery to what MVDC can supply and the BESS path carries the rest of the LVDC load (no MVDC residual).
 """
 
 from __future__ import annotations

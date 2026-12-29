@@ -1,7 +1,7 @@
 """Build the network of a validated schema v1 scenario.
 
 ``build_network`` instantiates buses, ties and units from the registry and runs the topology
-check of the initial state (one balancing set per energised island, no passive mesh, sharing
+check of the initial state (one balancing set per energized island, no passive mesh, sharing
 rule defined; ``core.network.Network.check``).
 """
 

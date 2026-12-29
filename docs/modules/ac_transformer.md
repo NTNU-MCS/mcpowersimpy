@@ -14,7 +14,7 @@ Modes: `passive` (default), `off` (open). The network sets the flows.
 ## Equations
 
 Series impedance r_t + j x_t per unit on S_rating, referred to the secondary; shunt core-loss
-conductance g_c and magnetising susceptance b_m. S_s = sqrt(P_s^2 + Q_s^2) at the secondary,
+conductance g_c and magnetizing susceptance b_m. S_s = sqrt(P_s^2 + Q_s^2) at the secondary,
 v_p and v_s the bus voltages (per unit) of the step:
 
     P_core = P_core,nom v_c^2          (D4.2 g_c v_lvac^2; v_c at core_loss_port, default primary;
@@ -29,7 +29,7 @@ v_p and v_s the bus voltages (per unit) of the step:
 Without `include_reactive` (default) Q_t = 0 and Q is passed through as bookkeeping. Given
 P_primary: a P_s^2 - P_s + (P_core + a Q_s^2 - P_primary) = 0 with a = k_cu r_pu / (S_rating v_s^2),
 root P_s = 2 c / (1 + sqrt(1 - 4 a c)), c = P_core + a Q_s^2 - P_primary; Q_s = -Q_p + Q_t by
-fixed-point iteration. At v = 1 pu, tap 0 and Q_t off this is the reference model.
+fixed-point iteration.
 
 Ratio and tap (D4.2):
 
@@ -48,8 +48,8 @@ control) is not part of v1.0.
 
 ## Limits
 
-Reported as capability violations, not enforced (passive element): forward output limit of
-the reference model (static p_max, secondary current, primary current with loss iteration), p_min (reverse flow
+Reported as capability violations, not enforced (passive element): forward output limit
+(static p_max, secondary current, primary current with loss iteration), p_min (reverse flow
 when p_min = 0), q range, current limits per winding.
 
 ## Parameters
@@ -57,9 +57,9 @@ when p_min = 0), q range, current limits per winding.
 `p_min_pu`, `p_max_pu`, `q_min_pu`, `q_max_pu`, `s_rating_va`, `core_loss_w` or `g_core_pu`,
 `core_loss_port`, `include_core_loss_when_idle`, `r_pu`, `x_pu`, `b_m_pu`, `include_reactive`
 (false), `alpha_cu_per_c`, `winding_temp_c`, `r_ref_temp_c` (75), `i_primary_max_a`,
-`i_secondary_max_a` (reference-model names `i_in_max_a`, `i_out_max_a`), `tap_index`, `tap_step_pu`, `tap_min`,
+`i_secondary_max_a`, `tap_index`, `tap_step_pu`, `tap_min`,
 `tap_max`, `phase_shift_deg` (vector-group displacement, bookkeeping), `v_secondary_min_pu`,
-`v_secondary_max_pu`. The reference-model ramp and reference parameters do not apply to a passive element.
+`v_secondary_max_pu`. Ramp and reference parameters do not apply to a passive element.
 
 ## Notation and equation differences
 
@@ -73,7 +73,7 @@ when p_min = 0), q range, current limits per winding.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (P0 and Pk at 25 to 100 % load, copper temperature reference, core loss at v = 1.05, copper loss at v_s = 0.95, tap ratio, limits and voltage estimate, reactive accounting both directions, tap timeline event), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (P0 and Pk at 25 to 100 % load, copper temperature reference, core loss at v = 1.05, copper loss at v_s = 0.95, tap ratio, limits and voltage estimate, reactive accounting both directions, tap timeline event), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

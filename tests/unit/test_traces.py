@@ -1,4 +1,4 @@
-"""WP6 commit (a): offline trace reading, time alignment and step means (``io/traces.py``).
+"""Offline trace reading, time alignment and step means (``io/traces.py``).
 Hand values in the comments; synthetic data only."""
 
 from __future__ import annotations

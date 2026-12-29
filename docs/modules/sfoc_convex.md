@@ -1,11 +1,11 @@
 # Convex fuel models for EEMS strategies
 
 Module: `mcpowersimpy.plant.producers.sfoc` (`fuel_rate_model`, `ConvexFuelModel`,
-`lower_hull`); `ACGeneratorSet.fuel_rate_at`; `EemsIO.fuel_model(role, method)`. WP5.
+`lower_hull`); `ACGeneratorSet.fuel_rate_at`; `EemsIO.fuel_model(role, method)`.
 
 ## Why
 
-A strategy that distributes load over gensets by minimising the sum of their fuel rates, or an
+A strategy that distributes load over gensets by minimizing the sum of their fuel rates, or an
 LP or convex program over a horizon, assumes that the fuel rate F(P) of each genset is convex in
 its output P. Convexity concerns F(P) = SFOC(P) P / 3.6e9 (kg/s with P in W and SFOC in g/kWh),
 not SFOC(P). Measured curves need not give a convex F: the Sørensen et al. (2017)
@@ -64,7 +64,7 @@ f = model.fuel_rate(250e3)                  # kg/s
 cuts = model.segments()                     # [(slope kg/J, intercept kg/s), ...] for an LP
 ```
 
-No optimised strategy is part of the core; strategies come as plugins
+No optimized strategy is part of the core; strategies come as plugins
 (`docs/modules/eems_api.md`).
 
 ## Verification

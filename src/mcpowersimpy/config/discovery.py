@@ -1,9 +1,9 @@
-"""Discovery of runnable scenario files below a folder or a data root (WP7, package API in WP9).
+"""Discovery of runnable scenario files below a folder or a data root (package API).
 
 A scenario is any ``*.yaml`` file below the given folder except mission-generator specifications
 (``*.mission.yaml``), which are inputs to ``mcpowersimpy trace`` and are not run. A root is a
 folder or a root-qualified reference ``@<root>/<path>`` (for example ``@mcpowersimpy/examples``,
-or ``@<case>/scenarios`` of an installed case pack); each file is labelled with the root as
+or ``@<case>/scenarios`` of an installed case pack); each file is labeled with the root as
 written plus its relative path, so labels do not depend on where the package is installed.
 """
 
@@ -42,7 +42,7 @@ def resolve_root(root: str | Path) -> Path:
     return folder.resolve()
 
 
-def labelled_scenarios(roots: list[str | Path]) -> dict[str, Path]:
+def labeled_scenarios(roots: list[str | Path]) -> dict[str, Path]:
     """Scenario files of the roots, keyed by label ``<root as written>/<relative path>``."""
     out: dict[str, Path] = {}
     for root in roots:

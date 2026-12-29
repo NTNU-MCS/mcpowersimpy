@@ -1,4 +1,4 @@
-"""Plugin discovery through package entry points (D4.2 Sec. 6.4 extensibility hooks; WP5, package
+"""Plugin discovery through package entry points (D4.2 Sec. 6.4 extensibility hooks, package
 review S2).
 
 An external package registers extensions in its ``pyproject.toml``::

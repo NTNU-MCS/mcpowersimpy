@@ -1,4 +1,4 @@
-"""v1 engine with ideal units: routing, supervisor commands, timeline (WP1 step 5).
+"""v1 engine with ideal units: routing, supervisor commands, timeline.
 
 Network (all DC, S_base 1 MVA):
 
@@ -7,7 +7,7 @@ Network (all DC, S_base 1 MVA):
 
 Hand calculation of the routing case: the link's source limits it to 40 kW at MV, so it
 delivers 0.98 * 40 = 39.2 kW at LV and the storage path the rest, 200 - 39.2 = 160.8 kW
-(0 W unserved). The reference model assigned the link its full 50 kW and left an MV residual.
+(0 W unserved).
 """
 
 from __future__ import annotations

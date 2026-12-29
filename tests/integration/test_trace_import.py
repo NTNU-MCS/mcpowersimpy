@@ -1,4 +1,4 @@
-"""WP6 commit (a): a shaft-power trace through the drive chain in a run (D4.2 Sec. 4.7.1, 6.5).
+"""A shaft-power trace through the drive chain in a run (D4.2 Sec. 4.7.1, 6.5).
 
 Two propulsors on one DC bus, each a ``TimeSeriesLoad`` with ``quantity: shaft_power`` and the
 Ghimire et al. 2022 inverter and motor curves (output basis, D4.2 Fig. 9). Checks: shaft energy

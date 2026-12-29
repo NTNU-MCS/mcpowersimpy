@@ -1,4 +1,4 @@
-"""Current-reference command of mode I: timeline event and supervisor command (WP3 step a).
+"""Current-reference command of mode I: timeline event and supervisor command.
 
 Network (DC, S_base 1 MVA):
 

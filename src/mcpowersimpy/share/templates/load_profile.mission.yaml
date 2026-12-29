@@ -8,7 +8,7 @@
 # docs/modules/mission_generator.md. Synthetic generic vessel: no AIS data or vessel values from
 # the papers.
 name: najjaran_transit_example  # trace name (recorded in the sidecar)
-description: Port stay, acceleration, 5 nmi transit at service speed, harbour leg, berthing
+description: Port stay, acceleration, 5 nmi transit at service speed, harbor leg, berthing
 speed_unit: kn           # kn or m_s, for all speeds below
 p_e_max_w: 1.2e6         # maximum shaft power, synthetic
 service_speed: 12.0      # kn, synthetic
@@ -23,6 +23,6 @@ segments:                # one speed form (speed or ramp_to) and one length each
   - {label: accelerate, ramp_to: 12.0, duration_s: 180}
   - {label: transit, speed: 12.0, distance_m: 9260}   # 5 nmi, 1500 s at 12 kn
   - {label: decelerate, ramp_to: 6.0, duration_s: 120}
-  - {label: harbour, speed: 6.0, duration_s: 600}
+  - {label: harbor, speed: 6.0, duration_s: 600}
   - {label: berthing, ramp_to: 0.0, duration_s: 90}
   - {label: port_arrival, speed: 0.0, duration_s: 300}

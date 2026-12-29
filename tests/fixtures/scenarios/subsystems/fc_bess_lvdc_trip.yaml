@@ -1,11 +1,11 @@
-# WP3: fuel cell and BESS on LVDC, option A (FuelCell + FcLvdcConv), with a fuel-cell trip.
+# Fuel cell and BESS on LVDC, option A (FuelCell + FcLvdcConv), with a fuel-cell trip.
 # Roles (deviation No. 14): the stack (FuelCell, Vdc) balances its own stack bus; the EMS power
 # request goes to the FC converter (P); the BESS converter regulates LVDC (Vdc).
 #   0 s     FC converter request 60 kW at LVDC (ramped at 0.08 pu/s: the stack side then stays
 #           within the stack ramp of 0.1 pu/s); load 80 kW, the BESS supplies the rest
 #   60 s    load step 80 -> 110 kW (second load switched on): the BESS takes the step
-#   120 s   FC trip; the converter is stopped by a second event at the same time (start/stop
-#           interlocks are planned for WP4): the BESS takes the full load
+#   120 s   FC trip; the converter is stopped by a second event at the same time (kept in
+#           this fixture): the BESS takes the full load
 # The converter cannot send power into the stack (p_min_pu 0, C6) and draws at least the FC
 # minimum load (p_in_min_w = P_min = 0.1 x 100 kW; the stack BoP is lumped, so P_net = P_gross).
 # Stack data as in units/fuel_cell_pr.yaml; FC converter: Ghimire et al. 2022 boost quadratic

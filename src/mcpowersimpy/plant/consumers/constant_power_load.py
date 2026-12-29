@@ -2,7 +2,7 @@
 
 Port ``terminal`` (kind follows the bus). Follower (mode ``P``) of the reference P_ref >= 0:
 ``p_w`` at the start (or the unit's ``reference``), then the ``reference`` events of the timeline
-and PMS (WP7; a negative reference is rejected by the scenario check). The EEMS forecast keeps
+and PMS (a negative reference is rejected by the scenario check). The EEMS forecast keeps
 ``p_w`` (deterministic part).
 
     P_terminal = P_ref                    (shedding scales it down)

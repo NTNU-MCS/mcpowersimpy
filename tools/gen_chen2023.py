@@ -1,4 +1,4 @@
-"""Split the digitised Chen et al. (2023) DAB efficiency curve into one file per direction.
+"""Split the digitized Chen et al. (2023) DAB efficiency curve into one file per direction.
 
     python tools/gen_chen2023.py
 

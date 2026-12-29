@@ -14,7 +14,7 @@ mission-generator specs for `mcpowersimpy trace`, not scenarios.
 | `examples/` | Curated, documented cases with a README per folder |
 
 Development scenarios used by the tests live in `tests/fixtures/scenarios/` and are not part of
-this catalogue.
+this catalog.
 
 ## Templates
 
@@ -34,7 +34,7 @@ this catalogue.
 | `examples/conventional_ac/` | Conventional diesel-electric AC baseline, 30 min |
 | `examples/sst_sequences/` | SST chain started and stopped by the PMS in grid-forming and grid-following mode (D4.2 Tables 2 and 3) |
 | `examples/gunnerus/` | R/V Gunnerus transit from an offline mcsimpy shaft power trace |
-| `examples/scale_up/` | Two-sided 10 to 15 MW class exemplar, 3 h multi-mode mission: base (MVAC and LVDC ties closed), split, degraded (AFE trip, BESS ride-through, MVDC tie closed by the PMS), base and split with the generic rule-based EEMS |
+| `examples/scale_up/` | Two-sided 10 to 15 MW class exemplar, 3 h multi-mode mission: base (MVAC and LVDC ties closed), degraded (AFE trip, BESS ride-through, MVDC tie closed by the PMS), base with the generic rule-based EEMS |
 
 All examples and templates use the v1 models with public or synthetic data; the data, their
 provenance and the sizing rules are listed in `share/data/generic/SOURCES.md` (section "v1 generic

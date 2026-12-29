@@ -11,7 +11,7 @@ Module: `mcpowersimpy.plant.producers.ac_generator_set`. Category: producer. Uni
 Modes: `Vf` (default, single genset forming the bus), `droop` (load sharing between several
 gensets on one AC bus), `P`, `standby`, `off`.
 
-## Equations (losses and fuel unchanged from the reference model), D = -P_ac, Q_out = -Q_ac, S_r = rating
+## Equations, D = -P_ac, Q_out = -Q_ac, S_r = rating
 
     P_stator = r_s (D^2 + Q_out^2) / (S_r v^2)
     P_fixed  = p_fixed_loss_w if D > 0
@@ -32,7 +32,7 @@ sheets and the generic SFOC data of `share/data/generic/genset/` (Sørensen et a
 4008TAG1A, Zahedi et al. 2014 Table A.1) are on the mechanical basis; Zahedi et al. Table A.2
 is on the electrical basis (`share/data/generic/SOURCES.md`).
 
-## Generator loss model `generator_loss` (WP7)
+## Generator loss model `generator_loss`
 
 An alternative to `rs_pu` and `p_fixed_loss_w` (a scenario with `generator_loss` and a non-zero
 `rs_pu` or `p_fixed_loss_w` is rejected): a quadratic loss fit in per unit of the generator
@@ -88,7 +88,7 @@ law is derived from the parameters (`governor`, `speed_droop_percent`, `f_no_loa
 at f_ref and the isochronous gensets share the rest; when these reach their limits, the droop
 gensets move along their lines. Channels: `f_hz` (static bus frequency from the solved law,
 f_ref (1 - (D - p0) / k); f_ref for isochronous units and outside mode `droop`) and `f_cmd_hz`
-(droop line evaluated at D, the reference-model metric). Voltage droop: v = v_ref - s_v / 100 Q_out / Q_r
+(droop line evaluated at D; metric). Voltage droop: v = v_ref - s_v / 100 Q_out / Q_r
 (metric).
 
 Swing equation, engine lag and governor dynamics (L2) are planned for v1.1 as bus-frequency
@@ -99,9 +99,9 @@ dynamics in the solver, because parallel gensets share one bus frequency.
     max(0, p_prev - rho_p dt) <= D <= min(p_max, p_prev + rho_p dt, D_cap)
     D_cap = min(sqrt(S_r^2 - Q^2), sqrt((sqrt(3) V I_max)^2 - Q^2))
 
-The lower bound is raised to p_min with `enforce_p_min_when_running`. Without it, the reference model raised
-non-zero requests below p_min to p_min; a step window cannot express that dead band, so p_min
-applies only with the flag. Reactive power: q_cmd (ramped toward q_ref) in mode `P`, the island
+The lower bound is raised to p_min with `enforce_p_min_when_running`. Non-zero requests
+below p_min are not raised to p_min without the flag: a step window cannot express that dead
+band, so p_min applies only with the flag. Reactive power: q_cmd (ramped toward q_ref) in mode `P`, the island
 balance in `Vf` and `droop`.
 
 ## SFOC curves (`plant/producers/sfoc.py`)
@@ -119,10 +119,9 @@ else 0), `fuel` (name in `share/data/generic/fuels/fuels.csv`), `lhv_mj_per_kg` 
 LHV), `emission_basis` (`tank_to_wake`, `well_to_wake`, `other`), `nox` (SFOC spec kinds, g/kWh;
 adds the channels `nox_flow_kg_s`, `nox_kg`), `f_ref_hz`, `f_no_load_hz`,
 `speed_droop_percent`, `governor` (`droop`, `isochronous`), `p_rated_for_droop_w`,
-`voltage_droop_percent`, `q_rated_for_droop_var`, initial values, limit-flag tolerances. The reference-model
-`v_ref_pu` is the unit field `v_ref_pu`.
+`voltage_droop_percent`, `q_rated_for_droop_var`, initial values, limit-flag tolerances.
 
-## Fuel, emissions and convex fuel models (WP5)
+## Fuel, emissions and convex fuel models
 
 The fuel of record (`fuel`) sets the CO2 factor and the LHV of the KPI book; a different
 `co2_kg_per_kg_fuel` overrides C_F with a build warning, and the run record keeps the factor, its
@@ -149,12 +148,12 @@ models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
   drives all units to equal per-unit load at f_ref, which is the L1 law above.
 - The HES note uses omega_j = u_j - k_droop p_j with u_j the no-load reference (per unit) and
   k_droop typically 3 to 5 %; here u_j = f_nl / f_ref and k_droop = d / 100 on the rating P_n.
-- The HES note normalises the bus load by the installed capacity on the bus; the solver uses SI
+- The HES note normalizes the bus load by the installed capacity on the bus; the solver uses SI
   powers, which is equivalent.
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/integration/test_genset_sharing.py` (equal and unequal droops, isochronous, mixed with and without saturation, a saturated droop unit, missing rating), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`), `tests/unit/test_generator_loss.py` (generator loss by hand at 0.05, 0.5 and 1.0 pu, the efficiency table above, rating, standby and off, mechanical fuel on the engine rating, contract sweep, exclusivity, run record and report).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/integration/test_genset_sharing.py` (equal and unequal droops, isochronous, mixed with and without saturation, a saturated droop unit, missing rating), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`), `tests/unit/test_generator_loss.py` (generator loss by hand at 0.05, 0.5 and 1.0 pu, the efficiency table above, rating, standby and off, mechanical fuel on the engine rating, contract sweep, exclusivity, run record and report).
 
 ## References
 

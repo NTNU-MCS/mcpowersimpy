@@ -9,7 +9,7 @@ plant is a generic solid-state-transformer (SST) vessel chain with v1 plant mode
 | `sst_vessel.yaml` | no BESS: the genset follows the load | none |
 | `sst_vessel_eems.yaml` | overlay of `sst_vessel.yaml`: LVDC BESS (about 1 MWh) with its DC/DC converter, genset peak shaving and low-load recharge | `GensetPeakShaving` |
 
-Mission: 6 h at dt = 1 s (21 601 steps), the synthetic DeWaTra-type profile
+Mission: 6 h at dt = 1 s (21 601 steps), the synthetic propulsion and hotel profile
 `synthetic_prop_hotel_profile_6h.csv` (propulsion peak 710 kW at the MVDC terminal, hotel peak
 235 kW, 3895.12 kWh served; provenance in `share/data/generic/SOURCES.md`). The profile is electrical
 demand at the load terminals; the propulsion drive chain (Ghimire inverter and motor, 0.8 MW) is
@@ -41,7 +41,7 @@ in the peaks (0.7805 with the one-step lag) and recharges at low load towards So
 rule-based baseline that demonstrates D4.2 Ch. 7 (the same code on one chain and on the two-sided
 scale-up), not a fuel-saving strategy: on the monotonically falling SFOC curve it costs 2.00 kg
 of fuel (+0.22 %), from the battery path losses and the lower-load operating points. Savings need
-genset disconnection or optimisation (Miyazaki et al. 2016), the scope of T4.4. Comparison and
+genset disconnection or optimization (Miyazaki et al. 2016), the scope of T4.4. Comparison and
 reasons: `docs/verification/generic_eems.md`.
 
 Regression snapshot: `tests/regression/reference/sst_vessel.json`.

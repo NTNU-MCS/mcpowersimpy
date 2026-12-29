@@ -173,7 +173,7 @@ def test_balancing_units_declare_a_dc_or_ac_regulated_port(type_name: str, fc_di
 
 @pytest.mark.parametrize("type_name", TYPES)
 def test_every_regulated_port_has_a_finite_window(type_name: str, fc_dir: Path) -> None:
-    """WP4: each balancing mode and each selectable regulated port (``mode_ports``,
+    """Each balancing mode and each selectable regulated port (``mode_ports``,
     ``balancing_ports``) gives an ordered window with a finite bound at that port, so the
     balance solver limits the delivery there."""
     probe = make(type_name, fc_dir)

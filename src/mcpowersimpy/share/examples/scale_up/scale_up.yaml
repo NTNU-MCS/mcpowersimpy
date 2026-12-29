@@ -1,9 +1,9 @@
-# Two-sided scale-up exemplar (WP7; D4.2 Sec. 2.2): a 10 to 15 MW class hybrid vessel with two
+# Two-sided scale-up exemplar (D4.2 Sec. 2.2): a 10 to 15 MW class hybrid vessel with two
 # symmetric sides A and B. Per side: two diesel gensets on a 3.3 kV MVAC bus, an AFE to a 5 kV MVDC
 # bus with two 2.0 MW propulsion drives and a 0.8 MW thruster, a DAB to an 1100 V LVDC bus with a
 # BESS (1.5 MWh) on a DC/DC converter, a 400 kW fuel cell on an isolated DC/DC converter, and an LV
 # inverter to the 690 V hotel bus. Ties: MVAC (closed), MVDC (open), LVDC (closed) in this base
-# configuration; overlays scale_up_split.yaml (all open) and scale_up_degraded.yaml (AFE B trip).
+# configuration; overlays scale_up_degraded.yaml (AFE B trip) and scale_up_eems.yaml (EEMS).
 # Topology is generic; every rating is a sizing rule or a source listed in share/data/generic/SOURCES.md
 # (section "Scale-up exemplar"). Mission: scale_up.mission.yaml, 3 h multi-mode, trace
 # share/data/generic/load_profiles/scale_up_multimode.csv. Control: genset PMS (online-set method) per
@@ -143,12 +143,12 @@ units:
   type: TimeSeriesLoad
   bus: MVDC_B
   params: {<<: *prop, p_col: p_shaft_w_b2}
-# -- thrusters: 0.8 MW per side, manoeuvring and loiter by the timeline, shed first --------------
+# -- thrusters: 0.8 MW per side, maneuvering and loiter by the timeline, shed first --------------
 - name: thruster_a
   type: ConstantPowerLoad
   bus: MVDC_A
   shed_priority: 1
-  params: {p_w: 600000.0}  # manoeuvring out
+  params: {p_w: 600000.0}  # maneuvering out
 - name: thruster_b
   type: ConstantPowerLoad
   bus: MVDC_B
@@ -330,13 +330,13 @@ pms:
     min_run_s: 300.0
     min_off_s: 60.0
 timeline:  # mode times from scale_up.mission.yaml
-- {at_s: 1200.0, action: reference, unit: thruster_a, p_w: 0.0}  # end of manoeuvring out
+- {at_s: 1200.0, action: reference, unit: thruster_a, p_w: 0.0}  # end of maneuvering out
 - {at_s: 1200.0, action: reference, unit: thruster_b, p_w: 0.0}
 - {at_s: 8400.0, action: reference, unit: thruster_a, p_w: 800000.0}  # loiter (station keeping)
 - {at_s: 8400.0, action: reference, unit: thruster_b, p_w: 800000.0}
 - {at_s: 8400.0, action: reference, unit: fc_conv_a, p_w: -400000.0}  # fuel cells at rating
 - {at_s: 8400.0, action: reference, unit: fc_conv_b, p_w: -400000.0}
-- {at_s: 9900.0, action: reference, unit: thruster_a, p_w: 600000.0}  # manoeuvring in
+- {at_s: 9900.0, action: reference, unit: thruster_a, p_w: 600000.0}  # maneuvering in
 - {at_s: 9900.0, action: reference, unit: thruster_b, p_w: 600000.0}
 - {at_s: 10500.0, action: reference, unit: fc_conv_a, p_w: -100000.0}
 - {at_s: 10500.0, action: reference, unit: fc_conv_b, p_w: -100000.0}

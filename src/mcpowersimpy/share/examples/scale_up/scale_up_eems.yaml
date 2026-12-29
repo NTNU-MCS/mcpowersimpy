@@ -1,4 +1,4 @@
-# Scale-up exemplar, base configuration with the generic rule-based EEMS (WP8; D4.2 Ch. 7: the EEMS
+# Scale-up exemplar, base configuration with the generic rule-based EEMS (D4.2 Ch. 7: the EEMS
 # operates unchanged across scales). Overlay of scale_up.yaml: plant, ties, PMS and timeline are
 # unchanged; only the supervisor is added. GensetPeakShaving watches the four gensets as one group
 # (the MVAC tie is closed, so they share one AC island) and commands both BESS converters in P mode

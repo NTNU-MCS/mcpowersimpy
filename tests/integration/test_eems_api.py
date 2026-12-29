@@ -1,4 +1,4 @@
-"""EEMS API (WP5): observation, command results, achieved values, v*, objectives, plans and the
+"""EEMS API: observation, command results, achieved values, v*, objectives, plans and the
 rate contract, on the ideal routing network of ``test_engine.py``.
 
     src (MV, Vdc, <= 40 kW) -- link (MV -> LV, eta 0.98, Vdc on LV, priority 1) --+
@@ -116,7 +116,7 @@ def test_observation_equals_the_last_committed_row(monkeypatch) -> None:
         injected = -prev["unit.link.b.P_W"] - prev["unit.path.b.P_W"]
         assert lv.p_in_w == pytest.approx(injected, rel=1e-12)
         assert lv.i_a == pytest.approx(injected / 800.0, rel=1e-12)
-        assert lv.energised and lv.base.s_base_va == 1.0e6 and lv.f_hz is None
+        assert lv.energized and lv.base.s_base_va == 1.0e6 and lv.f_hz is None
         assert o.units["load"].role == "following"
         assert o.pms.state == "NONE" and o.results == ()
     # Capability (the unit's own window, not the network limit) and headroom at its output:

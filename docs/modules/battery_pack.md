@@ -25,9 +25,8 @@ P_C is the power into the RC capacitor (stored, not dissipated). With it, the lo
 D4.2 internal loss p_loss,int = p_r0 + p_rp plus the charge-efficiency loss, and is
 non-negative also when the current reverses. i_eff is the current that changes the SoC (the SoC
 update below), so v_oc i_eff is the power into the chemical store and the loss closure books the
-(1 - eta_c) part of the charge as a loss (WP8; until WP7 P_int was v_oc i - P_C and this part
-was in neither the loss nor the SoC, about 1 kWh over the 6 h SST vessel mission). Only the booking changed: SoC,
-current, terminal power, v_p, temperature and SoH are as before; the thermal model keeps the
+(1 - eta_c) part of the charge as a loss (about 1 kWh over the 6 h SST vessel mission). The
+booking does not change SoC, current, terminal power, v_p, temperature or SoH; the thermal model keeps the
 ohmic loss r0 i^2 + v_p^2 / r_p (the coulombic loss is not counted as heat).
 `P_ocv_W` (v_oc i_eff), `P_eta_c_W` ((1 - eta_c) v_oc |i| on charge) and `P_cap_W` (P_C) are
 logged.
@@ -43,16 +42,19 @@ v_max = 1.1338 pu; it is an example, not a default.
 
 State update, with Q_nom = q_nom_ah 3600 (As):
 
-    v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)                 (explicit Euler, as in the reference model)
+    v_p <- v_p + dt (-v_p / tau_p + r_p i / tau_p)                 (explicit Euler)
     s   <- clip(s - dt i / (h Q_nom), soc_min, soc_max)            (i >= 0)
     s   <- clip(s - dt eta_c i / (h Q_nom), soc_min, soc_max)      (i < 0)
 
+The terminal voltage uses v_p at the start of the step, so the terminal power equals the solved
+port power (`tests/unit/test_plant_golden.py::test_battery`).
+
 Thermal state (optional `thermal`; D4.2 C_th dT/dt = p_loss,int - (T - T_amb) / R_th), exact
-discretisation with the loss of the step held:
+discretization with the loss of the step held:
 
     T <- T_amb + R_th P_loss + (T - T_amb - R_th P_loss) exp(-dt / (R_th C_th))
 
-SoH law (optional `soh_model: {type: wang2011}`), the generalised life model of Wang et al.
+SoH law (optional `soh_model: {type: wang2011}`), the generalized life model of Wang et al.
 (2011) as used in the HES background note, at cell level:
 
     dC_loss = B(r, T) Ah^z,  B(r, T) = A(r) exp((-E_a + b r) / (R T)),  h = 1 - dC_loss
@@ -67,7 +69,13 @@ as recommended in the HES note), T from the thermal state or `temperature_c`. Ch
 age the cell in this law. **The constants are for LiFePO4 (graphite/LFP) cells and must be
 refitted for other chemistries, for example NMC.**
 
-## ECM parameters (`ecm`, WP7)
+The wang2011 law is a cycle aging model: capacity fade follows the discharge Ah throughput, the
+C-rate and the temperature. Calendar aging (capacity fade during rest, dependent on temperature
+and SoC) is not modeled, so the law is not suitable for lifetime studies over several years. A
+combined calendar and cycle aging model (Naumann et al. 2018, 2020; LiFePO4/graphite) is planned
+for v1.1.
+
+## ECM parameters (`ecm`)
 
 `ecm: {type: constant}` (default, also when `ecm` is absent) uses the constant `r0_ohm`, `rp_ohm`
 and `tau_p_s`: the constant-resistance first-order equivalent circuit of D4.2 Sec. 4.5, as used by
@@ -99,7 +107,8 @@ models within 1.6 % abs at SOH 100 % and 1.8 % at SOH 92 % (0.5 to 2 C, SoC 30 t
 
 Window of p_b: [p_min_pu, p_max_pu] S_base; no discharge at soc_min and no charge at soc_max;
 current limits through p(I) = (v_oc - v_p - r0 I) I; current ramp i_prev +- di_max dt. Current
-limits (magnitudes), C-rates on the nominal capacity (D4.2 r = I_b / C_nom):
+limits (magnitudes), C-rates on the nominal capacity q_nom_ah (D4.2 r = I_b / C_nom; not scaled
+with SoH):
 
     I_dis,max = f(T) min(i_discharge_max_a, rho+(s) q_nom_ah, (v_oc - v_p - v_b,min) / r0)
     I_chg,max = f(T) min(i_charge_max_a,    rho-(s) q_nom_ah, (v_b,max - v_oc + v_p) / r0)
@@ -119,15 +128,15 @@ Flags: `flag_current_limit`, `flag_ramp_limit`, `flag_soc_limit` (SoC gate or en
 ## Parameters
 
 `soc_init`, `soh_init`, `vp_init_v`, `i_init_a`, `q_nom_ah`, `v_nom_v` (datasheet nominal
-voltage for E_nom = Q_nom V_nom; default OCV(SoC = 0.5); WP5), `eta_c`, `soc_min`, `soc_max`,
+voltage for E_nom = Q_nom V_nom; default OCV(SoC = 0.5)), `eta_c`, `soc_min`, `soc_max`,
 `i_discharge_max_a`, `i_charge_max_a`, `di_max_a_per_s`, `c_discharge_max`, `c_charge_max`,
 `c_rate_envelope` (`delta_discharge`, `delta_charge`), `r0_ohm`, `rp_ohm`, `tau_p_s`, `p_max_pu`,
 `p_min_pu`, `ocv`, `v_min_v`, `v_max_v`, `v_term_min_v`, `v_term_max_v`, `ecm` (`type`
 `constant` or `linear_cell` with `file` or `coefficients`, `n_series`, `n_parallel`, `clamp`), `thermal`
 (`c_th_j_per_k`, `r_th_k_per_w`, `t_amb_c`, `t_init_c`, `derating`), `soh_model` (`a_points` or `a_points_file`,
 `ea_j_per_mol`, `b_j_per_mol`, `z`, `cell_capacity_ah`, `temperature_c`), `i_limit_hit_tol_a`.
-Without the optional blocks the model is the WP1 model, except that C-rate limits use the
-nominal capacity (see Changes).
+Without the optional blocks the model has a constant ECM, flat C-rate limits on the nominal
+capacity, no thermal state and no SoH law.
 
 ## Notation and equation differences
 
@@ -135,8 +144,8 @@ nominal capacity (see Changes).
   ds/dt = -I_b / Q_nom without h; it also defines r by I_b / C_nom and by P_b / Q_nom (Q as
   energy). Adopted: ds/dt = -eta I / (3600 h Q_nom), C-rate limits on the current
   r = I / Q_nom (Ah). The HES note's power form P_b = r Q_nom (Q in kWh) is equivalent at
-  nominal voltage and is not modelled separately (`docs/d42_deviations.md`).
-- D4.2 discretises the thermal state with explicit Euler; the exact discretisation is used
+  nominal voltage and is not modeled separately (`docs/d42_deviations.md`).
+- D4.2 discretizes the thermal state with explicit Euler; the exact discretization is used
   (deviation No. 2).
 - The HES note sums the capacity loss of each discharge interval, dC_j = B (A_h,j)^z. Because
   z < 1, this sum grows when the same throughput is split into more intervals (by n^(1-z) for n
@@ -155,21 +164,9 @@ nominal capacity (see Changes).
 - D4.2 writes the C-rate envelope bounds r^-(s), r^+(s); the HES note uses rho^-, rho^+ and
   r_min < 0 for the charge limit. The parameters are magnitudes (c_charge_max > 0).
 
-## Change from the reference model
-
-The reference model computed the terminal voltage with the updated v_p, so the battery delivered
-p_b + i (v_p,old - v_p,new) instead of the dispatched power, which left an ESS bus residual.
-v1 uses v_p at the start of the step; the current, SoC and v_p updates are unchanged
-(`tests/unit/test_plant_golden.py::test_battery`).
-
-## Changes in WP2
-
-C-rate limits refer to the nominal capacity q_nom_ah (D4.2); WP1 scaled them with SoH. Results
-differ only for soh_init < 1.
-
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`).
 
 ## References
 
@@ -188,3 +185,7 @@ differ only for soh_init < 1.
   (`share/data/generic/SOURCES.md`, with the cross-check table).
 - J. Wang et al., "Cycle-life model for graphite-LiFePO4 cells", Journal of Power Sources 196
   (2011) 3942-3948, doi:10.1016/j.jpowsour.2010.11.134.
+- M. Naumann, M. Schimpe, P. Keil, H. C. Hesse, A. Jossen, "Analysis and modeling of calendar
+  aging of a commercial LiFePO4/graphite cell", Journal of Energy Storage 17 (2018) 153-169.
+- M. Naumann, F. B. Spingler, A. Jossen, "Analysis and modeling of cycle aging of a commercial
+  LiFePO4/graphite cell", Journal of Power Sources 451 (2020) 227666.

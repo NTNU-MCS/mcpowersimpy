@@ -10,13 +10,13 @@ Module: `mcpowersimpy.plant.consumers.time_series_load`. Category: consumer. Uni
 
 Modes: `P` (default), `off`. Channel `P_demand_W` (electrical demand before shedding).
 
-Since WP6 the unit imports offline traces of electrical power, shaft power or shaft torque and
+The unit imports offline traces of electrical power, shaft power or shaft torque and
 speed, from CSV or Parquet, with step means and a drive chain: `load_traces.md` (trace format,
-pipeline, drive chain equations). The defaults reproduce the v1.0 behaviour bit for bit.
+pipeline, drive chain equations). The defaults reproduce the v1.0 behavior bit for bit.
 
 ## Equations
 
-Profile (defaults; unchanged from the reference model):
+Profile (defaults):
 
     P_csv(t)    = power_scale_to_w * (CSV column p_col, or the sum of p_cols)
     t_csv       = time_scale_to_s * CSV time_col,  t_q = t - t_offset_s
@@ -30,12 +30,12 @@ p_prop,dem:
 
     P_terminal = sat(P_demand, p_min(t), p_max(t))        (shedding and commanded limits)
     P_unserved = max(0, P_demand - P_terminal)       (0 when the load is switched off, mode `off` or
-                                              `standby`, or not running; WP5)
+                                              `standby`, or not running)
     P_useful = P_shaft(P_terminal),  P_loss,drv = P_terminal - P_shaft,  P_int = -P_useful
 
 so the unit loss is the drive loss. The per-load P_unserved applies to sheddable loads
 (`shed_priority` >= 1) and commanded limits; otherwise a supply shortfall is booked at the bus
-(WP4 convention) and the load keeps its demand (`load_traces.md`). With `drive_efficiency` (one stage on the input basis)
+and the load keeps its demand (`load_traces.md`). With `drive_efficiency` (one stage on the input basis)
 P_shaft = eta_drv P_terminal, eta_drv constant, piecewise-linear vs load in pu of
 `drive_rating_w` (default the bus S_base) or a CSV vs power; `drive_chain` gives several stages
 and the output basis (`load_traces.md`). Without a drive eta_drv = 1 (ideal load, the reference
@@ -45,7 +45,7 @@ Several propulsors are several load units. Hotel loads use the same unit with a 
 `stochastic_hotel_load.md`.
 
 Power references (`reference` actions, unit `reference`) do not apply: the demand comes from
-the trace, and the scenario check rejects them (WP7; `constant_power_load.md`).
+the trace, and the scenario check rejects them (`constant_power_load.md`).
 
 ## Parameters
 
@@ -63,7 +63,7 @@ Channels: `P_demand_W`, `P_unserved_W`; with a drive also `eta_drive`, `P_shaft_
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loads.py` (drive loss and unserved power when capped; WP6: v1.0 reader bit for bit, shaft and torque/speed traces, coverage), `tests/unit/test_traces.py`, `tests/unit/test_drive_chain.py`, `tests/integration/test_trace_import.py`, `tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values in `tests/unit/reference/plant_golden.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_loads.py` (drive loss and unserved power when capped; a plain csv reader bit for bit, shaft and torque/speed traces, coverage), `tests/unit/test_traces.py`, `tests/unit/test_drive_chain.py`, `tests/integration/test_trace_import.py`, `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`).
 
 ## References
 

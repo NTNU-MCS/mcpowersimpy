@@ -1,7 +1,7 @@
 # Scale-up exemplar, degraded configuration: AFE B trips during slow steaming (6600 s; the
 # propulsion demand is 2.42 MW shaft in this mode). Ride-through by the side-B BESS (PMS rules):
 #   at the trip      the LVDC tie opens and DAB B regulates MVDC B (Vdc at its mv port, the
-#                    per-instance regulated port of WP4), so the side-B BESS converter, the only
+#                    per-instance regulated port), so the side-B BESS converter, the only
 #                    balancing unit left on LVDC B, supplies the side-B MVDC load through DAB B;
 #   30 s later       DAB B returns to its LVDC role (Vdc at lv), the MVDC tie closes (AFE A then
 #                    supplies both MVDC buses) and the LVDC tie closes again.
@@ -13,7 +13,7 @@ meta:
   name: scale_up_degraded
   description: Two-sided scale-up exemplar, AFE B trip in slow steaming, BESS ride-through, MVDC tie closed after 30 s
   operation_case: scale_up_degraded
-verification:  # declared outcome for `mcpowersimpy verify` (WP8)
+verification:  # declared outcome for `mcpowersimpy verify`
   expected_unserved_kwh: 3.4043692
   rel_tol: 1.0e-6
   note: AFE B trip in slow steaming; the 1.5 MW battery power limit binds during the 30 s ride-through (README)

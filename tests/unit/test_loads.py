@@ -1,4 +1,4 @@
-"""WP2 commit (c): propulsion drive efficiency of the loads (D4.2 Sec. 4.7.1) and the stochastic
+"""Propulsion drive efficiency of the loads (D4.2 Sec. 4.7.1) and the stochastic
 hotel load (D4.2 Sec. 4.7.3). Hand calculations in the comments; synthetic parameters only."""
 
 from __future__ import annotations
@@ -159,7 +159,7 @@ logging: {channels: ["unit.*"]}
     assert np.all(d1 >= 0.0) and abs(d1.mean() - 2.0e5) < 3 * 2.0e4
 
 
-# -- WP6: offline trace import (shaft power, torque and speed, step mean, coverage) ----------
+# -- Offline trace import (shaft power, torque and speed, step mean, coverage) ----------
 
 TEST_DATA = {"lvac_step_profile.csv", "ship_mvdc_lvac_profile.csv"}  # synthetic test data
 PROFILES = [
@@ -171,7 +171,7 @@ PROFILES = [
 
 
 def _v1_demand(path, cols, interp, hold_b, hold_a, t):
-    """The pre-WP6 reader and demand rule (csv module, float(); copied from v1.0)."""
+    """A plain reader and demand rule (csv module, float()), kept as an independent reference."""
     import csv
 
     times, powers = [], []

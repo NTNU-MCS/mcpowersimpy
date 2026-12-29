@@ -1,4 +1,4 @@
-"""EEMS forecast (WP5; D4.2 Sec. 6.4 ``forecast(h)``): the perfect forecast equals the realised
+"""EEMS forecast (D4.2 Sec. 6.4 ``forecast(h)``): the perfect forecast equals the realized
 demand of the run, including a timeline load switch-off; persistence and seeded errors."""
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ def _run(monkeypatch, forecast: dict, at: float = 0.0):
     return got[0], out.timeseries
 
 
-def test_perfect_forecast_equals_the_realised_demand(monkeypatch) -> None:
+def test_perfect_forecast_equals_the_realized_demand(monkeypatch) -> None:
     fc, ts = _run(monkeypatch, {"kind": "perfect"})
     t = ts.column("t_s")
     assert len(fc.t_s) == 120

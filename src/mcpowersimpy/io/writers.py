@@ -37,7 +37,7 @@ def write_timeseries(
     fmt: str = "parquet",
     metadata: dict[str, Any] | None = None,
 ) -> Path:
-    """Write the time series; ``metadata`` (JSON-serialisable) goes into the Parquet schema
+    """Write the time series; ``metadata`` (JSON-serializable) goes into the Parquet schema
     metadata under the key ``mcpowersimpy`` (ignored for CSV, whose metadata is ``run.json``)."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -123,7 +123,7 @@ def _json_default(obj: Any) -> Any:
         return obj.item()
     if isinstance(obj, Path):
         return obj.as_posix()
-    raise TypeError(f"not JSON serialisable: {type(obj).__name__}")
+    raise TypeError(f"not JSON serializable: {type(obj).__name__}")
 
 
 def _clean(obj: Any) -> Any:

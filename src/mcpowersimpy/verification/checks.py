@@ -1,4 +1,4 @@
-"""Run checks of the D4.2 Ch. 8 "verified" list, plus energy closure (WP7, WP8).
+"""Run checks of the D4.2 Ch. 8 "verified" list, plus energy closure.
 
 ``verify_run(scenario, outputs)`` returns ``(problems, report)``; an empty problem list means the
 run passes the checks. ``report["items"]`` holds the problems by D4.2 Ch. 8 item (1 sequences,
@@ -33,7 +33,7 @@ Target |closure| <= 1e-9, tolerance ``CLOSURE_TOL`` = 1e-8. Energies are rectang
 logged rows (dt times the log decimation) with ``math.fsum``. The closure residual equals minus
 the integral of the solver's bus residuals (each step at most ``tol_pu`` S_base per island; a
 residual of consistent sign accumulates over a run): ``bus_residual_kwh`` and
-``closure_net_of_residual_rel`` are reported (WP8: ``templates/system`` closes to -1.02e-9, net
+``closure_net_of_residual_rel`` are reported (``templates/system`` closes to -1.02e-9, net
 of the integrated residual to 5e-17; 900 steps of up to 0.999 mW on a 1 MVA base).
 
 SoC-basis closure (item 2; ``soc_basis_closure``), from the KPI book with the stored energy on
@@ -43,7 +43,7 @@ the SoC basis (dE_book = Q_nom mean(SoH) [I(s_N) - I(s_0)], I(s) = int_0^s OCV d
 
 with E_served the served load (unserved demand excluded), E_curt the curtailed energy of the
 balance, E_inner the losses of the converters and the storage units (the battery loss includes
-the charge-efficiency loss (1 - eta_c) OCV |i| since WP8) and E_C the energy into the battery RC
+the charge-efficiency loss (1 - eta_c) OCV |i|) and E_C the energy into the battery RC
 capacitors. The battery books OCV(s_k) i_eff per step at the start-of-step SoC s_k and SoH h_k,
 so the energy booked into the store is, per battery and exactly,
 
@@ -304,7 +304,7 @@ def verify_run(
     residual = src - load - conv + slack["unserved"] - slack["curtailed"]
     closure = residual / scale
     # The closure residual is the integral of the solver's bus residuals (<= tol_pu S_base per
-    # island and step); reported so that the closure net of it shows round-off (WP8).
+    # island and step); reported so that the closure net of it shows round-off.
     bases = summary.get("bus_info") or summary.get("buses") or {}
     res_parts: list[float] = []
     for bus, info in bases.items():

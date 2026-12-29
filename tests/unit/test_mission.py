@@ -1,4 +1,4 @@
-"""Segmented mission generator (WP6 commit b; Najjaran and Skjetne 2025, eqs. 1 and 2)."""
+"""Segmented mission generator (Najjaran and Skjetne 2025, eqs. 1 and 2)."""
 
 from __future__ import annotations
 

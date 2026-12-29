@@ -1,4 +1,4 @@
-"""WP6 acceptance: the committed mcsimpy Gunnerus trace imported and run (no mcsimpy needed).
+"""The committed mcsimpy Gunnerus trace imported and run (no mcsimpy needed).
 
 ``share/examples/gunnerus/mcsimpy_gunnerus_transit.yaml``: two propulsion loads, shaft power
 trace, Ghimire et al. 2022 inverter and motor (output basis, 500 kW). Checks: shaft energy per

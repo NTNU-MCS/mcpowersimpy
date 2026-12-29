@@ -1,4 +1,4 @@
-# WP3: fuel-cell system and BESS on LVDC, option B (FuelCellSystem: stack and converter as one
+# Fuel-cell system and BESS on LVDC, option B (FuelCellSystem: stack and converter as one
 # unit), with a fuel-cell trip; the same sequence as fc_bess_lvdc_trip.yaml (option A):
 #   0 s     FC system request 60 kW at LVDC (ramp and minimum 0.1 pu of the 92.55 kW output
 #           rating); load 80 kW, the BESS (converter in Vdc) supplies the rest

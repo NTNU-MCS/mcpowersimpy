@@ -1,4 +1,4 @@
-"""Batch reports of scenario roots (WP8 CI recipe, package command in WP9).
+"""Batch reports of scenario roots (CI recipe and package command).
 
 ``mcpowersimpy reports [ROOT ...] [--out DIR] [--jobs N] [--page FILE] [--only NAME ...]``: for
 every scenario of the roots (folders or ``@<root>/<path>``; default the examples and templates
@@ -22,7 +22,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from mcpowersimpy.config.discovery import labelled_scenarios
+from mcpowersimpy.config.discovery import labeled_scenarios
 
 PAIRS = [
     ("sst_vessel", "sst_vessel_eems"),
@@ -102,7 +102,7 @@ def run_reports(
     """Run, verify, report and compare the scenarios of ``roots``; exit code (0: all verified)."""
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    files = labelled_scenarios(list(roots or DEFAULT_ROOTS))
+    files = labeled_scenarios(list(roots or DEFAULT_ROOTS))
     work = [(lab, str(p), str(out)) for lab, p in files.items() if not only or p.stem in only]
     t0 = time.perf_counter()
     with ProcessPoolExecutor(jobs) as ex:
@@ -164,7 +164,7 @@ def run_reports(
             "fit_evidence.json`, +-0.3 % absolute; proxies N/A);",
             "5. numerics: all channels finite, solver converged, time-step sensitivity from "
             "`@mcpowersimpy/verification/dt_study.json` (page `docs/verification/dt_study.md`);",
-            "6. KPI targets: assessed with optimised strategies in T4.4 "
+            "6. KPI targets: assessed with optimized strategies in T4.4 "
             "(`docs/verification/generic_eems.md`).",
             "",
             "Verdicts: PASS, FAIL, PASS (flagged) (passes with a stated limitation: proxies, "

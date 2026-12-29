@@ -1,6 +1,6 @@
-# Edited after migration (WP1 step 5): DAB i_lv_max_a 700 -> 1300 A (1 MW at 800 V plus margin)
+# Edited after migration: DAB i_lv_max_a 700 -> 1300 A (1 MW at 800 V plus margin)
 # and LVDC load 1 MW -> 900 kW. Every unit of the chain is rated 1 MW, so after the chain losses
-# (about 5 %) a 1 MW load at LVDC cannot be served; the reference model left the shortfall as a residual.
+# (about 5 %) a 1 MW load at LVDC cannot be served; the balance books the shortfall as unserved.
 schema_version: 1
 meta:
   name: genset_transformer_afe_dab

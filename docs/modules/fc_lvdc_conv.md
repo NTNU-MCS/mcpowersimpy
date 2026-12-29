@@ -13,7 +13,7 @@ map). Option B, the fuel cell and converter as one unit with a combined map, is
 | `dc_in` | DC | fuel-cell stack side |
 | `dc_out` | DC | LVDC side; reference and regulated port |
 
-| Mode | D4.2 | Behaviour |
+| Mode | D4.2 | Behavior |
 |---|---|---|
 | `P` (default) | CP | power reference at dc_out |
 | `I` | CC | LVDC current reference i_lvdc* (positive into LVDC) |
@@ -27,7 +27,7 @@ the L2 fidelity level in v1.1 (deviation No. 2).
 
 ## Equations
 
-Two-port and efficiency axis as `dcdc_converter.md` (default: power at dc_out, as in the reference model).
+Two-port and efficiency axis as `dcdc_converter.md` (default: power at dc_out).
 D4.2 converter-only map, `quadratic_loss` at dc_out:
 
     p_loss = d0 + d1 |p_out| + d2 p_out^2,  p_in = p_out + p_loss,  eta_dcfc = p_out / p_in
@@ -63,23 +63,23 @@ the first step from zero, the converter steps to the minimum and ramps from ther
 (`tests/integration/test_fc_chain.py`).
 
 Direction (C6): the converter is bidirectional (`p_min_pu` default -1). A fuel cell cannot absorb
-power. Since WP4 the transfer clip of the network balance (`network_balance.md`) reduces a
+power. The transfer clip of the network balance (`network_balance.md`) reduces a
 reverse request that would feed a stack bus that nobody absorbs, so no power flows into the
 stack; the converter then draws only its own loss from LVDC, and the rest of the request is
 booked as clipped power (`P_clipped_W`). Option-A scenarios keep `p_min_pu: 0`, which closes the
-reverse window in the converter itself (the WP3 build warning for `p_min_pu < 0` was removed).
+reverse window in the converter itself.
 
-Start-up (WP4): the minimum draw is armed once the stack-side draw has reached `p_in_min_w`
+Start-up: the minimum draw is armed once the stack-side draw has reached `p_in_min_w`
 in RUN. After a start through the lifecycle (OFF, PRECHARGE, READY, RUN) it ramps in: where the
 minimum and the ramps do not overlap, the ramps take precedence until the minimum is reached;
 after that the minimum takes precedence. A converter configured to start in RUN starts armed
-(WP3 behaviour, unchanged); leaving RUN or mode `standby` disarms it. Example: with
+; leaving RUN or mode `standby` disarms it. Example: with
 `ramp_p_pu_per_s` 0.08 on 100 kVA the converter delivers 8 kW in its first RUN step and the least
 delivery that meets 10 kW at the stack in the second (`tests/integration/test_fc_chain.py`).
 
 Network build warnings (`Unit.network_warnings`): `p_in_min_w` below the minimum load of a
 `FuelCell` in `Vdc` on dc_in; converter power ramp at dc_out above the power ramp of that fuel
-cell (the stack-side change is larger by the converter loss; WP3 carry-over).
+cell (the stack-side change is larger by the converter loss).
 
 Flags: `flag_i_limit` (LV or stack current), `flag_v_window_limit`, `flag_p_min_limit` (at or
 below the minimum draw in RUN).
@@ -88,8 +88,8 @@ below the minimum draw in RUN).
 
 `efficiency`, `efficiency_axis`, `p_min_pu` (-1), `p_max_pu` (1), `v_min_pu`, `v_max_pu`,
 `v_fc_min_pu`, `v_fc_max_pu`, `interlock_voltage_windows` (false), `i_max_a`, `i_ramp_a_per_s`,
-`i_fc_max_a`, `ramp_p_pu_per_s`, `p_in_min_w` (0), `i_set_a`. The reference-model `v_set_pu` (CV) is the
-unit field `v_ref_pu`. Defaults reproduce the reference model.
+`i_fc_max_a`, `ramp_p_pu_per_s`, `p_in_min_w` (0), `i_set_a`. The CV voltage setpoint is
+the unit field `v_ref_pu`.
 
 Converter curve of record for generic option-A data: the boost DC/DC model of Ghimire et al.
 (2022, Table VIII, quadratic loss fit; `share/data/generic/SOURCES.md`). Reddy et al. (2024) also model
@@ -108,8 +108,7 @@ the fuel-cell converter as a unidirectional boost.
 `tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and
 parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits),
 `tests/unit/test_loss_models.py` (option A loss, LV and stack current limits),
-`tests/unit/test_plant_golden.py` (equivalence with the reference model at fixed operating points; reference values
-in `tests/unit/reference/plant_golden.json`), `tests/integration/test_fc_chain.py` (option A
+`tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`), `tests/integration/test_fc_chain.py` (option A
 against option B, minimum load with the BESS absorbing the surplus, stack-current limit at the
 published stack voltage, no power into the stack, build warnings),
 `tests/integration/test_current_reference.py` (CC reference by timeline).

@@ -4,7 +4,7 @@ The record makes a run traceable and repeatable:
 
 | Key | Content |
 |---|---|
-| ``record_version`` | 2 (WP5: ``buses``, unit ``ratings``, ``pms_events``) |
+| ``record_version`` | 2 (``buses``, unit ``ratings``, ``pms_events``) |
 | ``created_utc``, ``wall_time_s`` | time of writing (ISO 8601, UTC) and run time |
 | ``software`` | package, Python, numpy, pandas, pydantic and pyarrow versions, platform |
 | ``git`` | commit and ``dirty`` flag of the source tree, or null outside a git checkout |
@@ -34,7 +34,7 @@ RECORD_VERSION = 2
 
 
 def text_sha256(path: Path | str) -> str:
-    """SHA-256 of a text file with line endings normalised to LF (same on all platforms)."""
+    """SHA-256 of a text file with line endings normalized to LF (same on all platforms)."""
     data = Path(path).read_bytes().replace(b"\r\n", b"\n")
     return hashlib.sha256(data).hexdigest()
 

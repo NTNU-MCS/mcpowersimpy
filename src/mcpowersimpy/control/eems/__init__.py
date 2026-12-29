@@ -1,4 +1,4 @@
-"""EEMS plugin API (WP5; D4.2 Sec. 6.4 and Ch. 7; ``docs/modules/eems_api.md``)."""
+"""EEMS plugin API (D4.2 Sec. 6.4 and Ch. 7; ``docs/modules/eems_api.md``)."""
 
 from mcpowersimpy.control.eems.api import (
     API_VERSION,

@@ -1,5 +1,5 @@
-"""WP2 commit (e): public genset SFOC datasets (src/mcpowersimpy/share/data/generic/genset, SOURCES.md): values equal the
-cited tables, digitised curves agree with independent check values, the files load as SFOC
+"""Public genset SFOC datasets (src/mcpowersimpy/share/data/generic/genset, SOURCES.md): values equal the
+cited tables, digitized curves agree with independent check values, the files load as SFOC
 curves, and the mechanical fuel basis uses the shaft power."""
 
 from __future__ import annotations
@@ -53,14 +53,14 @@ def test_perkins_4008tag1a_table() -> None:
         ("sfoc_sorensen2017_hml400kw_variable_speed.csv", {100: 220, 200: 220, 300: 205, 400: 200}),
     ],
 )
-def test_sorensen_digitisation_against_check_values(name: str, checks: dict) -> None:
+def test_sorensen_digitization_against_check_values(name: str, checks: dict) -> None:
     t = table(name)  # check values read independently by the maintainer
     for p, v in checks.items():
         assert abs(t[p] - v) <= 5.0, (p, t[p], v)
     assert min(t) == 30 and max(t) == 400
 
 
-READ_TOL = 1.5  # g/kWh, reading uncertainty of the digitised curves
+READ_TOL = 1.5  # g/kWh, reading uncertainty of the digitized curves
 NEW_FILES = sorted(p.name for p in G.glob("sfoc_*.csv"))
 
 

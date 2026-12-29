@@ -1,1 +1,1 @@
-"""Power management system: plant operations, guards, interlocks (WP4)."""
+"""Power management system: plant operations, guards, interlocks."""

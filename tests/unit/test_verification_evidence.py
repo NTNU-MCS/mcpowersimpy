@@ -1,5 +1,5 @@
-"""Verification (WP8): fit-evidence classification (item 4), declared outcomes (item 3),
-dt-study lookup (item 5) and the tracked evidence file."""
+"""Verification (D4.2 Ch. 8 checks): fit-evidence classification (item 4), declared
+outcomes (item 3), dt-study lookup (item 5) and the tracked evidence file."""
 
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ def test_evidence_diff_tolerates_round_off_only() -> None:
 
 def test_declared_outcomes_and_dt_record(tmp_path: Path) -> None:
     """sst_gfm_timeout: one timeout to the safe state, the loads outside the sequence unserved
-    (hand value of WP4). With the declaration the unserved energy and the timeout are accepted;
+    (hand value). With the declaration the unserved energy and the timeout are accepted;
     a wrong declared value is a finding of item 3. (The fixture also holds MVDC outside the
     DC-link tolerance for 80 s, a separate item-3 finding not asserted here.)"""
     path = FIXTURES / "systems" / "sst_gfm_timeout.yaml"

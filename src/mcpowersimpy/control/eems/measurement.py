@@ -1,4 +1,4 @@
-"""Measurement layer of the EEMS (WP5; D4.2 Sec. 3.2 latency and Sec. 3.3 sensor noise).
+"""Measurement layer of the EEMS (D4.2 Sec. 3.2 latency and Sec. 3.3 sensor noise).
 
 Signals are the committed-row channels plus the synthetic ``bus.<b>.demand_w`` (sum of the load
 references at the bus, clipped at 0: the base demand read by the baseline strategies). A signal
@@ -8,7 +8,7 @@ Latency, updated every plant step with the new sample x_k:
 
 - pure delay of n = round(delay_s / dt) steps: y_k = x_(k-n) (before n samples exist, the first
   sample is held);
-- first-order lag with time constant tau (exact discretisation of tau dy/dt = x - y with x held
+- first-order lag with time constant tau (exact discretization of tau dy/dt = x - y with x held
   over the step): y_k = y_(k-1) + (1 - exp(-dt / tau)) (x_k - y_(k-1)), y_0 = x_0.
 
 Noise: zero-mean Gaussian e ~ N(0, sigma^2), drawn once per EEMS run for every noisy signal and

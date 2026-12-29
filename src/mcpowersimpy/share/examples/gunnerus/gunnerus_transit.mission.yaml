@@ -3,7 +3,7 @@
 # defaults, stated explicitly. Assumed bridge parameters (not vessel data): eta_d, the equal split
 # over two propulsors, the current and the controller gains. docs/modules/mcsimpy_bridge.md.
 name: mcsimpy_gunnerus_transit
-description: R/V Gunnerus 3-DOF, harbour 6 kn, transit 10 kn, 0.5 m/s head current
+description: R/V Gunnerus 3-DOF, harbor 6 kn, transit 10 kn, 0.5 m/s head current
 model: GunnerusManeuvering3DoF
 config_file: parV_RVG3DOF.pkl
 method: RK4
@@ -13,9 +13,9 @@ speed_unit: kn
 initial_speed: 0.0
 segments:                 # speed reference (steps)
   - {label: port, speed: 0.0, duration_s: 120}
-  - {label: harbour_out, speed: 6.0, duration_s: 780}
+  - {label: harbor_out, speed: 6.0, duration_s: 780}
   - {label: transit, speed: 10.0, duration_s: 600}
-  - {label: harbour_in, speed: 6.0, duration_s: 300}
+  - {label: harbor_in, speed: 6.0, duration_s: 300}
   - {label: stop, speed: 0.0, duration_s: 300}
 current:
   speed_m_s: 0.5

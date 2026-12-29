@@ -1,5 +1,5 @@
 """Per-unit efficiency curves with their own rating (``rating_w``) and the per-unit quadratic loss
-model ``quadratic_loss_pu`` (WP7 D3)."""
+model ``quadratic_loss_pu``."""
 
 from __future__ import annotations
 

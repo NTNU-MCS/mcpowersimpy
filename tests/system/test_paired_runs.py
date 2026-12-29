@@ -1,4 +1,4 @@
-"""Paired runs from the command line (WP5 acceptance; D4.2 Ch. 8): the generic SST vessel
+"""Paired runs from the command line (D4.2 Ch. 8): the generic SST vessel
 without EEMS (``sst_vessel``, baseline) and with the generic rule-based EEMS
 (``sst_vessel_eems``) run through ``mcpowersimpy run``, then ``mcpowersimpy compare``; the gains
 regenerated from the run folders equal the in-memory gains of the same scenarios bit for bit, and

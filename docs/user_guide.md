@@ -107,5 +107,5 @@ small package that registers a data root and whose scenarios extend the public e
 Every run records the package and library versions, the scenario chain and the SHA-256 of every
 data file. `mcpowersimpy snapshot capture ROOT --out FILE` stores every KPI of a set of scenarios
 at full precision and `mcpowersimpy snapshot compare OLD NEW` lists every change, for example
-between two releases. The behaviour of the examples is fixed by the regression tests and the
+between two releases. The behavior of the examples is fixed by the regression tests and the
 verification records in `docs/verification/`.

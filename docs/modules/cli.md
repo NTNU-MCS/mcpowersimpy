@@ -1,7 +1,7 @@
 # Command line
 
 Module: `mcpowersimpy.cli` (with `reporting.report_run`, `reporting.compare`, `config.sweep`,
-`loads.mission`, `loads.mcsimpy_bridge`, `verification`). WP5; `trace` WP6; `verify` WP8.
+`loads.mission`, `loads.mcsimpy_bridge`, `verification`).
 
 ```
 mcpowersimpy run SCENARIO [--out DIR] [--format parquet|csv]
@@ -19,7 +19,7 @@ SCENARIO, SPEC and `verify --scenario` are file paths or root-qualified referenc
 `@<root>/<path>`: `@mcpowersimpy/examples/...` and `@mcpowersimpy/templates/...` name the
 examples and templates shipped with the package, `@<case>/...` the files of an installed case
 pack. `mcpowersimpy examples` lists the shipped examples and templates; `--copy DIR` copies them
-with their catalogue `README.md` for editing (they keep their `@generic/...` data paths and run
+with their catalog `README.md` for editing (they keep their `@generic/...` data paths and run
 from the new folder).
 
 `python -m mcpowersimpy SCENARIO [--out DIR] [--format ...]` (no subcommand) runs a scenario as
@@ -33,8 +33,8 @@ series (`timeseries.parquet` or `.csv`).
 
 ## verify
 
-Forms the verdicts of the D4.2 Ch. 8 "verified" list for a run folder (WP8,
-`docs/modules/verification.md`): items 1 sequences, 2 conservation, 3 limits, 4 loss maps,
+Forms the verdicts of the D4.2 Ch. 8 "verified" list for a run folder
+(`docs/modules/verification.md`): items 1 sequences, 2 conservation, 3 limits, 4 loss maps,
 5 numerics, 6 KPI targets, each PASS, FAIL, PASS (flagged) or N/A with the reasons. Writes
 `RUN_DIR/verify.json` and `verify.md`; `report` then adds a verification section. The scenario
 is reloaded from the recorded file chain (its LF SHA-256 must equal the run record) or from
@@ -56,15 +56,15 @@ Regenerates the report of any v1 run folder in `RUN_DIR/report/`:
 | `plots/*.png` | load and supply, storage power and SoC, unit losses, bus residuals, unserved/curtailed/clipped power, bus voltages, active limit flags, cumulative fuel, CO2 and H2, PMS and lifecycle states, EEMS metrics and measured signals, energy summary, loss per stage |
 
 Units are selected by category and type from the run record, never by name (package review
-S4). The figures come from the KPI book in `run.json`; a folder without a book (written before
-WP5), or `--recompute-book`, recomputes it from the logged channels (`kpi.book.from_run`): exact
+S4). The figures come from the KPI book in `run.json`; a folder without a book, or
+`--recompute-book`, recomputes it from the logged channels (`kpi.book.from_run`): exact
 for the `full` profile at decimation 1, otherwise marked approximate. Plots use the logged
 channels and are skipped when a channel was not logged. A folder without `run.json` is
 rejected.
 
 ## compare
 
-Paired runs after D4.2 Ch. 8: a baseline and an optimised run under identical loads and limits.
+Paired runs after D4.2 Ch. 8: a baseline and an optimized run under identical loads and limits.
 Writes `compare.json`, `compare.md` and `compare.csv` (default folder `OPT_RUN/../compare`):
 
 - gains from the two KPI books (`docs/modules/kpi_book.md`): Gain_energy = 1 - E_opt / E_base on

@@ -15,7 +15,7 @@ Option A is `FuelCell` + `FcLvdcConv`.
 |---|---|
 | `dc` | DC (LVDC) |
 
-| Mode | D4.2 | Behaviour |
+| Mode | D4.2 | Behavior |
 |---|---|---|
 | `P` (default) | PR | output-power reference p_out* at LVDC |
 | `I` | CR | stack-current reference i_fc* with slew rho_I |
@@ -118,7 +118,7 @@ hydrogen flow (3.386 kg/h).
 `tests/unit/test_fuel_cell_system.py` (constant and quadratic converter split, standby, rating at
 the port, CR mode, H2 on the output, combined map on the power and current axes, EoL lerp,
 rejections), `tests/integration/test_fc_chain.py` (option A against option B),
-`tests/unit/test_contract_suite.py`, `tests/system/test_wp3_scenarios.py` (generic scenarios).
+`tests/unit/test_contract_suite.py`, `tests/system/test_fuel_cell_scenarios.py` (generic scenarios).
 
 ## References
 

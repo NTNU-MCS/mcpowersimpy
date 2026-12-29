@@ -1,4 +1,4 @@
-"""Regression: behaviour snapshot of the generic SST vessel examples (``sst_vessel`` and
+"""Regression: behavior snapshot of the generic SST vessel examples (``sst_vessel`` and
 ``sst_vessel_eems``).
 
 The reference KPIs were captured from the curated examples (v1 models with public data). The

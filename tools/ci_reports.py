@@ -1,4 +1,4 @@
-"""Regenerate the KPI reports of the curated examples and templates (WP8; D4.2 Conclusion:
+"""Regenerate the KPI reports of the curated examples and templates (D4.2 Conclusion:
 "continuous-integration recipes that regenerate KPI reports").
 
     python tools/ci_reports.py [--out outputs/ci_reports] [--jobs 2] [--page FILE] [--only NAME ...]

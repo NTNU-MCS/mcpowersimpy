@@ -1,4 +1,4 @@
-"""One entry point for plant commands from the timeline and the PMS (WP4).
+"""One entry point for plant commands from the timeline and the PMS.
 
 ``PlantOps.apply(action, t_s, source)`` executes a plant action (``config.schema.PlantAction``
 or a timeline event) and returns an event-log entry with ``accepted`` and, if rejected, a
@@ -9,12 +9,12 @@ Checks before a command takes effect:
 - lifecycle legality of the unit (``core.lifecycle``);
 - start permissives (D4.2 Sec. 5.2.1): a START or RUN command to a unit with guards in
   ``pms.permissives`` is accepted only if all of them hold (``control.pms.guards``);
-- tie close (PowerSysSim Sec. 2.3.3, bus-tie breaker): if both sides are energised, their
+- tie close (PowerSysSim Sec. 2.3.3, bus-tie breaker): if both sides are energized, their
   voltage and frequency setpoints must agree within the tie's ``sync_dv_pu`` and ``sync_df_pu``
-  (InSynch at L1); a dead side is energised by the close (dead-bus closing). The close is also
+  (InSynch at L1); a dead side is energized by the close (dead-bus closing). The close is also
   rejected if the merged island would have no valid balancing set (for example two ``Vf``
   units without a droop law), so a tie action never breaks the topology;
-- role lock (WP4 state machine): while a PMS sequence is active, a timeline ``mode`` event that
+- role lock (state machine): while a PMS sequence is active, a timeline ``mode`` event that
   changes the role family (balancing or following) of a unit in the sequence's ``roles`` is
   rejected (``role_lock``, set by the engine).
 """

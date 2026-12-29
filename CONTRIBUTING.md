@@ -42,8 +42,8 @@ in scenarios and case packs.
 ## Data
 
 Files in `src/mcpowersimpy/share/data/generic/` come from public sources with the numeric values
-cited, or are synthetic and labelled as such; each has an entry in its `SOURCES.md` (source,
-licence, date, processing). Project or partner data never enter this repository: they belong in a
+cited, or are synthetic and labeled as such; each has an entry in its `SOURCES.md` (source,
+license, date, processing). Project or partner data never enter this repository: they belong in a
 separate case pack (`docs/case_packs.md`). Synthetic data used only by tests go to
 `tests/fixtures/data/`.
 
@@ -51,7 +51,7 @@ separate case pack (`docs/case_packs.md`). Synthetic data used only by tests go 
 
 Concise, formal and declarative; future work in hedged wording ("is planned to").
 
-## Licence
+## License
 
-By contributing you agree that your contribution is licensed under GPL-3.0-or-later, the licence
+By contributing you agree that your contribution is licensed under GPL-3.0-or-later, the license
 of the project.

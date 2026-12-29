@@ -1,4 +1,4 @@
-"""FuelCell (WP3 step b): hand calculations per area.
+"""FuelCell: hand calculations per area.
 
 Synthetic stack (``plant_samples.write_fuel_cell_tables``, not derived from project data):
 V = 300 - 0.3 i, BoP = 2 kW + 20 W/A, so P_net(i) = 280 i - 0.3 i^2 - 2000 W, 0 to 300 A;
@@ -88,7 +88,7 @@ def test_eta_net_mdot_and_bop_split_at_40_kw(tmp_path: Path) -> None:
 
 def test_faraday_basis_hand_calculation(tmp_path: Path) -> None:
     params = new_params(
-        tmp_path, fuel={"basis": "faraday", "n_cells": 400, "fuel_utilisation": 0.95}
+        tmp_path, fuel={"basis": "faraday", "n_cells": 400, "fuel_utilization": 0.95}
     )
     out = step(fc(params), p_net(50.0))  # 11250 W at 50 A
     assert out["I_fc_A"] == pytest.approx(50.0, rel=1e-9)
@@ -100,8 +100,8 @@ def test_faraday_basis_hand_calculation(tmp_path: Path) -> None:
     assert out["eta_net"] == pytest.approx(0.42632, abs=1e-5)
     assert out["sfc_g_per_kwh"] == pytest.approx(3.6e9 * mdot / 11250.0, rel=1e-12)
     with pytest.raises(ValueError, match="n_cells"):
-        fc(new_params(tmp_path, fuel={"basis": "faraday", "fuel_utilisation": 0.95}))
-    with pytest.raises(ValueError, match="fuel_utilisation"):
+        fc(new_params(tmp_path, fuel={"basis": "faraday", "fuel_utilization": 0.95}))
+    with pytest.raises(ValueError, match="fuel_utilization"):
         fc(new_params(tmp_path, fuel={"basis": "faraday", "n_cells": 400}))
 
 
@@ -351,7 +351,7 @@ def test_phi_j_and_charge_throughput(tmp_path: Path) -> None:
         fc(new_params(tmp_path, a_act_cm2=100.0))
 
 
-# -- validation and the reference-model parameter set -------------------------------------------------------
+# -- validation and the tabulated parameter set -------------------------------------------------------------
 
 
 def test_parameter_sources_are_exclusive(tmp_path: Path) -> None:
@@ -375,7 +375,7 @@ def test_v01_parameter_set_maps_to_table_sfc_and_hours_at_load(tmp_path: Path) -
     assert type(st.pol).__name__ == "PolarizationTable" and type(st.bop_spec).__name__ == "BopTable"
     assert type(st.fuel).__name__ == "FuelSfc" and type(st.deg).__name__ == "DegHoursAtLoad"
     assert unit.p_cap == 55.0e3 and unit.p_max_w == 60.0e3
-    # Reference-model provenance kinds; the electrical file serves polarization and BoP (listed once).
+    # Provenance kinds of the tabulated set; the electrical file serves polarization and BoP (listed once).
     assert [p["kind"] for p in unit.provenance] == [
         "fuelcell_electrical",
         "fuelcell_sfc",

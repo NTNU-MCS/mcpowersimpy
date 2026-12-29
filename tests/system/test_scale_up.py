@@ -1,19 +1,19 @@
-"""Two-sided scale-up exemplar (``share/examples/scale_up/``; WP7 commit d).
+"""Two-sided scale-up exemplar (``share/examples/scale_up/``).
 
 - every configuration verified (``verification.verify_run``): 900 s windows in the fast tier,
   the full 3 h missions in the slow tier;
 - degraded configuration, BESS ride-through: on the AFE B trip the LVDC tie opens and DAB B
   regulates MVDC B from LVDC B, held by the side-B BESS converter; 30 s later DAB B returns to
-  LVDC and both ties close. In manoeuvring nothing is unserved, and DAB B power, BESS energy
+  LVDC and both ties close. In maneuvering nothing is unserved, and DAB B power, BESS energy
   (LVDC side and battery terminals) and the SoC dip equal the hand values from the mission model
   and the Ghimire, Chen curves; in slow steaming the battery power limit (1.5 MW) binds and the
   shortfall is reported (not resized);
 - LVDC tie: two DABs with equal ``balance_priority`` on the tied LVDC are rejected (no sharing
   rule at L1); with priorities A 1, B 2 DAB A carries the tied LVDC;
-- split configuration: the sides are independent (a load change on side B leaves every side-A
-  channel unchanged to the solver tolerance);
-- generic EEMS variants (WP8, ``scale_up_eems``, ``scale_up_split_eems``): verified like the
-  base files; with the EEMS in the degraded configuration the strategy releases the BESS
+- islands without a coupling unit: with both ties of the base opened in memory, the sides are
+  independent (a load change on side B leaves every side-A channel unchanged to the solver
+  tolerance);
+- generic EEMS variant (``scale_up_eems``): verified like the base files; with the EEMS in the degraded configuration the strategy releases the BESS
   converters while an AFE is not in RUN (``hold_off_units``), so the PMS ride-through acts alone
   and gives the hand values of the configuration without EEMS.
 """
@@ -36,13 +36,7 @@ from mcpowersimpy.core.engine import run_scenario_v1
 from mcpowersimpy.core.network import TopologyError
 
 FOLDER = EXAMPLES / "scale_up"
-NAMES = (
-    "scale_up",
-    "scale_up_split",
-    "scale_up_degraded",
-    "scale_up_eems",
-    "scale_up_split_eems",
-)
+NAMES = ("scale_up", "scale_up_degraded", "scale_up_eems")
 G = REPO_ROOT / "src" / "mcpowersimpy" / "share" / "data" / "generic"
 DELAY_S = 30.0  # interlock delay of scale_up_degraded.yaml
 
@@ -99,8 +93,8 @@ def test_window_is_verified(name: str) -> None:
 
 
 @pytest.mark.parametrize("eems", [False, True], ids=["pms", "pms_and_eems"])
-def test_degraded_ride_through_hand_values_in_manoeuvring(eems: bool) -> None:
-    """AFE B trip at 600 s (manoeuvring at 4 kn, thruster B at 600 kW). Over [600, 630) DAB B
+def test_degraded_ride_through_hand_values_in_maneuvering(eems: bool) -> None:
+    """AFE B trip at 600 s (maneuvering at 4 kn, thruster B at 600 kW). Over [600, 630) DAB B
     delivers the MVDC B load L = 2 P_e(b) + 600 kW from LVDC B (reverse Chen curve at its LVDC
     power), the BESS converter supplies DAB B, the LV inverter (Ghimire, hotel from the log) less
     the fuel cell, and the battery delivers that through the boost curve; nothing is unserved."""
@@ -157,12 +151,18 @@ def test_tied_lvdc_is_held_by_dab_a() -> None:
     assert np.all(np.asarray(ts.column("unit.dab_a.lv.P_W")) < 0.0)  # into LVDC
 
 
-def test_split_sides_are_independent() -> None:
-    _, base = _window("scale_up_split", 600)
-    sc = load_scenario_v1(FOLDER / "scale_up_split.yaml")
+def test_open_ties_make_the_sides_independent() -> None:
+    """The closed ties of the base opened (MVAC and LVDC; MVDC is open in the base): sides A and B
+    form islands without a coupling unit, so a load change on side B must not change side A."""
+    sc = load_scenario_v1(FOLDER / "scale_up.yaml")
     doc = sc.model_dump(mode="json", by_alias=True, exclude_none=True)
     doc["runtime"] = {**doc["runtime"], "steps": 600}
     doc["runtime"].pop("duration_s", None)
+    for tie in doc["ties"]:
+        tie["closed"] = False
+    assert {t["name"] for t in doc["ties"]} == {"mvac_tie", "mvdc_tie", "lvdc_tie"}
+    doc["timeline"] = [e for e in doc.get("timeline", []) if e["at_s"] < 600.0]  # in the window
+    base = run_scenario_v1(validate_scenario(copy.deepcopy(doc), base_dir=REPO_ROOT))
     doc["timeline"] = [{"at_s": 100.0, "action": "reference", "unit": "thruster_b", "p_w": 200.0e3}]
     changed = run_scenario_v1(validate_scenario(copy.deepcopy(doc), base_dir=REPO_ROOT))
     a_cols = [
@@ -189,11 +189,7 @@ def test_full_mission_is_verified(name: str) -> None:
     sc, out = run_in_memory(FOLDER / f"{name}.yaml")
     problems, rep = verify_run(sc, out, check_unserved=(name != "scale_up_degraded"))
     if name.endswith("_eems"):  # the EEMS acts: discharge and recharge both used
-        modes = np.asarray(
-            out.timeseries.column(
-                f"supervisor.{'all' if name == 'scale_up_eems' else 'side_a'}.mode"
-            )
-        )
+        modes = np.asarray(out.timeseries.column("supervisor.all.mode"))
         assert (modes > 0).any() and (modes < 0).any()
     assert problems == [] and abs(rep["closure_rel"]) <= CLOSURE_TOL
     ts = out.timeseries
@@ -213,7 +209,7 @@ def test_full_mission_is_verified(name: str) -> None:
     limiting = np.asarray(ts.column("unit.battery_b.flag_limiting"))[6600:6630]
     assert np.all(limiting == 1.0)  # power limit, then also the 1 C current limit
     assert rep["e_unserved_kwh"] == pytest.approx(3.4043692, rel=1e-6)  # measured, see README
-    # Energised islands with a saturated balancing set (BESS power limit), not a blackout (WP8).
+    # Energized islands with a saturated balancing set (BESS power limit), not a blackout.
     sup = out.summary["kpis"]["book"]["supply"]
     assert sup["blackout"]["events"] == 0 and sup["saturation"]["events"] == 1
     assert sup["saturation"]["max_duration_s"] == 30.0

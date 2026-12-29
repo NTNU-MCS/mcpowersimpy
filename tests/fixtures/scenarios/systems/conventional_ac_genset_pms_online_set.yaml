@@ -1,4 +1,4 @@
-# Genset PMS with the online-set method (WP4; Thorat, Skjetne and Osen 2021, J. Offshore Mech.
+# Genset PMS with the online-set method (Thorat, Skjetne and Osen 2021, J. Offshore Mech.
 # Arct. Eng. 143(6): 061401, eqs. 4 and 8): overlay of conventional_ac_genset_pms.yaml, same
 # load. A connected set c is feasible when gamma P_b^T c >= P_load (gamma = 0.8, four 1 MVA
 # gensets); the chosen set has the least online capacity. Start after 10 s of an infeasible

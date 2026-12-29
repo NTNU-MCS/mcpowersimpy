@@ -1,4 +1,4 @@
-"""KPI book (WP5; D4.2 Ch. 8): hand calculations on six synthetic rows at dt = 1 s."""
+"""KPI book (D4.2 Ch. 8): hand calculations on six synthetic rows at dt = 1 s."""
 
 from __future__ import annotations
 

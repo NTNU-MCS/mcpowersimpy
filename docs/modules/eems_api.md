@@ -63,7 +63,7 @@ commit, measurement update and `achieved` values.
 | Field | Content |
 |---|---|
 | `t_s`, `k`, `age_s` | time and step of the EEMS run; age of the measured data (one step) |
-| `buses[b]` | `v_pu`, `v_v`, `f_hz` (AC), `p_in_w` (sum of the power injected into the bus), `i_a` (p_in / V on DC, p_in / (sqrt(3) V) on AC), `energised`, `residual_pu`, `unserved_w`, `base` |
+| `buses[b]` | `v_pu`, `v_v`, `f_hz` (AC), `p_in_w` (sum of the power injected into the bus), `i_a` (p_in / V on DC, p_in / (sqrt(3) V) on AC), `energized`, `residual_pu`, `unserved_w`, `base` |
 | `units[u]` | `type`, `category`, `state` and `state_label` (lifecycle), `mode`, `role` (`balancing`, `following`, `none`: the GFM/GFL role family), `locked` (role locked by the active PMS sequence), `ports[p]` (`bus`, `p_w`, `q_var`, `i_a`), `p_loss_w`, `flags` (all `flag_*`), `soc`, `soh`, `temp_c`, `k_eol`, `fc_state`, `n_starts` (None where the type has none), `capability[p]` ((p_min_w, p_max_w) of the unit's own window), `margins` (`soc_to_min`, `soc_to_max`, `p_headroom_w` at the output port); `rating_w` (rated active power, static: `rated_power_w()` where the type defines it, the genset PMS rating; else `p_max_w` of the run-record ratings; else None) and `output_port` (the port of `p_out` and `limit`) |
 | `pms` | state machine state, sequence, step, alarm; connected gensets of the genset groups |
 | `kpis` | `cumulative` and `window` (last `observation.kpi_window_s`): fuel, hydrogen and CO2 mass, prime energy (producer terminal output), unserved and clipped energy |
@@ -119,7 +119,7 @@ for `tap` (None for `i`). The results reach the strategy again in the next obser
 | `not_running` | unit not in RUN |
 | `mode_not_supported` | the type has no mode for the command, or the port is not its reference port |
 | `not_balancing` | `v` to a unit not in a balancing mode |
-| `role_lock` | `p`, `p_out` or `i` to a unit locked as balancing by the active sequence (WP4 role lock; also counted in `kpis.pms.role_rejections`) |
+| `role_lock` | `p`, `p_out` or `i` to a unit locked as balancing by the active sequence (role lock; also counted in `kpis.pms.role_rejections`) |
 | `sequence_owned` | `limit`, `tap` or a unit request to a unit of the active sequence |
 | `invalid` | other invalid input |
 
@@ -139,7 +139,7 @@ tick, before the state machine and the genset PMS, through the PMS:
 
 - sequences: `Sequencer.command` (state checks as for timeline `pms` events);
 - a genset of a `pms.gensets` group with `method: eems`: `GensetGroup.request`, the start
-  (engine start, synchronisation, breaker close) and stop (offload, breaker open, engine stop)
+  (engine start, synchronization, breaker close) and stop (offload, breaker open, engine stop)
   procedures of the automatic methods with `n_min`, `min_run_s`, `min_off_s` and one start or
   stop at a time (`docs/modules/genset_pms.md`);
 - a genset of a group with an automatic method: rejected (`pms_managed`);
@@ -157,7 +157,7 @@ ceil(h / step) - 1; `step_s` defaults to the plan step, else T_eems.
 
 | `supervisor.forecast.kind` | Demand |
 |---|---|
-| `perfect` (default) | per consumer `Unit.forecast_p_w(t)` (`TimeSeriesLoad`: its profile; `ConstantPowerLoad`: `p_w`; `StochasticHotelLoad`: base and block loads without the coloured noise; others hold their present reference) times its on/off state from the present state and the timeline `mode` and `lifecycle` events on that consumer; bus demand = sum at the reference port, clipped at 0 |
+| `perfect` (default) | per consumer `Unit.forecast_p_w(t)` (`TimeSeriesLoad`: its profile; `ConstantPowerLoad`: `p_w`; `StochasticHotelLoad`: base and block loads without the colored noise; others hold their present reference) times its on/off state from the present state and the timeline `mode` and `lifecycle` events on that consumer; bus demand = sum at the reference port, clipped at 0 |
 | `persistence` | last observed bus demand held |
 | `none` | empty |
 
@@ -181,7 +181,7 @@ replace the given fields): weights `fuel_kg`, `h2_kg`, `co2_kg`, `energy_kwh`,
 `fc_degradation`, `bess_degradation`, `unserved_kwh`; targets `soc_ref`, `soc_min`, `soc_max`,
 `reserve_w`; prices `fuel_price_per_kg`, `fc_cost`, `bess_cost` (the operating-cost terms of
 Reddy et al. 2024: fuel, FC degradation and battery degradation). The core passes them to the
-strategy and does not optimise.
+strategy and does not optimize.
 
 ## Measurement layer
 
@@ -252,12 +252,12 @@ as package data without a change in scenario syntax.
 
 ## Built-in strategies
 
-`GensetPeakShaving` (WP8, `docs/modules/genset_peak_shaving.md`): configured by unit lists
+`GensetPeakShaving` (`docs/modules/genset_peak_shaving.md`): configured by unit lists
 (groups of watched gensets and the BESS converters they may command), it reads only
 `io.observe()` and issues `p_out` references; the PMS keeps sole authority over genset
 start/stop, breakers and ties. `SocChargePlan` (`docs/modules/supervisors.md`): charging towards
 a SoC reference through a converter, on the present-state estimates. Both are rule-based
-baselines; optimised strategies, including strategic loading with genset disconnection
+baselines; optimized strategies, including strategic loading with genset disconnection
 (Miyazaki et al. 2016), are planned as plugins (T4.4, v1.1).
 
 ## Verification
@@ -269,7 +269,7 @@ noise mean and standard deviation over 10^5 draws, seeds and independence, clipp
 `tests/integration/test_eems_measurement.py` (`SocChargePlan` reads the delayed SoC; no rules
 is bit-identical), `tests/integration/test_eems_pms.py` (EEMS sequence commands equal the timeline
 commands to the bit; genset start and stop by the EEMS at the hand-derived times; rejections),
-`tests/integration/test_forecast.py` (perfect forecast equal to the realised demand with a
+`tests/integration/test_forecast.py` (perfect forecast equal to the realized demand with a
 timeline switch-off), `tests/unit/test_plugins.py` (fake entry points: strategy with a validated
 config, a plain function rejected, clashes, load error, version, unit-type plugin, data roots).
 

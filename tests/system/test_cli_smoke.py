@@ -45,7 +45,7 @@ def test_cli_smoke(tmp_path: Path) -> None:
 
 def test_cli_run_record_has_pms_events_and_bases(tmp_path: Path) -> None:
     """``run.json`` written by the command line holds the state-machine transitions
-    (``pms_events``, package review WP4 W1) in the D4.2 Table 2 order and the bus bases."""
+    (``pms_events``) in the D4.2 Table 2 order and the bus bases."""
     from helpers import run_in_memory
 
     scenario = FIXTURES / "systems" / "sst_gfm_start_stop.yaml"

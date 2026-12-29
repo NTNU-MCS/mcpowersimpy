@@ -1,4 +1,4 @@
-"""Fuel data, the MARPOL NOx limit helper and the genset NOx curve (WP5)."""
+"""Fuel data, the MARPOL NOx limit helper and the genset NOx curve."""
 
 from __future__ import annotations
 

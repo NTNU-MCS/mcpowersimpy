@@ -90,7 +90,7 @@ def test_writers_round_trip(tmp_path: Path, fmt: str) -> None:
 
 
 def test_run_record(tmp_path: Path) -> None:
-    # Overlay with CRLF line endings: the hashes are over LF-normalised text.
+    # Overlay with CRLF line endings: the hashes are over LF-normalized text.
     base = tmp_path / "base.yaml"  # data paths made absolute (outside the repository)
     data_dir = (REPO_ROOT / "data").as_posix()
     base.write_text(

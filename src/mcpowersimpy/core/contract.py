@@ -2,7 +2,7 @@
 
 Every plant unit exposes typed ports attached to buses, a control mode, a lifecycle state,
 capabilities and a loss model. The network solver only uses this interface; the category of a
-unit is taxonomy and defaults, network behaviour follows its ports and its mode.
+unit is taxonomy and defaults, network behavior follows its ports and its mode.
 
 Sign convention (D4.2 Sec. 6.3, adopted; deviation No. 1 in ``docs/d42_deviations.md``):
 
@@ -39,7 +39,7 @@ Commanded limits. A supervisor may restrict the active-power range of a port for
 step (``Unit.set_limit``); the solver uses ``Unit.limited_capability``, the intersection of the
 physical capability with the commanded window. Unit parameters are never changed by commands.
 
-Derating (WP4; Reddy et al. 2023, derating factor q in [0, 1]). ``Unit.set_derate(q)`` limits the
+Derating (Reddy et al. 2023, derating factor q in [0, 1]). ``Unit.set_derate(q)`` limits the
 output port to q times its static window (the capability without ramp limits), until changed;
 q = 0 is equivalent to disconnection, q = 1 restores normal operation.
 
@@ -312,7 +312,7 @@ class Unit(ABC):
       droop power at the reference (delta = 0) while the isochronous units share the residual.
     - passive: two-port whose flows follow from the node balances.
 
-    Regulated port (WP4). By default the class ``balancing_port`` (or the only port); a type may
+    Regulated port. By default the class ``balancing_port`` (or the only port); a type may
     regulate another port in some modes (``mode_ports``, for example a grid-forming AFE in
     ``Vf`` on its AC port) and may let the scenario choose among ``balancing_ports`` per
     instance (``regulated_port`` argument, ``set_mode(mode, port)``; for example a DAB holding
@@ -443,7 +443,7 @@ class Unit(ABC):
     def channels(self) -> list[str]:
         """Names of the metrics ``commit`` returns, declared before the run."""
 
-    # -- common behaviour -----------------------------------------------------------------
+    # -- common behavior -----------------------------------------------------------------
 
     def set_limit(self, port: str, p_min_w: float = -math.inf, p_max_w: float = math.inf) -> None:
         """Command an active-power window at ``port`` (W, port-power sign) until cleared."""

@@ -3,7 +3,7 @@
 Ports ``dc`` (DC) and ``ac`` (AC); forward (inverter) dc -> ac, reverse (active rectifier) ac ->
 dc when p_min_pu < 0. With D = -P_ac / S_ac (pu delivered to the AC bus):
 
-    efficiency curve at the axis port (default ac, as the reference model):  P_dc = -P_ac / eta(|P_ac|), eta 0.97
+    efficiency curve at the axis port (default ac):  P_dc = -P_ac / eta(|P_ac|), eta 0.97
     D4.2 p_lvdc = -p_lvac - p_loss,inv with p_loss,inv = f_inv(p_lvac, V_lvdc) >= 0: any
         efficiency or loss model at the axis port; f_inv(p, V_dc) as a 2-D table ``table_2d``
         with voltage_port ``dc``. Under the adopted sign convention (deviation No. 1) this is
@@ -11,7 +11,7 @@ dc when p_min_pu < 0. With D = -P_ac / S_ac (pu delivered to the AC bus):
     max(k p_min, p_prev - rho_p dt, -D_rev) <= D <= min(k p_max, p_prev + rho_p dt, D_ac, D_dc)
     D_ac = sqrt((sqrt(3) V_ac k I_ac,max)^2 - Q^2) / S_ac,   D_dc = eta V_dc I_dc,max / S_ac
 
-(D_dc with three fixed-point iterations, Q = q_cmd S_ac, as in the reference model). D_rev: reverse limit, the
+(D_dc with three fixed-point iterations, Q = q_cmd S_ac). D_rev: reverse limit, the
 smaller of the AC current limit and the AC input that delivers V_dc I_dc,max to the DC bus.
 k: overload ratio (``overload``, as in the AFE), applied to p_max and I_ac,max. Reactive power
 delivered to the AC bus: in mode ``P`` it follows q_cmd = q_prev + clip(q_ref - q_prev,

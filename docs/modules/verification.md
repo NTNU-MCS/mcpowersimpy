@@ -1,8 +1,8 @@
 # Verification (D4.2 Ch. 8 "verified" list)
 
 Modules: `mcpowersimpy.verification` (`checks`, `verdict`, `evidence`, `folder`), command
-`mcpowersimpy verify` (`docs/modules/cli.md`). WP7 (checks in the tests), WP8 (package module,
-verdicts, fit evidence, dt study, command and CI recipe).
+`mcpowersimpy verify` (`docs/modules/cli.md`): run checks, verdicts, fit evidence, dt study,
+command and CI recipe.
 
 D4.2 Ch. 8 lists what must hold for a scenario to be marked "verified": sequences, conservation,
 limits, loss maps, numerics and, with an EEMS, the KPI targets. `mcpowersimpy verify RUN_DIR`
@@ -40,7 +40,7 @@ reproduces a measured system.
 | 3 Limits | battery SoC inside its window; DC links within `kpi.dc_link_tol_pu` while live; unserved and curtailed energy zero, or equal to the declared values within `rel_tol` |
 | 4 Loss maps | stage efficiency in (0, 1] at every step with through power; each loss-model source of a unit classified against the fit evidence (below) |
 | 5 Numerics | every channel finite, solver converged at every step; time-step sensitivity from the dt-study record of the scenario (matched by fingerprint) |
-| 6 KPI targets | N/A without an EEMS; with a rule-based EEMS (`GensetPeakShaving`, `SocChargePlan`) N/A: the D4.2 targets (10 to 20 % energy-efficiency gain, 5 to 10 % lifetime improvement) are assessed with optimised strategies in T4.4, evidence `docs/verification/generic_eems.md`; with another strategy N/A: assess by paired runs (`compare`) |
+| 6 KPI targets | N/A without an EEMS; with a rule-based EEMS (`GensetPeakShaving`, `SocChargePlan`) N/A: the D4.2 targets (10 to 20 % energy-efficiency gain, 5 to 10 % lifetime improvement) are assessed with optimized strategies in T4.4, evidence `docs/verification/generic_eems.md`; with another strategy N/A: assess by paired runs (`compare`) |
 
 The equations of the energy closures are in the docstring of `verification/checks.py`
 (terminal basis and SoC basis with the quadrature, capacity-fade and book-basis terms).

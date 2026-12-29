@@ -1,4 +1,4 @@
-"""Simulator side of the EEMS API (WP5): ``EemsIO`` with ``observe``, ``forecast``, the reference
+"""Simulator side of the EEMS API: ``EemsIO`` with ``observe``, ``forecast``, the reference
 sink (p*, v*, i*, limits, taps) and the PMS requests.
 
 Rejection codes of references (``CommandResult.code``):
@@ -195,7 +195,7 @@ class PmsRequests:
 
     def unit(self, role: str, command: str) -> CommandResult:
         """``start``, ``stop`` or ``reset`` a unit (gensets of a ``method: eems`` group: with
-        synchronisation, offload and dwell times)."""
+        synchronization, offload and dwell times)."""
         rt = self._rt
         name = rt.roles.unit(role)
         res = CommandResult(rt.t, "pms_unit", name, {"command": command}, None)
@@ -267,7 +267,7 @@ class EemsIO:
     def fuel_model(self, role: str, method: str = "hull", **kwargs: Any) -> Any:
         """Convex fuel model of the genset of ``role`` (``plant.producers.sfoc.fuel_rate_model``:
         ``hull`` or ``quadratic``; keyword arguments ``n_grid``, ``p_min_w``, ``p_max_w``). The
-        plant keeps its measured SFOC curve; the model is for convex strategies (WP5)."""
+        plant keeps its measured SFOC curve; the model is for convex strategies."""
         from mcpowersimpy.plant.producers.sfoc import fuel_rate_model
 
         name = self.roles.unit(role)

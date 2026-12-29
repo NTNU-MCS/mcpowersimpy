@@ -1,4 +1,4 @@
-"""WP2 acceptance: generic efficiency data within +-0.3 % absolute at every supplied point with
+"""Generic efficiency data within +-0.3 % absolute at every supplied point with
 the model of record, end to end through a converter unit; the tracked fit report is current;
 generic life-model data equal the cited source values."""
 
@@ -72,7 +72,7 @@ def test_wang2011_table3_values() -> None:
     assert rows == [(0.5, 316.30), (2.0, 216.81), (6.0, 129.34), (10.0, 155.12)]
 
 
-# -- fuel cell (WP3) -------------------------------------------------------------------------------
+# -- fuel cell -------------------------------------------------------------------------------
 
 FC = ROOT / "src/mcpowersimpy/share/data/generic/fuel_cell"
 FC_SCENARIOS = [

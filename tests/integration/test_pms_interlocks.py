@@ -1,4 +1,4 @@
-"""PMS plant operations and interlocks on small networks (WP4 commit b): start permissives, rule
+"""PMS plant operations and interlocks on small networks: start permissives, rule
 interlocks with a delay (reverse power), bus-loss interlock, derating, tie close guard, supervisor
 tap command. Ideal sources (``PowerSource``) and constant loads keep the hand calculations short.
 """
@@ -61,7 +61,7 @@ def run(d: dict[str, Any]) -> tuple[Any, list[dict[str, float]]]:
 
 
 def test_start_permissive_rejects_until_the_supply_bus_is_live() -> None:
-    """The converter A -> B may start only with bus A energised. 1 s: START rejected (A dead);
+    """The converter A -> B may start only with bus A energized. 1 s: START rejected (A dead);
     2 s: the A source starts; 3 s: START and RUN accepted; the B load (40 kW) is then served
     through the converter (draw 40 / 0.95 kW at A)."""
     d = doc(
@@ -83,7 +83,7 @@ def test_start_permissive_rejects_until_the_supply_bus_is_live() -> None:
     out, rows = run(d)
     ev = out.summary["events"]
     assert ev[0]["accepted"] is False
-    assert ev[0]["reason"] == "permissive not met: bus A energised"
+    assert ev[0]["reason"] == "permissive not met: bus A energized"
     assert all(e["accepted"] for e in ev[1:])
     assert out.summary["kpis"]["pms"]["rejected_commands"] == 1
     assert rows[3]["unit.c.dc_in.P_W"] == pytest.approx(40e3 / 0.95, rel=1e-9)

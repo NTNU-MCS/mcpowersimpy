@@ -1,4 +1,4 @@
-"""WP2 commit (c): genset L1 load sharing on one AC bus (droop, isochronous, mixed), two to three
+"""Genset L1 load sharing on one AC bus (droop, isochronous, mixed), two to three
 units. Hand calculations with delta = (f_ref - f) / f_ref and D = p0 + k delta, k = P_n / d,
 p0 = k (f_nl - f_ref) / f_ref (PowerSysSim and HES background notes)."""
 

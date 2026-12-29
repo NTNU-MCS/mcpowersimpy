@@ -1,4 +1,4 @@
-"""Engine glue of the EEMS (WP5): strategy, measurement layer, forecaster, commands, results and
+"""Engine glue of the EEMS: strategy, measurement layer, forecaster, commands, results and
 PMS requests. The engine calls, per plant step:
 
 1. ``run_pms_requests(t)`` on PMS ticks, before the state machine and the genset PMS (requests

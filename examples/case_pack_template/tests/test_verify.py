@@ -10,9 +10,9 @@ from pathlib import Path
 import pytest
 
 from mcpowersimpy.cli import main
-from mcpowersimpy.config.discovery import labelled_scenarios
+from mcpowersimpy.config.discovery import labeled_scenarios
 
-SCENARIOS = labelled_scenarios(["@casepack_example/scenarios"])
+SCENARIOS = labeled_scenarios(["@casepack_example/scenarios"])
 
 
 def test_the_pack_has_scenarios() -> None:

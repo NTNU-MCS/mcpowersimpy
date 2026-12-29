@@ -1,4 +1,4 @@
-# Generic SST chain started and stopped in grid-forming mode by the PMS state machine (WP4).
+# Generic SST chain started and stopped in grid-forming mode by the PMS state machine.
 # Sequence after D4.2 Sec. 5.2, Table 2 (GFM start/stop); the D4.2 FSM states PRECHECK, BESS_ON,
 # FC_ARMED, DAB_ON, AFE_ON are the step names (deviation No. 16). Roles in RUN (D4.2 Sec. 5.2):
 # the AFE forms MVAC (Vf), the DAB holds MVDC from LVDC (Vdc, regulated port mv), the BESS
@@ -7,7 +7,7 @@
 #   60 s    MV load 300 kW and LV load 50 kW on (EMS)
 #   80 s    FC converter request 60 kW at LVDC
 #   150 s   pms stop: Table 2 stop sequence
-# Curated example (WP7): v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
+# Curated example: v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
 # section "v1 generic examples"); fuel-cell data as in SOURCES (Reddy et al. 2024, Najjaran
 # and Skjetne 2025, Ghimire et al. 2022 boost fit). README.md in this folder. Lifecycle timers (precharge, warm-up,
 # discharge) and step timeouts are synthetic illustrative values. The LVDC hub has two sections

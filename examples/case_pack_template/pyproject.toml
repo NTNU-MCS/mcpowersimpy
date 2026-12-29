@@ -20,7 +20,7 @@ test = ["pytest>=8.0"]
 [project.entry-points."mcpowersimpy.data_roots"]
 casepack_example = "mcpowersimpy_casepack_example:data_root"
 
-# Optional plugin example: an EEMS strategy (code; see the licence note in README.md).
+# Optional plugin example: an EEMS strategy (code; see the license note in README.md).
 [project.entry-points."mcpowersimpy.strategies"]
 HoldSoc = "mcpowersimpy_casepack_example:HoldSoc"
 

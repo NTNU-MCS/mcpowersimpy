@@ -1,4 +1,4 @@
-# WP2: two gensets sharing one AC bus by droop (4 %, no-load 52 Hz); at L1 the sharing follows
+# Two gensets sharing one AC bus by droop (4 %, no-load 52 Hz); at L1 the sharing follows
 # the static droop laws (docs/modules/ac_generator_set.md): equal per-unit shares, f = 51 Hz.
 # Synthetic ratings; SFOC curve synthetic (tests/fixtures/data/genset/sfoc_curve_generic.csv).
 schema_version: 1

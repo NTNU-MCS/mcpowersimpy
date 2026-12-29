@@ -1,4 +1,4 @@
-"""WP3 generic fuel-cell scenarios: each shows the behaviour stated in its header (hand-checked
+"""Generic fuel-cell scenarios: each shows the behavior stated in its header (hand-checked
 values). Data: data/generic/SOURCES.md (Reddy et al. 2024 stack, Najjaran and Skjetne 2025
 efficiency, Fletcher et al. 2016 decay rates, Ghimire et al. 2022 boost converter)."""
 
@@ -58,7 +58,7 @@ def test_fuel_cell_system_cr_reference_filter() -> None:
     _, out = run_in_memory(UNITS / "fuel_cell_system_cr.yaml")
     assert run_clean_problems(out) == []
     i = col(out, "unit.fcs.I_fc_A")
-    # First-order filter, tau 10 s, exact discretisation, from 0 A towards 50 A (the current
+    # First-order filter, tau 10 s, exact discretization, from 0 A towards 50 A (the current
     # slew 28 A/s does not bind); the first steps are held at the minimum (0.1 p_rated_w).
     for k in (10, 30, 79):
         assert i[k] == pytest.approx(50.0 * (1.0 - math.exp(-(k + 1) / 10.0)), rel=1e-9)
@@ -87,7 +87,7 @@ def trip_checks(out, fc_unit: str, fc_out: str, steady_i: float) -> None:
     # Numerical residuals only (solver tolerance 1e-9 pu on 100 kVA).
     assert kpis["total_unserved_energy_kwh"] < 1e-6
     assert kpis["total_curtailed_energy_kwh"] < 1e-6
-    # WP4: the dead stack bus after the trip books no residue, and residues below the slack
+    # The dead stack bus after the trip books no residue, and residues below the slack
     # tolerance do not count as unserved time.
     assert kpis["unserved_duration_s"] == 0.0
     for bus in kpis["bus"].values():

@@ -1,4 +1,4 @@
-# Genset PMS: load-dependent start/stop of four 1 MVA gensets on a 690 V AC bus (WP4).
+# Genset PMS: load-dependent start/stop of four 1 MVA gensets on a 690 V AC bus.
 # Method start_stop_table after Thorat and Skjetne (2017, IFAC-PapersOnLine 50(1): 9321-9328);
 # the table values below are illustrative (as in the paper), chosen around an optimal loading of
 # 0.8 pu and mutually exclusive: after a start at p_avg = p_H,n the average n p_H,n / (n + 1)
@@ -19,9 +19,9 @@
 #   1100 s 1400 kW, n = 3: 0.467, above 0.45, no stop
 #   1300 s 900 kW,  n = 3: 0.30 <= 0.45 for 60 s -> stop genset3
 #   1500 s 400 kW,  n = 2: 0.20 <= 0.30 for 60 s -> stop genset2
-# Genset start (PowerSysSim Sec. 2.2.6): engine start 10 s (precharge_s), synchronisation 5 s
+# Genset start (PowerSysSim Sec. 2.2.6): engine start 10 s (precharge_s), synchronization 5 s
 # (sync_s), close breaker; stop: offload 5 s, open breaker, engine stop 30 s (stopping_s).
-# Timers are synthetic illustrative values. Genset data as the reference-model conventional AC baseline
+# Timers are synthetic illustrative values. Genset data as the generic conventional AC baseline
 # (generic, provenance in share/data/generic/SOURCES.md); droop 4 %, equal per-unit sharing.
 schema_version: 1
 meta:

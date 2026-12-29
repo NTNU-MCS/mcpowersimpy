@@ -1,4 +1,4 @@
-"""PMS state machine with start/stop sequences as scenario data (WP4; D4.2 Sec. 5.2, 5.2.1).
+"""PMS state machine with start/stop sequences as scenario data (D4.2 Sec. 5.2, 5.2.1).
 
 States (generic; D4.2 step names are data of the sequences, deviation No. 16):
 
@@ -44,7 +44,7 @@ change the role of a running unit only with ``handover: true``.
 Static check (at build, ``check_sequences``): each sequence is dry-run on the topology,
 assuming each step completes (START with ``run_when_ready`` gives RUN, START alone READY, STOP
 gives OFF). Every intermediate configuration must give a valid topology (one valid balancing set
-per energised island; several grid-forming units on one AC island only as a droop set; no
+per energized island; several grid-forming units on one AC island only as a droop set; no
 passive mesh). A misordered sequence is rejected with the step name.
 """
 

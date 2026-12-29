@@ -1,4 +1,4 @@
-"""Time-series load from an offline trace (v1 contract; WP6 trace import, D4.2 Sec. 4.7, 6.5).
+"""Time-series load from an offline trace (v1 contract; trace import, D4.2 Sec. 4.7, 6.5).
 
 Port ``terminal`` (kind follows the bus). Follower (mode ``P``). The trace (CSV or Parquet,
 ``io/traces.py``) holds the load quantity ``q``:

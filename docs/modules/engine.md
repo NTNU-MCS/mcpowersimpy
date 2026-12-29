@@ -33,25 +33,25 @@ interlocks act from step 0 through the PMS state machine (step 3 below, `pms_fsm
    by EEMS commands are restored and commanded limits are cleared. Commands never change unit
    parameters.
 2. **Timeline.** Due events change the configured state through the PMS plant operations
-   (`control.pms.plant_ops`, WP4): `mode` (with an optional regulated `port`), `reference`,
+   (`control.pms.plant_ops`): `mode` (with an optional regulated `port`), `reference`,
    `current_reference`, `lifecycle` (with start permissives), `tie` (with the synchronism and
    topology check of a close), `tap`, `derate`. Every event-log entry has `source` and
    `accepted`; a rejected command has a `reason` and does not stop the run. An `objectives`
-   event passes new objectives to the EEMS strategy (WP5).
-3. **PMS state machine** (WP4, `control.pms.sequencer`): on PMS ticks the EEMS requests queued at
-   the previous EEMS run come first (WP5, `eems_api.md`); reference ramps of the sequences every
+   event passes new objectives to the EEMS strategy.
+3. **PMS state machine** (`control.pms.sequencer`): on PMS ticks the EEMS requests queued at
+   the previous EEMS run come first (`eems_api.md`); reference ramps of the sequences every
    step; the active sequence step every `pms.every_n_steps` steps (`pms_fsm.md`); the genset
    PMS groups at the same rate when there are no sequences or the machine is in RUN
    (`genset_pms.md`). Then the
    **interlocks** (every step, `control.pms.interlocks`): rule interlocks and the bus-loss
    interlock. Guards read the present states and the last committed step.
-4. **EEMS** (if due; WP5, `docs/modules/eems_api.md`): the strategy's `plan` when the plan
+4. **EEMS** (if due, `docs/modules/eems_api.md`): the strategy's `plan` when the plan
    rate is due, then its `step`; it reads `io.observe()` (the last committed step through the
    measurement layer) and issues references and PMS requests, each with a `CommandResult`. The
    commands of its last run are applied on top of the configured state at every step until its
    next run; references to a role-locked balancing unit are rejected. After the commit the
    measurement layer samples the row and accepted references get their `achieved` value.
-5. **Topology check.** One balancing set per energised island with a defined sharing rule, no
+5. **Topology check.** One balancing set per energized island with a defined sharing rule, no
    passive mesh. A problem stops the run with `TopologyError` naming the time and the island.
 6. **Balance.** `BalanceSolver.solve`: bus voltages from the balancing setpoints, port flows,
    routing, shedding, unserved and curtailed power.
@@ -72,7 +72,7 @@ provenance per unit, the timeline event log, the lifecycle events and the run KP
 | `nonconverged_steps`, `max_solver_iterations` | solver diagnostics |
 | `loss_problem_steps`, `loss_problems` | steps with unit flow problems (`check_port_flows`), first messages |
 | `bus` | per bus: unserved energy, largest residual |
-| `pms` | `rejected_commands`, `interlocks_fired`, `bus_loss_commands` (WP4); with genset groups `gensets.<group>.{starts, stops}`; with sequences also `final_state`, `alarm`, `alarms`, `timeouts`, `role_rejections`, `sequence_codes` |
+| `pms` | `rejected_commands`, `interlocks_fired`, `bus_loss_commands`; with genset groups `gensets.<group>.{starts, stops}`; with sequences also `final_state`, `alarm`, `alarms`, `timeouts`, `role_rejections`, `sequence_codes` |
 
 `EngineOutputs.timeseries`: an `io.timeseries.TimeSeries` with the channels of the log profile
 (`docs/modules/logging.md`), one row per recorded step; the full channel set is
@@ -107,4 +107,3 @@ their reference within 0.1 % (`tests/regression/test_sst_vessel.py`).
 ## References
 
 - STEESMAT D4.2, Sec. 6.3 (module I/O contracts; evaluate, aggregate, commit).
-- WP1 decisions D2 (sharing order), D5 (supervisor commands, bus roles), D7 (lifecycle).

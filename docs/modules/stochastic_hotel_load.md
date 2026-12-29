@@ -19,8 +19,8 @@ D4.2 Sec. 4.7.3:
 
 - P_0(phase): phase-dependent base load. `phases` lists the start time and base load of each
   phase; the first phase also holds before its start.
-- xi_k: coloured noise with amplitude A_k (`noise`: `amplitude_w`, `tau_s`), Ornstein-Uhlenbeck
-  processes with unit stationary variance and correlation time tau_k. Exact discretisation:
+- xi_k: colored noise with amplitude A_k (`noise`: `amplitude_w`, `tau_s`), Ornstein-Uhlenbeck
+  processes with unit stationary variance and correlation time tau_k. Exact discretization:
 
       xi_k[n+1] = xi_k[n] exp(-dt / tau_k) + sqrt(1 - exp(-2 dt / tau_k)) N(0, 1)
 
@@ -31,7 +31,7 @@ D4.2 Sec. 4.7.3:
   [on_s, off_s) intervals), for example cranes and winches.
 
 The load is ideal: P_terminal = P_demand unless shed, P_useful = P_terminal, P_loss = 0,
-P_unserved = max(0, P_demand - P_terminal) (0 when the load is switched off or not running; WP5). Per-unit representation p = P / S_base of the bus.
+P_unserved = max(0, P_demand - P_terminal) (0 when the load is switched off or not running). Per-unit representation p = P / S_base of the bus.
 
 Random numbers: a NumPy generator seeded from the scenario seed (`runtime.seed`) and the unit
 name; the engine calls `seed_rng` at the start of a run, so two runs with the same seed give the
@@ -39,7 +39,7 @@ same load and units with different names draw independent streams. Used alone, t
 from `seed`.
 
 Power references (`reference` actions, unit `reference`) do not apply: the demand comes from
-the profile, and the scenario check rejects them (WP7; `constant_power_load.md`).
+the profile, and the scenario check rejects them (`constant_power_load.md`).
 
 ## Parameters
 
@@ -50,7 +50,7 @@ Channels: `P_demand_W`, `P_base_W`, `P_noise_W`, `P_block_W`, `P_unserved_W`.
 
 ## Data
 
-Parameters are scenario inputs. Generic values in the generic packs are synthetic and labelled
+Parameters are scenario inputs. Generic values in the generic packs are synthetic and labeled
 so (`share/data/generic/SOURCES.md`).
 
 ## Tests

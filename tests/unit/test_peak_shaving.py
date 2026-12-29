@@ -1,4 +1,4 @@
-"""GensetPeakShaving (WP8): rules against hand calculations on a fake EEMS I/O.
+"""GensetPeakShaving: rules against hand calculations on a fake EEMS I/O.
 
 One genset ``g`` (rating 1 MW on GEN), one BESS converter ``c`` (ESS -> LV, output rating 1 MW,
 LV S_base 1 MVA) with battery ``b`` on ESS. Defaults of the tests: shaving start 0.85, target 0.80,

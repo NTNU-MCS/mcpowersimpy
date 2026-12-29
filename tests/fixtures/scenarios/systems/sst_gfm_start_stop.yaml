@@ -1,4 +1,4 @@
-# Generic SST chain started and stopped in grid-forming mode by the PMS state machine (WP4).
+# Generic SST chain started and stopped in grid-forming mode by the PMS state machine.
 # Sequence after D4.2 Sec. 5.2, Table 2 (GFM start/stop); the D4.2 FSM states PRECHECK, BESS_ON,
 # FC_ARMED, DAB_ON, AFE_ON are the step names (deviation No. 16). Roles in RUN (D4.2 Sec. 5.2):
 # the AFE forms MVAC (Vf), the DAB holds MVDC from LVDC (Vdc, regulated port mv), the BESS

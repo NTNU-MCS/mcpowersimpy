@@ -1,4 +1,4 @@
-"""Genset PMS: load-dependent start/stop of a genset group (WP4).
+"""Genset PMS: load-dependent start/stop of a genset group.
 
 Two methods, both with start and stop delays (hysteresis) and dwell times:
 
@@ -22,17 +22,17 @@ the paper's p^T c / c^T c.
 With P_load the power delivered by the online gensets at their terminals and P_b their ratings,
 a connected set c is feasible when gamma P_b^T c >= P_load (eq. 4, within 1 ppm) and, with ``n_minus_1``, when this still holds
 after losing any one connected genset (eqs. 10 to 13), and 1^T c >= n_min. The chosen set
-minimises the online capacity P_b^T c (eq. 8 with rho = 1), found exactly by enumerating the
+minimizes the online capacity P_b^T c (eq. 8 with rho = 1), found exactly by enumerating the
 2^M subsets (M <= 12). A genset is started when the present set has been infeasible for
 ``start_delay_s`` (the first genset of the chosen set that is not online, in standby order),
 and one is stopped when a smaller subset of the online set is feasible with the load raised by
 ``stop_margin`` for ``stop_delay_s`` (the last connected genset outside that subset).
 
 Start and stop of a genset (PowerSysSim Sec. 2.2.6): START (engine start, the unit's
-``precharge_s``), StartSynch in READY, InSynch after ``sync_s`` (synchronisation as a timer, an
+``precharge_s``), StartSynch in READY, InSynch after ``sync_s`` (synchronization as a timer, an
 L1 simplification), Close-breaker = RUN in the unit's configured sharing mode (droop or
 isochronous). Stop: offload before stop (PowerSysSim Sec. 2.2.6) as a ramp of the derating
-factor over ``offload_s`` (WP8): with P_0 the power the genset delivered at the stop decision and
+factor over ``offload_s``: with P_0 the power the genset delivered at the stop decision and
 P_w its delivery window without ramp limits (the base of the derating), the factor is
 
     q(t) = (P_0 / P_w) (1 - (t - t_0) / offload_s),   t_0 <= t < t_0 + offload_s,
@@ -195,7 +195,7 @@ class GensetGroup:
         return log
 
     def _progress(self, t_s: float) -> list[dict[str, Any]]:
-        """Synchronisation, breaker close, offload and breaker open of gensets under way."""
+        """Synchronization, breaker close, offload and breaker open of gensets under way."""
         log: list[dict[str, Any]] = []
         for n in self.units:
             st = self._state(n)
@@ -356,7 +356,7 @@ class GensetGroup:
 
     def request(self, name: str, cmd: str, t_s: float) -> tuple[list[dict[str, Any]], str]:
         """EEMS request (``method: eems``): start or stop ``name`` through the same procedure as
-        the automatic methods (engine start, synchronisation, breaker; offload, breaker, engine
+        the automatic methods (engine start, synchronization, breaker; offload, breaker, engine
         stop), with ``n_min``, ``min_run_s``, ``min_off_s`` and one start or stop at a time;
         ``reset`` a faulted genset. Returns the log entries and the rejection reason ('')."""
         state = self._state(name)

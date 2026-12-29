@@ -1,4 +1,4 @@
-"""Offline bridge to mcsimpy: shaft power trace of a speed mission of R/V Gunnerus (WP6).
+"""Offline bridge to mcsimpy: shaft power trace of a speed mission of R/V Gunnerus.
 
 D4.2 Sec. 4.7.2 and 6.5 (offline coupling to a hydrodynamic model; App. A name
 ``mcsimpy_bridge``). mcsimpy (Gezer et al. 2025, GPL-3.0-or-later) is an optional dependency,
@@ -6,7 +6,7 @@ imported only when the bridge runs:
 
     pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3
 
-Vessel: ``GunnerusManeuvering3DoF(dt, method)`` (3-DOF manoeuvring model, zero frequency),
+Vessel: ``GunnerusManeuvering3DoF(dt, method)`` (3-DOF maneuvering model, zero frequency),
 state eta = [N, E, psi], nu = [u, v, r], input tau = [X, Y, N], current U_c flowing toward the
 NED direction beta_c. mcsimpy returns motion for given forces; it does not return a demanded
 power (D4.2 deviation No. 25). Per integration step k (t_k = k h, values at the step start, tau
@@ -23,7 +23,7 @@ eta_D is the propulsive efficiency (hull, open-water and relative rotative effic
 deduction and wake lumped). Y = 0. The power is split over the propulsors by fixed shares.
 Output samples (spacing ``output_dt_s`` = m h) are the means of m step values, so the trace
 energy equals the bridge energy sum_k P_k h to rounding (``sample: zoh``). A last row at the end
-time holds the power of the controller at the final state. Not modelled: power of the yaw
+time holds the power of the controller at the final state. Not modeled: power of the yaw
 moment actuators, DP thrust allocation, wave added resistance; the model parameters refer to a
 reference velocity of 10 kn. ``docs/modules/mcsimpy_bridge.md``.
 """
@@ -62,9 +62,9 @@ REFERENCES = [
 def _default_segments() -> list[MissionSegment]:
     return [
         MissionSegment(label="port", speed=0.0, duration_s=120.0),
-        MissionSegment(label="harbour_out", speed=6.0, duration_s=780.0),
+        MissionSegment(label="harbor_out", speed=6.0, duration_s=780.0),
         MissionSegment(label="transit", speed=10.0, duration_s=600.0),
-        MissionSegment(label="harbour_in", speed=6.0, duration_s=300.0),
+        MissionSegment(label="harbor_in", speed=6.0, duration_s=300.0),
         MissionSegment(label="stop", speed=0.0, duration_s=300.0),
     ]
 
@@ -302,7 +302,7 @@ def run_gunnerus_mission(
         info[col] = {"quantity": qty, "unit": unit, "sample": "zoh"}
     energy = math.fsum((rec["p"] * h).tolist())
     source = {
-        "model": f"mcsimpy {spec.model} (3-DOF manoeuvring, zero frequency) with the "
+        "model": f"mcsimpy {spec.model} (3-DOF maneuvering, zero frequency) with the "
         "mcpowersimpy bridge controller; P_shaft = X max(u_r, 0) / eta_D",
         "references": REFERENCES,
         "mcsimpy": mc,
