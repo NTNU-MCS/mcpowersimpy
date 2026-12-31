@@ -9,13 +9,13 @@ steps, when the scenario has no start/stop sequences or while the state machine 
 
 ## Notation
 
-Upper-case quantities are SI, lower-case per unit (Skjetne 2025, PowerSysSim Rev. E, Sec. 1.1).
+Upper-case quantities are SI, lower-case per unit.
 For genset i: P_i active power delivered at the genset terminals (W; port power, which
 includes the losses of the network downstream, such as transformers and cables, but not the
 generator's own stator and fixed losses, which are inside its air-gap power P_int; both
 papers compare the terminal load with the electrical rating), P_n,i rated active power (W) = `rated_power_w()`
-of `ACGeneratorSet` (`p_rated_for_droop_w`, else `s_rating_va`; PowerSysSim writes
-P_n = S_b cos phi_b, so `p_rated_for_droop_w` = S_b PF_b reproduces it), p_i = P_i / P_n,i.
+of `ACGeneratorSet` (`p_rated_for_droop_w`, else `s_rating_va`; for
+P_n = S_b cos phi_b set `p_rated_for_droop_w` = S_b PF_b), p_i = P_i / P_n,i.
 c_i = 1 if genset i is connected (breaker closed, lifecycle RUN), n = sum_i c_i online gensets.
 I_stdby: standby (start) order, the order of `units`.
 
@@ -82,9 +82,9 @@ tick. Requests to groups with an automatic method are rejected (`pms_managed`).
 
 ## Start and stop of a genset
 
-PowerSysSim Rev. E, Sec. 2.2.6 (generator breaker), on the generic lifecycle:
+Generator-breaker sequence on the generic lifecycle:
 
-| PowerSysSim signal | L1 representation |
+| Breaker signal | L1 representation |
 |---|---|
 | Start engine | lifecycle START; engine start during `precharge_s` (PRECHARGE) |
 | StartSynch | READY: synchronization starts |
@@ -122,7 +122,7 @@ connected gensets and the timers flow on the flow set C = X \ D, and the connect
 decisions are jumps on D = D_H u D_L u D_tau with the jump map c+ = c + I_DH(x) - I_DL(x),
 n+ = n + i_DH(x) - i_DL(x) and the timer resets (eqs. 15 to 26). At L1 the swing equations are
 replaced by the static droop and isochronous sharing of the network balance (the swing equation,
-engine and AVR dynamics, Thevenin sharing and cross-flow currents of PowerSysSim are planned for
+engine and AVR dynamics, Thevenin sharing and cross-flow currents are planned for
 v1.1); the discrete part, the table, the timers and the jump sets, is implemented as stated.
 Reddy, Skjetne and Papageorgiou (2023) use the same framework for fault classes (disconnection
 and derating), which the PMS interlocks and the derate action implement (`pms_fsm.md`).
@@ -155,7 +155,4 @@ per-unit sharing, no unserved power).
 - L. Thorat, R. Skjetne, O. L. Osen, "Genset scheduling in a redundant electric power system for
   an offshore vessel using mixed integer linear programming", J. Offshore Mech. Arct. Eng. 143(6)
   (2021) 061401, doi:10.1115/1.4050643.
-- R. Skjetne, "Power system simulator design", technical report Rev. E, NTNU IMT, 9 Oct 2025
-  (Sec. 1.1 notation, Sec. 1.2.4 droop and isochronous speed control, eqs. 18 and 19, Sec. 2.2.6
-  generator breaker).
 - N. P. Reddy, R. Skjetne, D. Papageorgiou, OMAE2023-102570 (hybrid-system view of PMS faults).

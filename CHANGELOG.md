@@ -27,7 +27,7 @@ on Model System Draft"; deviations in `docs/d42_deviations.md`).
   latency); built-in rule-based baselines `GensetPeakShaving` and `SocChargePlan`.
 - KPI book, paired-run comparison, sweeps, reports and the D4.2 Ch. 8 verdicts
   (`mcpowersimpy run | report | verify | compare | sweep | trace | reports | snapshot | examples`).
-- Scenarios as data (strict schema v1, overlays with root-qualified `extends`); curated examples
+- Scenarios as data (strict schema v1, overlays with root-qualified `extends`); provided examples
   (generic SST vessel without and with EEMS, conventional AC baseline, SST GFM/GFL sequences,
   R/V Gunnerus transit, two-sided scale-up exemplar) and templates, shipped with the package
   (data root `@mcpowersimpy/`); generic data with provenance (`@generic/`, `SOURCES.md`).
@@ -44,7 +44,7 @@ evidence schema 1 and the KPI snapshot format 1.
 
 Every example and template passes `mcpowersimpy verify` (D4.2 Ch. 8 items 1 to 6;
 `docs/verification/examples.md`); every generic scenario closes its energy balance on the
-terminal and the SoC basis and is independent of the order of its units; all curated examples
+terminal and the SoC basis and is independent of the order of its units; all provided examples
 lie within the time-step study bounds (`docs/verification/dt_study.md`); the generic rule-based
 EEMS is assessed by paired runs (`docs/verification/generic_eems.md`); the calibration notebook
 (`notebooks/calibration.ipynb`) reproduces the loss fits and their fit evidence from the generic
@@ -69,7 +69,7 @@ repository and tooling; the core (unit contract, loss closure, lifecycle, L1 net
 multi-rate time base, columnar logging, strict scenario schema); the component models of D4.2
 Ch. 4 with public generic data; the fuel-cell branch; the PMS state machine and the genset PMS;
 the EEMS API, the KPI book and the command line; the load interface with trace import and the
-offline mcsimpy bridge; templates, curated examples and the scale-up exemplar; verification
+offline mcsimpy bridge; templates, provided examples and the scale-up exemplar; verification
 (D4.2 Ch. 8 verdicts, fit evidence, time-step study, generic EEMS); and the release (packaged
 data and examples, case packs, constraints files, calibration notebook). Each stage kept the KPIs
 of the generic scenarios unchanged or reported every change by its cause.

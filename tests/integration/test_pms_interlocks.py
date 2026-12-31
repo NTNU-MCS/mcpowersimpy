@@ -118,7 +118,7 @@ def test_signal_guard_permissive_uses_the_last_committed_step() -> None:
 
 
 def test_reverse_power_protection_trips_after_the_delay() -> None:
-    """Generic reverse-power protection (PowerSysSim Sec. 2.2.6): a genset-formed AC bus feeds a
+    """Generic reverse-power protection: a genset-formed AC bus feeds a
     DC bus through an AFE (Vdc, Q3 allowed). At 2 s a DC injection of 150 kW exceeds the 50 kW DC
     load: the AFE reverses (100 kW into the AFE at dc, p_pu = 0.1). Rule: dc p_pu above 0.05 for
     3 s -> TRIP code reverse_power. The condition holds in the committed row of 2 s (observed at

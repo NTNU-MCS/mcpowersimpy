@@ -1,6 +1,5 @@
 """AC generator set (v1 contract; averaged power port, L1). Not specified in D4.2 Ch. 4;
-equations from the PowerSysSim and HES background notes (diesel gensets, droop and isochronous
-load sharing); used by the generic SST vessel examples. Model reference for the genset in a
+diesel genset with droop and isochronous load sharing; used by the generic SST vessel examples. Model reference for the genset in a
 marine power plant simulator: T. I. Bø et al., "Marine vessel and power plant system simulator",
 IEEE Access 3 (2015) 2065-2079, doi:10.1109/ACCESS.2015.2496122.
 
@@ -304,7 +303,7 @@ class ACGeneratorSet(PlantUnit):
 
     def rated_power_w(self) -> float | None:
         """Rated active power P_n for load sharing and the genset PMS: ``p_rated_for_droop_w``,
-        else ``s_rating_va`` (PowerSysSim: P_n = S_b cos phi_b); None if neither is given."""
+        else ``s_rating_va`` (P_n = S_b cos phi_b); None if neither is given."""
         c = self.cfg
         return c.p_rated_for_droop_w if c.p_rated_for_droop_w is not None else c.s_rating_va
 

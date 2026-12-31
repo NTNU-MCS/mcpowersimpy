@@ -1,7 +1,7 @@
 """Regression: behavior snapshot of the generic SST vessel examples (``sst_vessel`` and
 ``sst_vessel_eems``).
 
-The reference KPIs were captured from the curated examples (v1 models with public data). The
+The reference KPIs were captured from the provided examples (v1 models with public data). The
 snapshot is re-captured (``capture_reference.py``) with a CHANGELOG entry whenever a deliberate
 physics change shifts its KPIs. The SHA-256 of each file is recorded in the reference metadata,
 so a scenario change also requires a deliberate re-capture.

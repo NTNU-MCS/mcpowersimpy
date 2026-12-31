@@ -194,7 +194,7 @@ def share_droop(
 def share_mixed(
     x: float, p0: list[float], k: list[float], lo: list[float], hi: list[float], iso: list[bool]
 ) -> list[float]:
-    """Droop set with isochronous units (PowerSysSim background note: isochronous load sharing).
+    """Droop set with isochronous units (isochronous load sharing).
 
     The isochronous units hold the reference (delta = 0), so the droop units deliver
     clip(p0_j) and the isochronous units share the residual by their own laws. When the

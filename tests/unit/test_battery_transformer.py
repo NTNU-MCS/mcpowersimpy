@@ -1,5 +1,5 @@
 """Battery envelope, thermal state, SoH law, OCV law and terminal-voltage window;
-transformer tap, loss referral and reactive accounting (D4.2 Sec. 4.5 and 4.6, HES note).
+transformer tap, loss referral and reactive accounting (D4.2 Sec. 4.5 and 4.6).
 Hand calculations in the comments; synthetic parameters only."""
 
 from __future__ import annotations
@@ -55,9 +55,9 @@ def test_general_linear_ocv_law_and_per_unit_mirror() -> None:
 @pytest.mark.parametrize(
     ("soc", "dis", "chg"), [(0.2, 0.9, 0.8), (0.5, 0.95, 0.72), (0.8, 1.0, 0.64)]
 )
-def test_pwl_c_rate_envelope_matches_the_hes_coefficients(soc, dis, chg) -> None:
+def test_pwl_c_rate_envelope_matches_its_linear_form(soc, dis, chg) -> None:
     d_plus, d_minus, s_min, s_max, r_max, r_min = 0.1, 0.2, 0.2, 0.8, 1.0, -0.8
-    # HES note: rho- = a s + b (charge, negative), rho+ = c s + d (discharge).
+    # Linear form: rho- = a s + b (charge, negative), rho+ = c s + d (discharge).
     a = -d_minus / (s_max - s_min) * r_min
     b_ = (s_max - (1.0 - d_minus) * s_min) / (s_max - s_min) * r_min
     c = d_plus / (s_max - s_min) * r_max

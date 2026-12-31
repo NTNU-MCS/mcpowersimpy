@@ -1,6 +1,6 @@
 name: KPI reports
 
-# Regenerates the KPI reports of the curated examples and templates (D4.2 Conclusion:
+# Regenerates the KPI reports of the provided examples and templates (D4.2 Conclusion:
 # "continuous-integration recipes that regenerate KPI reports"): run, verify (D4.2 Ch. 8
 # items 1 to 6), report and paired comparisons; the reports are kept as an artifact. The
 # time-step study is long (about 20 min on four cores) and runs on manual dispatch only.
@@ -56,7 +56,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]" -c constraints/py3.12.txt
 
-      - name: Run, verify and report the curated examples and templates
+      - name: Run, verify and report the provided examples and templates
         run: python tools/ci_reports.py --out outputs/ci_reports --jobs 2
 
       - name: Time-step study

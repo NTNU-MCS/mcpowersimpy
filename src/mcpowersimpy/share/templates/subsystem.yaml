@@ -1,6 +1,6 @@
 # Template: subsystem, an LVDC hub fed from an ideal MVDC source through a DAB, with a battery on
 # a DC/DC converter and the LVAC hotel load behind an inverter. Two units regulate LVDC (DAB and
-# BESS converter); `balance_priority` orders them (1 first). v1 model data as in the curated
+# BESS converter); `balance_priority` orders them (1 first). v1 model data as in the provided
 # examples (share/data/generic/SOURCES.md, section "v1 generic examples").
 #   mcpowersimpy run @mcpowersimpy/templates/subsystem.yaml --out outputs/subsystem
 schema_version: 1

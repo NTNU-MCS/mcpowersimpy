@@ -72,9 +72,8 @@ generator loss is visible.
 
 ## Load sharing at L1
 
-PowerSysSim background note (governor droop and isochronous modes) and HES background note
-(static droop-based load sharing). With delta = (f_ref - f) / f_ref, the per-unit frequency drop
-below the reference, and P_n the rated power for droop (`p_rated_for_droop_w`, else
+Static droop-based load sharing with the governor in droop or isochronous mode. With
+delta = (f_ref - f) / f_ref, the per-unit frequency drop below the reference, and P_n the rated power for droop (`p_rated_for_droop_w`, else
 `s_rating_va`):
 
     governor droop:        f = f_nl - (d / 100) (D / P_n) f_ref
@@ -92,7 +91,10 @@ f_ref (1 - (D - p0) / k); f_ref for isochronous units and outside mode `droop`) 
 (metric).
 
 Swing equation, engine lag and governor dynamics (L2) are planned for v1.1 as bus-frequency
-dynamics in the solver, because parallel gensets share one bus frequency.
+dynamics in the solver, because parallel gensets share one bus frequency. An isochronous
+load-sharing gain and bias act on these dynamics only; at L1 the isochronous units reach equal
+per-unit load at f_ref (the law above). `rated_power_w()` returns P_n for the genset PMS
+(`genset_pms.md`).
 
 ## Limits (pu of S_base)
 
@@ -130,27 +132,6 @@ q_out_var)` returns the fuel flow of the plant mapping at a given output (the sa
 above, at the present bus voltage); `plant.producers.sfoc.fuel_rate_model` builds convex fuel
 models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
 
-## Notation and equation differences
-
-- PowerSysSim Rev. E (Skjetne 2025, Sec. 1.2.4) writes the droop governor setpoint as
-  f_sp,j = f_ref,j - (d%-Droop,j / 100) P_j / P_n,j (eq. 18) with f_ref,j the per-unit no-load
-  reference frequency and P_n,j = S_b cos phi_b, and the isochronous setpoint as
-  f_sp,j = f_ref - k_iso (P_j / P_n,j - (1 / N_iso) sum_i P_i / P_n,i) (eq. 19). Parameter
-  names here (no renames): d%-Droop,j = `speed_droop_percent`; f_ref,j (no-load) =
-  `f_no_load_hz` / `f_ref_hz`; the nominal frequency f_ref of eq. 19 and the base of delta =
-  `f_ref_hz`; P_n,j = `p_rated_for_droop_w`, else `s_rating_va` (set `p_rated_for_droop_w` =
-  S_b PF_b for the PowerSysSim base). At L1 the isochronous load-sharing line reaches equal
-  per-unit load at f_ref, the law above; k_iso and the iso bias act on the dynamics only (L2,
-  v1.1). `rated_power_w()` returns P_n,j for the genset PMS (`genset_pms.md`).
-- The PowerSysSim note writes the droop setpoint in per unit, f_sp = f_ref - (d% / 100) P / P_n,
-  and the isochronous setpoint with a load-sharing line,
-  f_sp = f_ref - k_iso (P_j / P_n,j - mean_i P_i / P_n,i). At steady state the isochronous line
-  drives all units to equal per-unit load at f_ref, which is the L1 law above.
-- The HES note uses omega_j = u_j - k_droop p_j with u_j the no-load reference (per unit) and
-  k_droop typically 3 to 5 %; here u_j = f_nl / f_ref and k_droop = d / 100 on the rating P_n.
-- The HES note normalizes the bus load by the installed capacity on the bus; the solver uses SI
-  powers, which is equivalent.
-
 ## Tests
 
 `tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/integration/test_genset_sharing.py` (equal and unequal droops, isochronous, mixed with and without saturation, a saturated droop unit, missing rating), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`), `tests/unit/test_generator_loss.py` (generator loss by hand at 0.05, 0.5 and 1.0 pu, the efficiency table above, rating, standby and off, mechanical fuel on the engine rating, contract sweep, exclusivity, run record and report).
@@ -165,8 +146,3 @@ models from it for EEMS strategies (`docs/modules/sfoc_convex.md`).
 - Not specified in D4.2 Ch. 4; generator model of the generic SST vessel examples.
 - T. I. Bø et al., "Marine vessel and power plant system simulator", IEEE Access 3 (2015)
   2065-2079, doi:10.1109/ACCESS.2015.2496122 (model reference).
-- R. Skjetne, "Power system simulator design", technical report Rev. E, NTNU IMT, 9 Oct 2025
-  (Sec. 1.1 notation and bases, Sec. 1.2.4 speed control, eqs. 18 and 19).
-- PowerSysSim background note (`PowerSysSim_Saber_Modeling_DRAFT.tex`, speed control: droop and
-  isochronous modes); HES background note (`HESmdl`, static load-sharing equations based on droop
-  curves).

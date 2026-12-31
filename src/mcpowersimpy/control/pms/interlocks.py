@@ -8,7 +8,7 @@ one step later, at t + dt); for a rule with only state, tie and bus guards, the 
 is observed. The actions are applied once at the first step t with t - t_0 >= delay_s; the rule
 re-arms when a guard no longer holds. Example (dt = 1 s): a signal condition from 2 s with a
 3 s delay fires at 5 s; with delay 0 it fires at 3 s (one-step detection lag). Examples: a trip cascade (state guard ``FAULT`` of unit X, action ``STOP`` or
-``TRIP`` of unit Y, delay 0) and protection functions on signals (PowerSysSim Sec. 2.2.6: for
+``TRIP`` of unit Y, delay 0) and protection functions on signals (for
 example reverse power, a genset port power above a threshold into the genset for t s, then
 ``TRIP``). Signal guards read the last committed step.
 

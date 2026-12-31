@@ -22,7 +22,7 @@ tests of each part, with references.
 | [Logging](modules/logging.md) | output files and the run record |
 | [Command line](modules/cli.md) | `run`, `verify`, `report`, `compare`, `sweep`, `trace`, `reports`, `snapshot`, `examples` |
 | [KPI book](modules/kpi_book.md) | energy, fuel, emissions, storage and supply KPIs |
-| [Verification](modules/verification.md) | the D4.2 Ch. 8 "verified" list (`mcpowersimpy verify`) |
+| [Verification](modules/verification.md) | the "verified" list of D4.2 Ch. 8 (`mcpowersimpy verify`) |
 | [Loss models](modules/loss_models.md) | converter loss and efficiency models and fits |
 
 ## Power management and energy management
@@ -31,9 +31,9 @@ tests of each part, with references.
 |---|---|
 | [PMS state machine](modules/pms_fsm.md) | sequences, plant operations, guards and interlocks |
 | [Genset PMS](modules/genset_pms.md) | load-dependent genset start and stop |
-| [EEMS API](modules/eems_api.md) | strategy plugin API 1.0 |
+| [EEMS API](modules/eems_api.md) | EEMS strategy plugin API 1.0 |
 | [Built-in strategies](modules/supervisors.md) | the command interface, `SocChargePlan` |
-| [Genset peak shaving](modules/genset_peak_shaving.md) | the generic rule-based EEMS |
+| [Genset peak shaving](modules/genset_peak_shaving.md) | A generic rule-based EEMS |
 | [Convex fuel models](modules/sfoc_convex.md) | fuel models for optimizing strategies |
 
 ## Units

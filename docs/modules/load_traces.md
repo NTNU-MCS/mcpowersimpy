@@ -13,7 +13,7 @@ an external load model: any tool that writes a time-stamped table can drive the 
 - Sec. 4.7.1, propulsion electric load: p_prop,cons = sat(p_prop,dem, p_min, p_max),
   p_prop,unserved = max(0, p_prop,dem - p_prop,cons), drive loss, one load per propulsor.
 - Sec. 4.7.2, offline coupling: a precomputed P_prop,dem(t) replayed into the simulator.
-  Online co-simulation is planned for v1.1 (`d42_deviations.md`, No. 24).
+  Online co-simulation is planned for a future release (`d42_deviations.md`, No. 24).
 
 ## Trace format (`trace_version` 1)
 

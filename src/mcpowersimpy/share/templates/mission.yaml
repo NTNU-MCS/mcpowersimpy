@@ -1,4 +1,4 @@
-# Template: mission. The complete SST system of the curated example sst_vessel_eems (with BESS),
+# Template: mission. The complete SST system of the provided example sst_vessel_eems (with BESS),
 # driven by a shaft power trace through the propulsion drive chain, with a PMS sequence that
 # brings the BESS branch online (grid-following, D4.2 Sec. 5.2) and an EEMS strategy selected by
 # its registered name (EEMS API, docs/modules/eems_api.md: GensetPeakShaving, SocChargePlan or a

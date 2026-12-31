@@ -131,7 +131,7 @@ class BusSpec(Strict):
 
 class TieSpec(Strict):
     """Bus tie. Closing it while both sides are energized needs their setpoints in synchronism
-    (|v_a - v_b| <= sync_dv_pu, |f_a - f_b| <= sync_df_pu; PowerSysSim Sec. 2.3.3, InSynch).
+    (|v_a - v_b| <= sync_dv_pu, |f_a - f_b| <= sync_df_pu; InSynch).
     The defaults are illustrative, not from a standard."""
 
     name: Name
@@ -709,7 +709,7 @@ class SequenceSpec(Strict):
 
 
 class PmsInitialSpec(Strict):
-    """Initial condition (PowerSysSim Sec. 2.1.1): ``black_bus`` (state IDLE) or ``live_bus``
+    """Initial condition: ``black_bus`` (state IDLE) or ``live_bus``
     (the plant configured running; with sequences, state RUN of ``sequence``)."""
 
     case: Literal["black_bus", "live_bus"] = "black_bus"
@@ -765,7 +765,7 @@ class GensetGroupSpec(Strict):
     """Genset group managed by the genset PMS (load-dependent start/stop).
 
     ``units``: gensets in standby (start) order I_stdby; stops take the last connected one.
-    Start (PowerSysSim Sec. 2.2.6): START (engine start, the unit's ``precharge_s``), then
+    Start: START (engine start, the unit's ``precharge_s``), then
     synchronization in READY for ``sync_s`` (StartSynch to InSynch; an L1 simplification), then
     RUN (close breaker). Stop: offload for ``offload_s`` (derating 0, the others take the load),
     then STOP (open breaker; engine stop with the unit's ``stopping_s``). ``n_min``: least number

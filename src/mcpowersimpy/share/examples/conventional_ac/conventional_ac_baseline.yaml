@@ -1,4 +1,4 @@
-# Curated example (v1 models with public data). Model data and sizing rules:
+# Provided example (v1 models with public data). Model data and sizing rules:
 # share/data/generic/SOURCES.md, section "v1 generic examples". README.md in this folder.
 schema_version: 1
 meta:

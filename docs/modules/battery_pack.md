@@ -55,7 +55,7 @@ discretization with the loss of the step held:
     T <- T_amb + R_th P_loss + (T - T_amb - R_th P_loss) exp(-dt / (R_th C_th))
 
 SoH law (optional `soh_model: {type: wang2011}`), the generalized life model of Wang et al.
-(2011) as used in the HES background note, at cell level:
+(2011), at cell level:
 
     dC_loss = B(r, T) Ah^z,  B(r, T) = A(r) exp((-E_a + b r) / (R T)),  h = 1 - dC_loss
     r = i / Q_nom (pack C-rate, equal to the cell C-rate),  dAh = r C_cell dt / 3600 (discharge)
@@ -64,8 +64,8 @@ SoH law (optional `soh_model: {type: wang2011}`), the generalized life model of 
 A(r) is interpolated in `a_points` or read from `a_points_file` (CSV columns `c_rate`, `a_pu`;
 exactly one is required; per unit, the published percent values / 100; generic data set
 `share/data/generic/battery/wang2011_lfp_life_model.csv` from Table 3 of the source),
-E_a = 31 700 J/mol, b = 370.3 J/(mol C-rate), z = 0.55, C_cell = 2 Ah (the cell of the source,
-as recommended in the HES note), T from the thermal state or `temperature_c`. Charging does not
+E_a = 31 700 J/mol, b = 370.3 J/(mol C-rate), z = 0.55, C_cell = 2 Ah (the cell of the source),
+T from the thermal state or `temperature_c`. Charging does not
 age the cell in this law. **The constants are for LiFePO4 (graphite/LFP) cells and must be
 refitted for other chemistries, for example NMC.**
 
@@ -113,10 +113,10 @@ with SoH):
     I_dis,max = f(T) min(i_discharge_max_a, rho+(s) q_nom_ah, (v_oc - v_p - v_b,min) / r0)
     I_chg,max = f(T) min(i_charge_max_a,    rho-(s) q_nom_ah, (v_b,max - v_oc + v_p) / r0)
 
-- PWL C-rate envelope (optional `c_rate_envelope`, HES note): with x = (s - s_min)/(s_max - s_min)
+- PWL C-rate envelope (optional `c_rate_envelope`): with x = (s - s_min)/(s_max - s_min)
   clipped to [0, 1], rho+(s) = r_max ((1 - D+) + D+ x) and rho-(s) = r_min (1 - D- x), where
-  r_max = c_discharge_max, r_min = c_charge_max, D+ = delta_discharge, D- = delta_charge. These
-  equal the HES lines rho+ = c s + d and rho- = a s + b. Without the envelope the limits are flat.
+  r_max = c_discharge_max, r_min = c_charge_max, D+ = delta_discharge, D- = delta_charge. In linear
+  form these are rho+ = c s + d and rho- = a s + b. Without the envelope the limits are flat.
 - Terminal-voltage window (optional v_term_min_v, v_term_max_v): the current that keeps v_b in
   the window. This is the battery-side CV mode of D4.2 at L1 (current taper near the limit).
 - Temperature derating (optional `thermal.derating`, [[T, f], ...]): f(T) linear, end values held.
@@ -143,36 +143,32 @@ capacity, no thermal state and no SoH law.
 - D4.2 Sec. 4.5 gives ds/dt = -r / (3600 h) with r = I_b / C_nom and, in the SoC dynamics,
   ds/dt = -I_b / Q_nom without h; it also defines r by I_b / C_nom and by P_b / Q_nom (Q as
   energy). Adopted: ds/dt = -eta I / (3600 h Q_nom), C-rate limits on the current
-  r = I / Q_nom (Ah). The HES note's power form P_b = r Q_nom (Q in kWh) is equivalent at
-  nominal voltage and is not modeled separately (`docs/d42_deviations.md`).
+  r = I / Q_nom (Ah) (`docs/d42_deviations.md`).
 - D4.2 discretizes the thermal state with explicit Euler; the exact discretization is used
   (deviation No. 2).
-- The HES note sums the capacity loss of each discharge interval, dC_j = B (A_h,j)^z. Because
+- Summing the capacity loss of each discharge interval, dC_j = B (A_h,j)^z, is not used: because
   z < 1, this sum grows when the same throughput is split into more intervals (by n^(1-z) for n
   equal steps), so the result depends on the time step. The equivalent-throughput form above
-  equals B (sum Ah)^z at constant conditions for any step (`docs/d42_deviations.md`).
+  equals B (sum Ah)^z at constant conditions for any step (`docs/d42_deviations.md`, No. 10).
 - Wang et al. (2011), Table 3, call the pre-exponential factor B (Q_loss in %: 31 630 at C/2,
-  21 681 at 2C, 12 934 at 6C, 15 512 at 10C); the HES note calls it A and divides by 100 for
-  per unit (316.30, 216.81, 129.34, 155.12). Here it is A(r) (`a_points`) and b is the C-rate
-  coefficient of the exponent (370.3 J/(mol C-rate)). The HES note's 189.34 at 6C is a typo
-  (checked against Table 3). No A(r) table is built into the code; the generic values with
+  21 681 at 2C, 12 934 at 6C, 15 512 at 10C). Here it is A(r) (`a_points`), in per unit (the
+  percent values / 100: 316.30, 216.81, 129.34, 155.12), and b is the C-rate coefficient of the
+  exponent (370.3 J/(mol C-rate)). No A(r) table is built into the code; the generic values with
   provenance are in `share/data/generic/battery/wang2011_lfp_life_model.csv`.
 - A(r) is not monotonic in the C-rate (A(10 C) > A(6 C)). It is interpolated linearly between
   the table points without any monotonicity assumption and held constant outside the table.
 - Source definition of the throughput: Ah = cycle number x DOD x full cell capacity, with the
   2.2 Ah cells derated to 2.0 Ah; hence C_cell = 2 Ah.
-- D4.2 writes the C-rate envelope bounds r^-(s), r^+(s); the HES note uses rho^-, rho^+ and
-  r_min < 0 for the charge limit. The parameters are magnitudes (c_charge_max > 0).
+- D4.2 writes the C-rate envelope bounds r^-(s), r^+(s); here they are rho^-, rho^+. The
+  parameters are magnitudes (c_charge_max > 0).
 
 ## Tests
 
-`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against the HES coefficients, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`).
+`tests/unit/test_contract_suite.py` (sign, loss closure, limits, channels, finite outputs, mode and parameter rejection), `tests/unit/test_plant_units.py` (hand calculations and limits), `tests/unit/test_battery_transformer.py` (OCV law and mirrors, envelope against its linear form, thermal closed form and exact steps, derating, SoH closed form and time-step independence, SoC with h, terminal-voltage window, all features under the contract), `tests/unit/test_battery_ecm.py` (pack values at SOH 92 %, 25 degC, SOC 50 % by hand, inline and file coefficients, clamping, temperature source, per-step evaluation, constant default bit-identical, contract sweep, Ghimire cross-check), `tests/unit/test_plant_golden.py` (golden values at fixed operating points, a regression reference in `tests/unit/reference/plant_golden.json`).
 
 ## References
 
 - D4.2 Sec. 4.5 (battery energy storage system).
-- HES background note (`HESmdl`, Sec. "BESS C-rate and SoC constraints" and "BESS degradation"):
-  PWL C-rate envelope, cell-level use of the life model.
 - N. P. Reddy, R. Skjetne, O. S. Os, D. Papageorgiou, IEEE J. Emerg. Sel. Topics Ind.
   Electron. 5 (2024) 149-166, doi:10.1109/JESTIE.2023.3331230 (constant-resistance first-order
   battery model, the default `ecm: constant`).

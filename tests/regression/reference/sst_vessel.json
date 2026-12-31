@@ -1,21 +1,21 @@
 {
   "metadata": {
     "case_set": "sst_vessel",
-    "captured_utc": "2026-12-29T08:19:09+00:00",
-    "git_commit": "aec9f6a8e6f709360b05d781f89a2f105d448178",
+    "captured_utc": "2026-12-31T13:55:49+00:00",
+    "git_commit": "3ce380e4489ff6115f3cdb5d12093e8d716fb435",
     "src_dirty": true,
-    "note": "Commit G: documentation cleanup; scenario comments reworded, KPIs unchanged.",
+    "note": "Review edits: scenario comments reworded (provided examples), KPIs unchanged.",
     "python": "3.12.3",
     "numpy": "2.5.5",
     "platform": "Windows-11-10.0.26300-SP0",
     "scenarios": {
       "sst_vessel": {
         "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel.yaml",
-        "sha256": "38f234e0657eb3bc581b152aa72ee9c43bb317a9b103aadf3d1d22d29359e9e2"
+        "sha256": "485fc736fb8740b70c8939b87eea07a279cf6d0cd50c7d16ba52a64dbb9bc56d"
       },
       "sst_vessel_eems": {
         "path": "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel_eems.yaml",
-        "sha256": "2ea977d1ef07a289620f0a3c3eaf34a7a1b67edadefb8a4e04fa735e9d2e74dd"
+        "sha256": "08b13923c66bb4e5298022820d593b2537185eb6292cbda13f0c4e851670bfae"
       }
     }
   },

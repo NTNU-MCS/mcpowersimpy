@@ -9,7 +9,7 @@ imported only when the bridge runs:
 Vessel: ``GunnerusManeuvering3DoF(dt, method)`` (3-DOF maneuvering model, zero frequency),
 state eta = [N, E, psi], nu = [u, v, r], input tau = [X, Y, N], current U_c flowing toward the
 NED direction beta_c. mcsimpy returns motion for given forces; it does not return a demanded
-power (D4.2 deviation No. 25). Per integration step k (t_k = k h, values at the step start, tau
+power (D4.2 deviation No. 24). Per integration step k (t_k = k h, values at the step start, tau
 held over the step):
 
     speed PI on X:     e_u = u_ref(t_k) - u,  X_raw = k_p e_u + k_i I,  X = sat(X_raw, X_min, X_max)

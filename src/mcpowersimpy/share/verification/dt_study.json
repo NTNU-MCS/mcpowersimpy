@@ -16,7 +16,7 @@
  },
  "scenarios": {
   "src/mcpowersimpy/share/examples/conventional_ac/conventional_ac_baseline.yaml": {
-   "sha256": "43402d72f6f2b247d3d7bb9f05675e5a8dedd7a1a6afe091c9cef019ed12e6c3",
+   "sha256": "0ebe7a8b7a26e718a7313119678db757f2a5431f29dd7071f423ffc7a6ece03e",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 3.9e-06 % of dt 0.25 s for dt <= 2 s",
@@ -224,7 +224,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/scale_up/scale_up.yaml": {
-   "sha256": "0260cca6b8c387f349a441d70327890fa32f909918b63f197a04c8899a6e24d4",
+   "sha256": "0e4502357d95426953758cf976cff389250c4b09db7a86a282decbcec37ef5a5",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 0.044 % of dt 0.25 s for dt <= 2 s",
@@ -354,7 +354,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/scale_up/scale_up_degraded.yaml": {
-   "sha256": "ea0ed5d684b337f678caaa6be865608b8e27e35942edc436ab57fe86b3dba10a",
+   "sha256": "c4288c73994c8f33d577e9cbce17d232ab2c766245fdd837467b6e8f3d402088",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 0.046 % of dt 0.25 s for dt <= 2 s",
@@ -484,7 +484,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/scale_up/scale_up_eems.yaml": {
-   "sha256": "33007da66178073e3d0970c531e0266959618ceb702d0e316d10c363c6452e79",
+   "sha256": "68fa48c1edd6f7161388fa563fc6fbdf5d16324cddf3a613e16e1792fa3c44ce",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 0.045 % of dt 0.25 s for dt <= 2 s",
@@ -615,7 +615,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/sst_sequences/sst_gfl_sequence.yaml": {
-   "sha256": "c653f8b289e0d90b37c5273db0c54eeb829d8973eddd0ab99dd25ea2ed3af9af",
+   "sha256": "587ff38e07971715f0a389c97c18209f87caa188094187eac1740abfb3d85c75",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 3.5e-13 % of dt 0.25 s for dt <= 1 s; dt 2 s without bounds (events off the 2 s grid)",
@@ -737,7 +737,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/sst_sequences/sst_gfm_sequence.yaml": {
-   "sha256": "2246fc0e4d4ff96089479d01ae41ec58adb025efa74b557fe20765698a358983",
+   "sha256": "826e40a36747fa574e45d2422a9bd5dbae2f27c541852f85cd5242866155044f",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 0 % of dt 0.25 s for dt <= 1 s; dt 2 s without bounds (events off the 2 s grid)",
@@ -859,7 +859,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel.yaml": {
-   "sha256": "01d7fe554086d946404388247c00413cf2cb4bb6595693f5f334e82086ea654d",
+   "sha256": "a384ae1dfe83943180b4bfd06f6aab98256479ac081ae8210cf4d086a99ce84f",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 1.5e-05 % of dt 0.25 s for dt <= 2 s",
@@ -963,7 +963,7 @@
    }
   },
   "src/mcpowersimpy/share/examples/sst_vessel/sst_vessel_eems.yaml": {
-   "sha256": "747e8c19c917ebcf3e70588b73e91944c304b1c01e4194b1af6c7fe9f65239cc",
+   "sha256": "960b702944e0a1a6d717dd14f234683386d466b93d596182ada29ae7e9eafb23",
    "verdict": "PASS",
    "fails": [],
    "summary": "specific fuel within 0.00016 % of dt 0.25 s for dt <= 2 s",

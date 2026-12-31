@@ -72,7 +72,7 @@ Q3), `p_max_pu`, `q_ref_pu`, `q_min_pu`, `q_max_pu`, `ramp_p_pu_per_s`, `ramp_q_
 ## Efficiency data of the examples
 
 AFE efficiency: proxy from Ghimire 2022 diode-rectifier data; no public MV AFE curve found; to be
-replaced when one is available. The curated examples and templates use
+replaced when one is available. The provided examples and templates use
 `share/data/generic/rectifier/ghimire2022_diode_rectifier_eta_vs_load.csv` as a `pwl_csv_1d` curve on
 the AFE rating (`rating_w`), in both power directions (no public inverter-mode data). A diode
 rectifier has no switching loss, so the proxy is optimistic for an active front end. The Ghimire

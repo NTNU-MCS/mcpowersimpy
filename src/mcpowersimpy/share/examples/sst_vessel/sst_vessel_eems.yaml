@@ -1,4 +1,4 @@
-# Curated example: generic SST vessel with an LVDC BESS and the generic rule-based EEMS
+# Provided example: generic SST vessel with an LVDC BESS and the generic rule-based EEMS
 # (GensetPeakShaving). Overlay of sst_vessel.yaml: the BESS bus, its DC/DC converter and the
 # battery are added, the DAB takes the first LVDC balancing priority, and the EEMS shaves the
 # genset load above 0.78 of its rating, recharges below 0.70 up to 0.70 towards SoC 0.5, supports

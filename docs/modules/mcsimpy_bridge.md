@@ -2,8 +2,8 @@
 
 Module: `mcpowersimpy.loads.mcsimpy_bridge`. Command:
 `mcpowersimpy trace mcsimpy SPEC --out FILE`. D4.2 Sec. 4.7.2 and 6.5 (offline coupling to a
-hydrodynamic model), App. A (module name). Online co-simulation is planned for v1.1
-(`d42_deviations.md`, No. 24).
+hydrodynamic model), App. A (module name). Online co-simulation is planned for a
+future release (`d42_deviations.md`, No. 24).
 
 ## Installation
 
@@ -27,7 +27,7 @@ complete and gives no guarantee for the validity of the vessel models.
 
 ## Bridge
 
-mcsimpy returns motion for given forces, not a demanded power (No. 25). Per integration step k
+mcsimpy returns motion for given forces, not a demanded power (No. 24). Per integration step k
 (t_k = k h; values at the step start; tau held over the step):
 
     speed PI on X:    e_u = u_ref(t_k) - u
@@ -105,7 +105,7 @@ effect on it. The bridge uses mcsimpy as published and does not patch it.
 ## Not modeled
 
 Power of the yaw moment actuators, thrust allocation and thruster power in DP mode, wave added
-resistance (zero-frequency model), propeller and shaft dynamics (No. 26).
+resistance (zero-frequency model), propeller and shaft dynamics are not modeled.
 
 ## Tests
 

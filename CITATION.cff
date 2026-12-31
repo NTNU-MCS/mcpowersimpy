@@ -32,7 +32,14 @@ references:
   - type: report
     title: "D4.2 Report on Model System Draft"
     authors:
-      - name: "STEESMAT consortium"
+      - family-names: Sakhrieh
+        given-names: Saber
+      - family-names: Kamizoulis
+        given-names: Christos
+      - family-names: Zadeh
+        given-names: Mehdi
+      - family-names: Skjetne
+        given-names: Roger
     notes: "Horizon Europe project STEESMAT, grant agreement No. 101192740; specification of the simulator."
   - type: conference-paper
     title: "Modular Scenario-Driven Simulator for Hybrid-Electric Ship Power Systems"
@@ -42,6 +49,6 @@ references:
       - family-names: Skjetne
         given-names: Roger
     conference:
-      name: "DeWaTra 2026"
+      name: "1st International Conference on Decarbonising Waterborne Transportation (DEWATRA 2026)"
     year: 2026
     notes: "Earlier version of the simulator."

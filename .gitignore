@@ -19,6 +19,6 @@ outputs/
 *.zip
 *.7z
 
-# Project case packs (confidential partner data, never tracked)
+# Project case packs (confidential data)
 data/STEESMAT/
 scenarios/STEESMAT/

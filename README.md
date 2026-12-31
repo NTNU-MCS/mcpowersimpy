@@ -5,7 +5,7 @@ written in Python. Systems are described as scenario files (YAML): buses, units 
 producers, power converters, power consumers and energy storage devices), the power management
 system (PMS), the energy management strategy (EEMS) and load profiles. A run produces bus
 balances, per-unit losses, fuel, emissions and storage KPIs with a recorded provenance of all
-input data, and every run can be verified against the D4.2 Ch. 8 "verified" list.
+input data, and every run can be verified against a "verification" list.
 
 Version 1.0. Documentation:
 [docs/README.md](https://github.com/NTNU-MCS/mcpowersimpy/blob/main/docs/README.md) (index) and the
@@ -32,22 +32,21 @@ that CI tests with.
 
 ## Quickstart
 
-The curated examples and templates are part of the package (data root `@mcpowersimpy/`), so
-they run from any folder:
+The provided examples and templates are part of the package (data root `@mcpowersimpy/`), so they run from any folder:
 
 ```bash
 mcpowersimpy examples                    # list them; --copy DIR copies them for editing
 
-# 6 h generic SST vessel mission: run.json (with the KPI book) and timeseries.parquet
+# 6 h generic SST vessel mission: run.json (with KPI book) and timeseries.parquet
 mcpowersimpy run @mcpowersimpy/examples/sst_vessel/sst_vessel.yaml --out outputs/sst_vessel
 
-# D4.2 Ch. 8 verdicts (items 1 to 6) of that run folder: verify.json, verify.md
+# Verification list: verdicts (items 1 to 6) of that run folder: verify.json, verify.md
 mcpowersimpy verify outputs/sst_vessel
 
 # Report (KPI book, power flow, event log, plots, verification)
 mcpowersimpy report outputs/sst_vessel
 
-# Paired runs (D4.2 Ch. 8): baseline vs the generic rule-based EEMS, gains and fairness checks
+# Paired runs: compare two runs (for example the baseline and the generic rule-based EEMS) with gains and fairness checks
 mcpowersimpy run @mcpowersimpy/examples/sst_vessel/sst_vessel_eems.yaml --out outputs/sst_vessel_eems
 mcpowersimpy compare outputs/sst_vessel outputs/sst_vessel_eems --out outputs/sst_vessel_pair
 
@@ -63,7 +62,7 @@ mcpowersimpy trace mission @mcpowersimpy/templates/load_profile.mission.yaml \
     --out outputs/traces/transit.csv
 ```
 
-An R/V Gunnerus trace can be regenerated with the optional mcsimpy package
+An R/V Gunnerus trace can be regenerated with the sister package mcsimpy
 (`pip install git+https://github.com/NTNU-MCS/mcsimpy.git@55af1b3`;
 `mcpowersimpy trace mcsimpy @mcpowersimpy/examples/gunnerus/gunnerus_transit.mission.yaml`).
 
@@ -81,7 +80,7 @@ src/mcpowersimpy/
   reporting/     report, compare, sweep, batch reports, KPI snapshots
   verification/  D4.2 Ch. 8 verdicts, fit evidence, dt-study record
   share/         shipped with the package (data root @mcpowersimpy/):
-    examples/      curated, documented cases (generic SST vessel without and with EEMS,
+    examples/      provided, documented cases (generic SST vessel without and with EEMS,
                    conventional AC baseline, SST GFM/GFL sequences, R/V Gunnerus transit,
                    two-sided scale-up exemplar with a degraded configuration and a BESS
                    ride-through); catalog in share/README.md
@@ -129,7 +128,8 @@ Please cite the software ([CITATION.cff](https://github.com/NTNU-MCS/mcpowersimp
 S. Sakhrieh, C. Kamizoulis, M. Zadeh and R. Skjetne, "mcpowersimpy: a generic, transparent
 system-level simulator of hybrid ship power systems", version 1.0, 2026. The earlier version of
 the simulator is described in S. Sakhrieh and R. Skjetne, "Modular Scenario-Driven Simulator for
-Hybrid-Electric Ship Power Systems", DeWaTra 2026.
+Hybrid-Electric Ship Power Systems", in Proceedings of the 1st International Conference on
+Decarbonising Waterborne Transportation (DEWATRA 2026).
 
 ## Acknowledgement
 

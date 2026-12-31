@@ -233,7 +233,7 @@ def test_static_check_rejects_a_follower_before_its_balancer() -> None:
 
 
 def test_static_check_rejects_a_tie_merging_two_grid_forming_units() -> None:
-    """Two AC sources in Vf on buses joined by a tie action: no droop set (PowerSysSim 2.3.3)."""
+    """Two AC sources in Vf on buses joined by a tie action: no droop set."""
     ac = {"kind": "AC", "v_base_v": 690.0, "s_base_va": 1.0e6, "f_base_hz": 50.0}
     d = {
         "schema_version": 1,

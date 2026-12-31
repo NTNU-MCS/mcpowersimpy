@@ -12,7 +12,7 @@ Timeline (both, 200 s): PMS start at 1 s, loads on at 60 s, power requests at 80
 150 s. Every unit starts in lifecycle state OFF (GFL: except the genset); lifecycle timers and
 step timeouts are synthetic illustrative values.
 
-These are the curated, v1-model versions of the test fixtures
+These are the provided, v1-model versions of the test fixtures
 `tests/fixtures/scenarios/systems/sst_gfm_start_stop.yaml` and `sst_gfl_start_stop.yaml` (same
 sequences and timeline): battery from Tran et al. (2021) at SOH 92 %, 25 degC, SOC 50 % (242s63p),
 BESS DC/DC Ghimire boost and buck, DAB Chen et al. (2023), AFE efficiency from the Ghimire 2022

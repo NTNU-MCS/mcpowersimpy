@@ -81,12 +81,12 @@ override). The pack's evidence is written by `python tools/fit_loss.py --manifes
 
 ## Time-step sensitivity (item 5)
 
-`tools/dt_study.py` runs every curated example at dt = 0.25, 0.5, 1 and 2 s over a common
+`tools/dt_study.py` runs every provided example at dt = 0.25, 0.5, 1 and 2 s over a common
 horizon and writes `docs/verification/dt_study.md` and `dt_study.json` (method and bounds in the
 tool docstring). `verify` looks up the record by the scenario fingerprint (SHA-256 over the LF
 SHA-256 of the scenario chain): PASS or FAIL as recorded; a scenario without a current record
-(edited after the study, or not a curated example) is PASS (flagged) when it is otherwise
-finite and converged. `tests/system/test_examples.py` checks that every curated example has a
+(edited after the study, or not a provided example) is PASS (flagged) when it is otherwise
+finite and converged. `tests/system/test_examples.py` checks that every provided example has a
 current record.
 
 ## Continuous integration

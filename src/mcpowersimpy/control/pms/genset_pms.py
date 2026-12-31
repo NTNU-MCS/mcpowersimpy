@@ -28,10 +28,10 @@ minimizes the online capacity P_b^T c (eq. 8 with rho = 1), found exactly by enu
 and one is stopped when a smaller subset of the online set is feasible with the load raised by
 ``stop_margin`` for ``stop_delay_s`` (the last connected genset outside that subset).
 
-Start and stop of a genset (PowerSysSim Sec. 2.2.6): START (engine start, the unit's
+Start and stop of a genset: START (engine start, the unit's
 ``precharge_s``), StartSynch in READY, InSynch after ``sync_s`` (synchronization as a timer, an
 L1 simplification), Close-breaker = RUN in the unit's configured sharing mode (droop or
-isochronous). Stop: offload before stop (PowerSysSim Sec. 2.2.6) as a ramp of the derating
+isochronous). Stop: offload before stop as a ramp of the derating
 factor over ``offload_s``: with P_0 the power the genset delivered at the stop decision and
 P_w its delivery window without ramp limits (the base of the derating), the factor is
 

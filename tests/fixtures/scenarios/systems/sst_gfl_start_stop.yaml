@@ -1,6 +1,6 @@
 # Generic SST chain started and stopped in grid-following mode by the PMS state machine.
 # Sequence after D4.2 Sec. 5.2, Table 3 (GFL start/stop). The MVAC grid is formed by a genset
-# (live bus, PowerSysSim Sec. 2.1.1) through the generic transformer; the AFE follows it and holds
+# (live bus) through the generic transformer; the AFE follows it and holds
 # MVDC (Vdc), the DAB follows a power reference (P), the BESS converter holds LVDC (Vdc), the FC
 # converter follows a power reference (P). Stop sequence: D4.2 Table 3 lists "STOP non-isolated
 # LVDC" in steps 2 and 3 and no stop of the isolated LVDC converter; here step 2 stops the DAB and

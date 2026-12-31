@@ -23,7 +23,7 @@ The constraints files list the library versions that CI tests with.
   `python tools/kpi_snapshot.py compare OLD NEW --rel 0`); list every changed, removed and new key
   in the pull request. A deliberate change of the regression reference
   (`tests/regression/reference/`) needs a CHANGELOG entry.
-- Examples and templates stay verified (`mcpowersimpy reports`); a change to a curated example
+- Examples and templates stay verified (`mcpowersimpy reports`); a change to a provided example
   also regenerates the time-step study (`python tools/dt_study.py`).
 
 ## New unit models
@@ -46,10 +46,6 @@ cited, or are synthetic and labeled as such; each has an entry in its `SOURCES.m
 license, date, processing). Project or partner data never enter this repository: they belong in a
 separate case pack (`docs/case_packs.md`). Synthetic data used only by tests go to
 `tests/fixtures/data/`.
-
-## Writing style for docs
-
-Concise, formal and declarative; future work in hedged wording ("is planned to").
 
 ## License
 

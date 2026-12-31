@@ -9,7 +9,7 @@ Checks before a command takes effect:
 - lifecycle legality of the unit (``core.lifecycle``);
 - start permissives (D4.2 Sec. 5.2.1): a START or RUN command to a unit with guards in
   ``pms.permissives`` is accepted only if all of them hold (``control.pms.guards``);
-- tie close (PowerSysSim Sec. 2.3.3, bus-tie breaker): if both sides are energized, their
+- tie close (bus-tie breaker): if both sides are energized, their
   voltage and frequency setpoints must agree within the tie's ``sync_dv_pu`` and ``sync_df_pu``
   (InSynch at L1); a dead side is energized by the close (dead-bus closing). The close is also
   rejected if the merged island would have no valid balancing set (for example two ``Vf``

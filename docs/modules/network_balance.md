@@ -53,7 +53,7 @@ non-decreasing in x.
 passive elements that are not two-ports, islands that join AC and DC buses, droop units mixed with
 other balancing units, several balancing units without distinct priorities or droop laws,
 several balancing units on one AC island that do not form a droop (or isochronous) set (two
-voltage sources forming one AC bus need a sharing law, PowerSysSim Sec. 2.3.3), and
+voltage sources forming one AC bus need a sharing law), and
 islands with running units but no balancing unit. Construction rejects unknown buses, port kinds
 that differ from the bus kind, ties between buses of different kind and duplicate names. The
 topology is rebuilt every step, so tie, mode, regulated-port and lifecycle changes take effect

@@ -19,7 +19,7 @@
 #   1100 s 1400 kW, n = 3: 0.467, above 0.45, no stop
 #   1300 s 900 kW,  n = 3: 0.30 <= 0.45 for 60 s -> stop genset3
 #   1500 s 400 kW,  n = 2: 0.20 <= 0.30 for 60 s -> stop genset2
-# Genset start (PowerSysSim Sec. 2.2.6): engine start 10 s (precharge_s), synchronization 5 s
+# Genset start: engine start 10 s (precharge_s), synchronization 5 s
 # (sync_s), close breaker; stop: offload 5 s, open breaker, engine stop 30 s (stopping_s).
 # Timers are synthetic illustrative values. Genset data as the generic conventional AC baseline
 # (generic, provenance in share/data/generic/SOURCES.md); droop 4 %, equal per-unit sharing.

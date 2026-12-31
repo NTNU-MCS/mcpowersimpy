@@ -35,7 +35,7 @@ def _verified(path: Path):
     problems, report = verify_run(scenario, outputs)
     assert problems == []
     assert abs(report["closure_rel"]) <= CLOSURE_TOL
-    # D4.2 Ch. 8 verdicts: no FAIL; item 5 PASS for the curated examples (dt study).
+    # D4.2 Ch. 8 verdicts: no FAIL; item 5 PASS for the provided examples (dt study).
     res = verify(scenario, outputs, fingerprint_sha=chain_fingerprint(path))
     assert res["verified"], {k: v["verdict"] for k, v in res["items"].items()}
     if path.is_relative_to(EXAMPLES):
@@ -43,8 +43,8 @@ def _verified(path: Path):
     return outputs, report
 
 
-def test_dt_study_covers_every_curated_example() -> None:
-    """The dt-study record holds every curated example with its current fingerprint (rerun
+def test_dt_study_covers_every_provided_example() -> None:
+    """The dt-study record holds every provided example with its current fingerprint (rerun
     ``tools/dt_study.py`` after editing an example), and all are within the bounds."""
     rec = json.loads(
         (REPO_ROOT / "src/mcpowersimpy/share/verification/dt_study.json").read_text(

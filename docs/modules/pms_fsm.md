@@ -66,12 +66,12 @@ state, assuming each step completes (START with `run_when_ready` gives RUN, STAR
 STOP OFF, ties and modes as commanded). After every step the topology must be valid: one valid
 balancing set per energized island, several grid-forming units on one AC island only as a droop
 set, no passive mesh. A misordered sequence, for example a follower started before the unit
-that forms its bus, or a tie action that merges two grid-forming units without droop
-(PowerSysSim Sec. 2.3.3), is rejected with the sequence and step name. At run time the
+that forms its bus, or a tie action that merges two grid-forming units without droop,
+is rejected with the sequence and step name. At run time the
 permissives, the tie close check and the bus-loss interlock keep the topology valid between
 steps.
 
-**Initial condition** (`pms.initial`, PowerSysSim Sec. 2.1.1): `black_bus` (default; state IDLE)
+**Initial condition** (`pms.initial`): `black_bus` (default; state IDLE)
 or `live_bus` with a `sequence` (state RUN; the scenario configures the running plant).
 
 **Outputs.** Channels `pms.state` (code above), `pms.sequence` (1, 2, ... in the sorted order of
@@ -125,7 +125,7 @@ Checks:
 - **Start permissives** (D4.2 Sec. 5.2.1: DC-Hub/EBL permissives, SoC and temperature windows,
   BoP readiness). A START or RUN command to a unit listed in `pms.permissives` is accepted only
   if all of its guards hold.
-- **Tie close** (PowerSysSim Sec. 2.3.3, bus-tie breaker). If both sides are energized by a
+- **Tie close** (bus-tie breaker). If both sides are energized by a
   balancing unit, their voltage and frequency setpoints must agree within the tie's
   `sync_dv_pu` and `sync_df_pu` (the InSynch condition at L1, where bus voltages are the
   setpoints). The defaults, 0.1 pu and 0.004 pu, are illustrative values, not taken from a
@@ -172,7 +172,7 @@ state, so their t_0 is the step at which they are observed (no lag). Examples:
 
 - trip cascade: `state {unit: X, in: [FAULT]}`, delay 0, `lifecycle TRIP` of unit Y in the same
   step (a hardwired trip signal);
-- protection with a delay (PowerSysSim Sec. 2.2.6 safety functions): reverse power,
+- protection with a delay (safety functions): reverse power,
   `signal {channel: unit.afe.dc.p_pu, min: 0.05}` for 3 s, then `lifecycle TRIP` with the code
   `reverse_power` (`tests/integration/test_pms_interlocks.py`: condition from 2 s, trip at
   5 s).
@@ -221,9 +221,6 @@ exactly; start from OFF), `tests/unit/test_schema.py`.
 
 - STEESMAT D4.2, Sec. 5.2 (Tables 2 and 3, GFM and GFL start/stop) and 5.2.1 (states, guards,
   interlocks, fault handling).
-- R. Skjetne, "Power system simulator design", technical report Rev. E, NTNU IMT, 9 Oct 2025:
-  Sec. 2.1.1 (initial conditions, black bus and live bus), Sec. 2.2.6 (generator breaker, safety
-  functions such as reverse-power trip), Sec. 2.3.3 (bus-tie breakers, InSynch).
 - L. Thorat, R. Skjetne, "Load-dependent start-stop of gensets modeled as a hybrid dynamical
   system", IFAC-PapersOnLine 50(1) (2017) 9321-9328 (hybrid-system formulation).
 - N. P. Reddy, R. Skjetne, D. Papageorgiou, "A decentralized droop-based power management

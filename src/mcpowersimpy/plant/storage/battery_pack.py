@@ -25,7 +25,7 @@ State update (v_p explicit Euler; T exact):
     h   <- 1 - B(r, T) (Ah_eq + dAh)^z,  Ah_eq = ((1 - h) / B)^(1/z)               (``soh_model``)
 
 with the life model of Wang et al. (2011), B(r, T) = A(r) exp((-E_a + b r) / (R T)), evaluated
-at cell level (HES background note): r = i / Q_nom is the pack C-rate, equal to the cell C-rate,
+at cell level: r = i / Q_nom is the pack C-rate, equal to the cell C-rate,
 and dAh = r C_cell dt / 3600 the cell Ah-throughput of a discharge step (no aging on charge).
 The constants are for LiFePO4 cells and must be refitted for other chemistries.
 
@@ -35,7 +35,7 @@ Current limits (magnitudes), with C-rates on the nominal capacity (D4.2 r = I_b 
     I_chg,max = f(T) min(i_charge_max_a,    rho-(s) Q_nom, (v_b,max - v_oc + v_p) / r0)
     rho+(s) = r_max ((1 - D+) + D+ x),  rho-(s) = r_min (1 - D- x),  x = (s - s_min)/(s_max - s_min)
 
-(PWL C-rate envelope of the HES note with reduction factors D+ and D- (``c_rate_envelope``;
+(PWL C-rate envelope with reduction factors D+ and D- (``c_rate_envelope``;
 default 0, flat); f(T) temperature derating table (default 1); terminal-voltage window
 [v_b,min, v_b,max] (default none), the battery-side CV taper of D4.2 at L1.)
 
@@ -96,7 +96,7 @@ class OcvCsv(_Strict):
 
 
 class CRateEnvelope(_Strict):
-    """PWL C-rate envelope (HES note): reduction of the discharge C-rate at s_min (D+) and of the
+    """PWL C-rate envelope: reduction of the discharge C-rate at s_min (D+) and of the
     charge C-rate at s_max (D-), linear in SoC."""
 
     delta_discharge: float = Field(0.0, ge=0.0, lt=1.0)

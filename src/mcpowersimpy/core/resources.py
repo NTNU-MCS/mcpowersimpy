@@ -15,7 +15,7 @@ def find_repo_root(start: Path) -> Path:
     return start
 
 
-# Package data shipped with mcpowersimpy (wheel and checkout alike): curated examples, templates,
+# Package data shipped with mcpowersimpy (wheel and checkout alike): provided examples, templates,
 # generic data and the verification records read by ``mcpowersimpy verify``.
 SHARE = Path(__file__).resolve().parents[1] / "share"
 BUILTIN_DATA_ROOTS = ("mcpowersimpy", "generic")

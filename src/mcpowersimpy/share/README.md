@@ -11,7 +11,7 @@ mission-generator specs for `mcpowersimpy trace`, not scenarios.
 | Folder | Content |
 |---|---|
 | `templates/` | Annotated starting points on short horizons, all runnable |
-| `examples/` | Curated, documented cases with a README per folder |
+| `examples/` | Provided, documented cases with a README per folder |
 
 Development scenarios used by the tests live in `tests/fixtures/scenarios/` and are not part of
 this catalog.

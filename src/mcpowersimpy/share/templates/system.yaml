@@ -1,4 +1,4 @@
-# Template: complete system, the generic SST vessel of the curated example sst_vessel (diesel genset,
+# Template: complete system, the generic SST vessel of the provided example sst_vessel (diesel genset,
 # transformer, AFE, MVDC propulsion with its drive chain, DAB, LVDC, LV inverter, hotel load) on a
 # 15 min horizon. Start here for a new architecture: change buses and units, keep the bases and
 # the port signs consistent (docs/modules/scenario_schema.md, docs/modules/unit_contract.md).

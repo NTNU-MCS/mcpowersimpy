@@ -107,9 +107,6 @@ used.
 - D4.2 Sec. 4.2.2 writes i_lv = eta_dab p_dab / v_lv together with i_mv = (p_dab + p_loss) /
   v_mv; this counts the loss twice. The implementation uses p_lv = p_dab (deviation in
   `docs/d42_deviations.md`).
-- The HES background note (`HESmdl`, shoreside charging) writes the BESS converter efficiency as
-  eta_dcdc+ (discharging) and eta_dcdc- (charging). These map to the `directional` spec
-  (forward and reverse).
 
 ## Tests
 

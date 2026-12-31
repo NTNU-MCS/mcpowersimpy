@@ -2,7 +2,7 @@
 
 A project case pack (configured simulators of a project: component data, test plans as
 configuration, project scenarios) lives in its own repository and depends on the public
-`mcpowersimpy` package. This page describes its layout, the version pin, the data root, how its
+`mcpowersimpy` package. This page describes its layout, version pin, data root, how its
 scenarios extend the public examples, its tests and CI, and the interface the public package
 offers for it. A complete, runnable template with a step-by-step guide is
 `examples/case_pack_template/` (its `README.md`: "How to build your own case pack").
@@ -54,7 +54,7 @@ has two built-in roots: `@mcpowersimpy/` (its `share/` folder: `examples/`, `tem
 ## Scenarios that extend the public examples
 
 A pack scenario is an overlay of a public example (for example a GFM or GFL sequence) with the
-project's units, windows and timers:
+units, windows and timers of a specific project:
 `extends: "@mcpowersimpy/examples/sst_sequences/sst_gfm_sequence.yaml"`. A mapping that changes
 its `type` replaces the base mapping (for example an efficiency model of another kind), and the
 canonical unit order makes the results independent of the order in which an overlay appends or
@@ -77,7 +77,7 @@ folder as well. Deleting keys of mappings without a `type` in an overlay is plan
 
 ## Interface of the public package
 
-1. Generic data, the curated examples and templates and the verification records as package data
+1. Generic data, the provided examples and templates and the verification records as package data
    in the wheel (`mcpowersimpy/share/`), addressed through the data roots `@mcpowersimpy/` and
    `@generic/`.
 2. Root-qualified `extends` (`@mcpowersimpy/...`, `@<case>/...`).

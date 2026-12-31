@@ -32,9 +32,8 @@ data file, bus bases, unit ratings, event logs and the KPI book) and the time se
 mcpowersimpy verify outputs/sst_vessel
 ```
 
-The verdicts follow the D4.2 Ch. 8 "verified" list: 1 sequences, 2 conservation (bus residuals,
-loss closure, energy closure on the terminal and the SoC basis), 3 limits, 4 loss maps (against
-the fit evidence of the efficiency data), 5 numerics (with the time-step study) and 6 KPI targets.
+The verdicts follow the "verified" list of D4.2 Ch. 8 (p. 53-55): 1 sequences, 2 conservation
+(bus residuals, loss closure, energy closure on the terminal and the SoC basis), 3 limits, 4 loss maps (against a fit evidence of efficiency data), 5 numerics (with time-step study) and 6 KPI targets.
 Each item is PASS, FAIL, PASS (flagged) or N/A with its reasons in `verify.md`
 ([verification](modules/verification.md)). `mcpowersimpy reports` runs, verifies and reports
 every example and template in one command.
@@ -47,7 +46,7 @@ mcpowersimpy compare outputs/sst_vessel outputs/sst_vessel_eems --out outputs/pa
 ```
 
 `compare` checks that the pair is fair (same time base, same load demand and load data files)
-and reports the D4.2 Ch. 8 gains (energy, also SoC-corrected, fuel, CO2, BESS and fuel-cell
+and reports gains (energy, also SoC-corrected, fuel, CO2, BESS and fuel-cell
 lifetime proxies) and every KPI of the two books ([command line](modules/cli.md)). The generic
 rule-based EEMS of this pair is discussed in [generic EEMS](verification/generic_eems.md).
 

@@ -7,7 +7,7 @@
 #   60 s    MV load 300 kW and LV load 50 kW on (EMS)
 #   80 s    FC converter request 60 kW at LVDC
 #   150 s   pms stop: Table 2 stop sequence
-# Curated example: v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
+# Provided example: v1 model data as the SST vessel examples (share/data/generic/SOURCES.md,
 # section "v1 generic examples"); fuel-cell data as in SOURCES (Reddy et al. 2024, Najjaran
 # and Skjetne 2025, Ghimire et al. 2022 boost fit). README.md in this folder. Lifecycle timers (precharge, warm-up,
 # discharge) and step timeouts are synthetic illustrative values. The LVDC hub has two sections
