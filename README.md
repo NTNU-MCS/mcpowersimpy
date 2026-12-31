@@ -3,7 +3,7 @@
 mcpowersimpy is a generic, transparent, system-level simulator of hybrid ship power systems,
 written in Python. Systems are described as scenario files (YAML): buses, units (power
 producers, power converters, power consumers and energy storage devices), the power management
-system (PMS), the energy management strategy (EEMS) and load profiles. A run produces bus
+system (PMS), the energy and emission management system (EEMS) and load profiles. A run produces bus
 balances, per-unit losses, fuel, emissions and storage KPIs with a recorded provenance of all
 input data, and every run can be verified against a "verification" list.
 
